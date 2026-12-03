@@ -139,7 +139,8 @@ glow.save('src/main/resources/assets/echoes/textures/entity/echo_glow.png')
 def camel(n):
     a = n.split('_'); return a[0]+''.join(b[:1].upper()+b[1:] for b in a[1:])
 def f(v): return f'{v:g}f'
-ANIM = ['body','neck','head','jaw','tail1','tail2','tail3','tail4','tail5','left_wing','right_wing','left_wingtip','right_wingtip','left_arm','right_arm','left_leg','right_leg']
+ANIM = ['body','neck','neck2','head','jaw','tail1','tail2','tail3','tail4','tail5','tail_gem']+[
+    f'{side}_{x}' for side in ('left','right') for x in ('wing','wingtip','finger0','finger1','finger2','arm','forearm','hand','leg','shin','foot')]
 parents = {p[0]:p[1] for p in PARTS}
 def path(n): return 'root' if n=='root' else path(parents[n])+f'.getChild("{n}")'
 build = []
@@ -182,86 +183,112 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
     }
 
     @Override
-    public void setAngles(CorruptedEchoEntity entity, float limbAngle, float limbDistance,
+    public void setAngles(CorruptedEchoEntity e, float limbAngle, float limbDistance,
                           float time, float headYaw, float headPitch) {
         root.traverse().forEach(ModelPart::resetTransform);
-        int state = entity.getAttackState();
+        float dt = MathHelper.clamp(time - e.age, 0, 1);
+        float age = e.poseAge(dt);
 
-        float flap = MathHelper.sin(time * 0.11f);
-        boolean beam = state == CorruptedEchoEntity.BEAM;
-        if (beam) {
-            headYaw = 0;
-            headPitch = 0;
-        } else {
-            body.pivotY += MathHelper.sin(time * 0.11f - 1.2f) * 2.0f;
+        float beam = e.pose(CorruptedEchoEntity.BEAM, dt);
+        float slam = e.pose(CorruptedEchoEntity.SLAM, dt);
+        float volley = e.pose(CorruptedEchoEntity.VOLLEY, dt);
+        float stun = e.pose(CorruptedEchoEntity.STUNNED, dt);
+        float tailHit = e.pose(CorruptedEchoEntity.TAIL, dt);
+        float dive = e.pose(CorruptedEchoEntity.DIVE, dt);
+        float roar = e.pose(CorruptedEchoEntity.ROAR, dt);
+        float rain = e.pose(CorruptedEchoEntity.RAIN, dt);
+        float vortex = e.pose(CorruptedEchoEntity.VORTEX, dt);
+        float wBeam = e.pose(11 + CorruptedEchoEntity.BEAM, dt);
+        float wSlam = e.pose(11 + CorruptedEchoEntity.SLAM, dt);
+        float wVolley = e.pose(11 + CorruptedEchoEntity.VOLLEY, dt);
+        float wTail = e.pose(11 + CorruptedEchoEntity.TAIL, dt);
+        float wDive = e.pose(11 + CorruptedEchoEntity.DIVE, dt);
+        float wRoar = e.pose(11 + CorruptedEchoEntity.ROAR, dt);
+        float wRain = e.pose(11 + CorruptedEchoEntity.RAIN, dt);
+        float wVortex = e.pose(11 + CorruptedEchoEntity.VORTEX, dt);
+
+        // в луче свободные движения гаснут, чтобы пасть совпадала с лучом
+        float free = (1 - beam) * (1 - stun * 0.7f);
+
+        // взмах: вниз быстрее, чем вверх; кончики и пальцы запаздывают
+        float t = time * 0.13f;
+        float power = (1 - dive) * (1 - stun * 0.8f);
+        float flap = MathHelper.sin(t + 0.5f * MathHelper.sin(t)) * power;
+        float lag = MathHelper.sin(t - 0.9f + 0.5f * MathHelper.sin(t - 0.9f)) * power;
+        ModelPart[][] wings = {{leftWing, leftWingtip, leftFinger0, leftFinger1, leftFinger2},
+                {rightWing, rightWingtip, rightFinger0, rightFinger1, rightFinger2}};
+        for (int i = 0; i < 2; i++) {
+            float s = i == 0 ? 1 : -1;
+            ModelPart[] w = wings[i];
+            float raise = wBeam * 0.4f + wSlam * 0.5f + wVolley * 0.7f + wRoar * 0.8f + wRain * 0.9f
+                    + roar * 0.6f + rain * 0.7f - slam * 0.5f - stun * 0.9f;
+            w[0].roll += s * (flap * 0.5f - raise);
+            w[0].yaw += s * (MathHelper.cos(t) * 0.14f * power - dive * 1.0f - wDive * 0.4f + volley * 0.4f);
+            w[0].pitch += MathHelper.cos(t) * 0.12f * power;
+            w[1].roll += s * (lag * 0.45f + wDive * 0.6f - roar * 0.3f);
+            w[1].yaw -= s * (dive * 0.7f + Math.max(0, -MathHelper.cos(t)) * 0.2f * power);
+            for (int k = 2; k < 5; k++) {
+                w[k].roll += s * MathHelper.sin(t - 1.4f - k * 0.2f) * 0.07f * power;
+                w[k].roll -= s * dive * (k - 1) * 0.12f;
+            }
         }
-        leftWing.roll += flap * 0.35f;
-        rightWing.roll -= flap * 0.35f;
-        leftWingtip.roll += MathHelper.sin(time * 0.11f - 0.9f) * 0.3f;
-        rightWingtip.roll -= MathHelper.sin(time * 0.11f - 0.9f) * 0.3f;
 
-        head.yaw += headYaw * MathHelper.RADIANS_PER_DEGREE * 0.6f;
-        neck.yaw += headYaw * MathHelper.RADIANS_PER_DEGREE * 0.4f;
-        head.pitch += headPitch * MathHelper.RADIANS_PER_DEGREE * 0.6f;
-        jaw.pitch += MathHelper.sin(time * 0.09f) * 0.08f;
+        // корпус реагирует на взмах и наклоняется при движении
+        float speed = (float) Math.min(1, e.getVelocity().horizontalLength() * 4);
+        body.pivotY += (-lag * 2.2f + MathHelper.sin(time * 0.05f)) * free + stun * 6 - wSlam * 3 + slam * 4;
+        body.pitch += (lag * 0.05f + speed * 0.15f) * free
+                - wBeam * 0.2f - wSlam * 0.4f + slam * 0.5f - wDive * 0.45f + dive * 0.4f
+                - wRoar * 0.35f + roar * 0.15f - wVolley * 0.25f + volley * 0.25f - wRain * 0.2f
+                - rain * 0.3f - wVortex * 0.2f;
+        body.roll += MathHelper.sin(time * 0.047f) * 0.04f * free;
+        body.pivotZ += wDive * 4 - dive * 4;
 
+        // шея и голова: волна плюс взгляд на цель
+        float yaw = MathHelper.clamp(headYaw, -50, 50) * MathHelper.RADIANS_PER_DEGREE * free;
+        float pitch = MathHelper.clamp(headPitch, -40, 40) * MathHelper.RADIANS_PER_DEGREE * free;
+        neck.yaw += yaw * 0.35f + MathHelper.sin(time * 0.06f) * 0.08f * free;
+        neck2.yaw += yaw * 0.3f + MathHelper.sin(time * 0.06f - 0.8f) * 0.1f * free;
+        head.yaw += yaw * 0.3f;
+        head.pitch += pitch * 0.5f;
+        neck.pitch += lag * 0.07f * free + beam * 0.35f - wBeam * 0.4f - wRoar * 0.5f - roar * 0.3f
+                - wRain * 0.4f - rain * 0.7f + dive * 0.5f + wDive * 0.3f + stun * 0.8f + slam * 0.3f;
+        neck2.pitch += MathHelper.sin(t - 1.6f) * 0.08f * free - wBeam * 0.3f + wRoar * 0.2f
+                - roar * 0.3f + stun * 0.4f;
+        head.pitch += wBeam * 0.5f - roar * 0.2f + stun * 0.3f + wTail * 0.2f;
+        head.roll += MathHelper.sin(time * 0.9f) * 0.07f * (roar + beam * 0.3f);
+        float breathe = 0.08f + MathHelper.sin(time * 0.09f) * 0.07f;
+        jaw.pitch += breathe * free + wBeam * 0.2f + beam * 0.35f + wRoar * 0.15f
+                + roar * (0.6f + MathHelper.sin(time * 1.3f) * 0.1f) + dive * 0.3f + stun * 0.25f;
+
+        // хвост: замах в одну сторону, затем хлёсткий удар по очереди сегментов
         ModelPart[] tail = {tail1, tail2, tail3, tail4, tail5};
         for (int i = 0; i < tail.length; i++) {
-            tail[i].yaw += MathHelper.sin(time * 0.07f - i * 0.7f) * 0.2f;
+            float progress = MathHelper.clamp((age - i) / 10f, 0, 1);
+            float whip = MathHelper.cos(progress * MathHelper.PI);
+            tail[i].yaw += MathHelper.sin(time * 0.08f - i * 0.75f) * (0.12f + i * 0.04f) * free
+                    + wTail * 0.45f - tailHit * whip * 0.6f;
+            tail[i].pitch += MathHelper.sin(t - 1.2f - i * 0.6f) * 0.09f * free - dive * 0.04f
+                    + stun * 0.08f - wSlam * 0.1f;
         }
-        leftArm.pitch += MathHelper.sin(time * 0.08f) * 0.12f;
-        rightArm.pitch += MathHelper.sin(time * 0.08f + 1.5f) * 0.12f;
-        leftLeg.pitch += MathHelper.sin(time * 0.07f) * 0.08f;
-        rightLeg.pitch += MathHelper.sin(time * 0.07f + 1.5f) * 0.08f;
+        body.yaw += wTail * 0.35f - tailHit * MathHelper.cos(MathHelper.clamp(age / 10f, 0, 1) * MathHelper.PI) * 0.6f;
+        tailGem.roll += time * 0.05f;
 
-        if (state == CorruptedEchoEntity.TELEGRAPH) {
-            body.pitch -= 0.3f;
-            neck.pitch -= 0.25f;
-            jaw.pitch += 0.3f;
-            leftWing.roll -= 0.35f;
-            rightWing.roll += 0.35f;
-        } else if (state == CorruptedEchoEntity.BEAM) {
-            neck.pitch += 0.35f;
-            jaw.pitch += 0.35f;
-        } else if (state == CorruptedEchoEntity.SLAM) {
-            body.pitch += 0.35f;
-            leftArm.pitch -= 1.4f;
-            rightArm.pitch -= 1.4f;
-        } else if (state == CorruptedEchoEntity.VOLLEY) {
-            body.pitch += 0.2f;
-            leftArm.roll -= 0.7f;
-            rightArm.roll += 0.7f;
-        } else if (state == CorruptedEchoEntity.TAIL) {
-            body.yaw += MathHelper.sin(time * 0.5f) * 0.5f;
-            for (ModelPart segment : tail) {
-                segment.yaw += MathHelper.sin(time * 0.5f) * 0.55f;
-            }
-        } else if (state == CorruptedEchoEntity.DIVE) {
-            body.pitch += 0.3f;
-            neck.pitch += 0.5f;
-            leftWing.yaw -= 0.9f;
-            rightWing.yaw += 0.9f;
-            leftArm.pitch -= 0.9f;
-            rightArm.pitch -= 0.9f;
-        } else if (state == CorruptedEchoEntity.ROAR) {
-            neck.pitch -= 0.5f;
-            jaw.pitch += 0.6f;
-            leftWing.roll -= 0.5f;
-            rightWing.roll += 0.5f;
-        } else if (state == CorruptedEchoEntity.RAIN) {
-            neck.pitch -= 0.7f;
-            leftWing.roll -= 0.6f;
-            rightWing.roll += 0.6f;
-        } else if (state == CorruptedEchoEntity.VORTEX) {
-            leftArm.pitch -= 1.2f;
-            rightArm.pitch -= 1.2f;
-            leftArm.roll += 0.4f;
-            rightArm.roll -= 0.4f;
-        } else if (state == CorruptedEchoEntity.STUNNED) {
-            neck.pitch += 1.0f;
-            head.pitch += 0.4f;
-            leftWing.roll += 0.9f;
-            rightWing.roll -= 0.9f;
+        // лапы: замах, удар, поджатие
+        ModelPart[][] limbs = {{leftArm, leftForearm, leftHand, leftLeg, leftShin, leftFoot},
+                {rightArm, rightForearm, rightHand, rightLeg, rightShin, rightFoot}};
+        for (int i = 0; i < 2; i++) {
+            float s = i == 0 ? 1 : -1;
+            ModelPart[] l = limbs[i];
+            float sway = MathHelper.sin(t - 1.5f + i * 0.9f) * free;
+            l[0].pitch += sway * 0.14f - wSlam * 2.0f + slam * 0.2f - wVortex * 0.8f - vortex * 1.3f
+                    - dive * 0.9f + wDive * 0.5f + stun * 0.3f - roar * 0.4f;
+            l[0].roll -= s * (wVolley * 0.4f + volley * 0.9f + roar * 0.6f + rain * 0.5f - vortex * 0.4f);
+            l[1].pitch += sway * 0.18f - wSlam * 0.3f + slam * 0.7f - dive * 0.4f + stun * 0.6f;
+            l[2].pitch += MathHelper.sin(t - 2.3f + i) * 0.2f * free - wSlam * 0.5f + slam * 0.5f
+                    - vortex * 0.5f - dive * 0.4f;
+            l[3].pitch += sway * 0.09f + dive * 0.9f + speed * 0.2f * free - wDive * 0.4f;
+            l[4].pitch += MathHelper.sin(t - 2.1f + i) * 0.12f * free + dive * 0.3f - stun * 0.4f;
+            l[5].pitch += MathHelper.sin(t - 2.7f + i) * 0.1f * free + dive * 0.4f;
         }
     }
 }

@@ -27,6 +27,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
@@ -48,6 +49,16 @@ public class CorruptedEchoEntity extends HostileEntity {
             DataTracker.registerData(CorruptedEchoEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final ParticleEffect PURPLE = new DustParticleEffect(new Vector3f(0.6f, 0.1f, 1.0f), 1.6f);
     private static final ParticleEffect CYAN = new DustParticleEffect(new Vector3f(0.1f, 0.9f, 0.9f), 1.2f);
+
+    private static final TrackedData<Integer> NEXT =
+            DataTracker.registerData(CorruptedEchoEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    public static final int POSES = 22; // 0..10 состояния, 11..21 замахи перед атаками
+
+    // только на клиенте: веса поз для плавных переходов
+    private final float[] pose = new float[POSES];
+    private final float[] prevPose = new float[POSES];
+    private int poseKey;
+    private int poseAge;
 
     private final ServerBossBar bossBar =
             new ServerBossBar(getDisplayName(), BossBar.Color.PURPLE, BossBar.Style.NOTCHED_10);
@@ -104,6 +115,7 @@ public class CorruptedEchoEntity extends HostileEntity {
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
         builder.add(STATE, IDLE);
+        builder.add(NEXT, BEAM);
     }
 
     public int getAttackState() {
@@ -113,6 +125,34 @@ public class CorruptedEchoEntity extends HostileEntity {
     private void setState(int state, int ticks) {
         dataTracker.set(STATE, state);
         timer = ticks;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!getWorld().isClient) return;
+        int state = getAttackState();
+        int key = state == TELEGRAPH ? 11 + dataTracker.get(NEXT) : state;
+        if (key != poseKey) {
+            poseKey = key;
+            poseAge = 0;
+        } else {
+            poseAge++;
+        }
+        // удары срабатывают резко, всё остальное перетекает мягко
+        float speed = key == SLAM || key == TAIL || key == DIVE || key == ROAR ? 0.4f : 0.16f;
+        for (int i = 0; i < POSES; i++) {
+            prevPose[i] = pose[i];
+            pose[i] += ((i == key ? 1 : 0) - pose[i]) * speed;
+        }
+    }
+
+    public float pose(int key, float tickDelta) {
+        return prevPose[key] + (pose[key] - prevPose[key]) * tickDelta;
+    }
+
+    public float poseAge(float tickDelta) {
+        return poseAge + tickDelta;
     }
 
     @Override
@@ -174,6 +214,8 @@ public class CorruptedEchoEntity extends HostileEntity {
         if (!locked) {
             getLookControl().lookAt(target, 30, 30);
             face(target.getPos().subtract(getPos()));
+        } else {
+            face(diveDir);
         }
         tickEcho(world, target.getPos());
 
@@ -183,7 +225,10 @@ public class CorruptedEchoEntity extends HostileEntity {
                 Vec3d away = getPos().subtract(target.getPos()).multiply(1, 0, 1).normalize();
                 Vec3d goal = target.getPos().add(away.multiply(11)).add(0, 1, 0);
                 Vec3d move = goal.subtract(getPos());
-                if (move.length() > 1) setVelocity(move.normalize().multiply(0.12 + phase * 0.05));
+                Vec3d wantedVelocity = move.length() > 1
+                        ? move.normalize().multiply((0.12 + phase * 0.05) * Math.min(1, move.length() / 4))
+                        : Vec3d.ZERO;
+                setVelocity(getVelocity().add(wantedVelocity.subtract(getVelocity()).multiply(0.12)));
                 boolean close = Math.hypot(target.getX() - getX(), target.getZ() - getZ()) < 6;
                 if (close && tailCooldown == 0) {
                     // подошёл вплотную: удар хвостом вне очереди
@@ -198,12 +243,11 @@ public class CorruptedEchoEntity extends HostileEntity {
                     telegraph(order[attackIndex++ % order.length], target.getPos());
                     if (nextAttack == DIVE) {
                         diveDir = aim.subtract(getPos()).normalize();
-                        face(diveDir);
                     }
                 }
             }
             case TELEGRAPH -> {
-                setVelocity(Vec3d.ZERO);
+                setVelocity(getVelocity().multiply(0.8));
                 warn(world);
                 if (--timer <= 0) startAttack(world, target.getEyePos(), target.getY());
             }
@@ -231,13 +275,15 @@ public class CorruptedEchoEntity extends HostileEntity {
     }
 
     private void face(Vec3d dir) {
-        setYaw((float) Math.toDegrees(Math.atan2(-dir.x, dir.z)));
+        float wanted = (float) Math.toDegrees(Math.atan2(-dir.x, dir.z));
+        setYaw(getYaw() + MathHelper.clamp(MathHelper.wrapDegrees(wanted - getYaw()), -9f, 9f));
         setBodyYaw(getYaw());
         setHeadYaw(getYaw());
     }
 
     private void telegraph(int attack, Vec3d at) {
         nextAttack = attack;
+        dataTracker.set(NEXT, attack);
         aim = at;
         setState(TELEGRAPH, attack == TAIL ? 14 : 24);
         playSound(SoundEvents.ENTITY_WARDEN_SONIC_CHARGE, 3.0f, attack == ROAR ? 0.5f : 0.9f);
