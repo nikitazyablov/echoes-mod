@@ -22,6 +22,7 @@ public class EchoesMod implements ModInitializer {
     public static final String ID = "echoes";
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static Block RESONATOR;
+    public static Item WINGS;
 
     public static Identifier id(String path) {
         return Identifier.of(ID, path);
@@ -44,6 +45,9 @@ public class EchoesMod implements ModInitializer {
                 .attributeModifiers(SwordItem.createAttributeModifiers(ToolMaterials.NETHERITE, 5, -2.4f))));
         Item anchor = item("rift_anchor", new RiftAnchorItem(new Item.Settings().rarity(Rarity.RARE).maxCount(1)));
         EchoSwordItem.register();
+        WINGS = item("echo_wings", new EchoWingsItem(new Item.Settings().maxDamage(600)
+                .rarity(Rarity.EPIC).fireproof()));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(WINGS));
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(e -> e.add(sword));
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(anchor));
 

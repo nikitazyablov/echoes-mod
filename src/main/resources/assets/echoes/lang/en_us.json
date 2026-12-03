@@ -12,5 +12,6 @@
   "item.echoes.rift_anchor.saved": "Location saved",
   "item.echoes.rift_anchor.empty": "Save a location first: Sneak + Use",
   "item.echoes.rift_anchor.dimension": "The location is in another dimension",
-  "item.echoes.rift_anchor.xp": "Requires 3 experience levels"
+  "item.echoes.rift_anchor.xp": "Requires 3 experience levels",
+  "item.echoes.echo_wings": "Corrupted Wings"
 }
