@@ -1,0 +1,44 @@
+package dev.echoes;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnGroup;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemGroups;
+import net.minecraft.item.SpawnEggItem;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Rarity;
+
+public class EchoesMod implements ModInitializer {
+    public static final String ID = "echoes";
+    public static EntityType<CorruptedEchoEntity> ECHO;
+
+    public static Identifier id(String path) {
+        return Identifier.of(ID, path);
+    }
+
+    @Override
+    public void onInitialize() {
+        ECHO = Registry.register(Registries.ENTITY_TYPE, id("corrupted_echo"),
+                EntityType.Builder.create(CorruptedEchoEntity::new, SpawnGroup.MONSTER)
+                        .dimensions(2.5f, 3.5f).maxTrackingRange(10).build("corrupted_echo"));
+        FabricDefaultAttributeRegistry.register(ECHO, CorruptedEchoEntity.createAttributes());
+
+        Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Settings()));
+        Item heart = item("echo_heart", new Item(new Item.Settings().rarity(Rarity.EPIC).fireproof()));
+        Item crystal = item("rift_crystal", new Item(new Item.Settings().rarity(Rarity.RARE)));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(e -> e.add(egg));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.INGREDIENTS).register(e -> {
+            e.add(heart);
+            e.add(crystal);
+        });
+    }
+
+    private static Item item(String name, Item item) {
+        return Registry.register(Registries.ITEM, id(name), item);
+    }
+}
