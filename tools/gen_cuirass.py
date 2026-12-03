@@ -13,26 +13,39 @@ def box(bone, mat, x, y, z, w, h, d, pivot=(0,0,0), rot=(0,0,0)):
 # ---- грудь (x -4..4, y 0..12; обычный слой брони занимает z -3..3) ----
 for s in (1,-1):
     def m(x,w,s=s): return x if s>0 else -x-w
-    box('chest','plate', m(0.5,4), 0.5, -3.4, 4, 4, 1)           # тонкие грудные пластины
-    box('chest','trim',  m(0.5,4), 0, -3.5, 4, 1, 1)
-    box('chest','trim',  m(1,1), 2.5, -3.7, 1, 3, 1)             # оправа ядра
-box('chest','core', -1, 2.5, -3.6, 2, 3, 1)
-box('chest','trim', -1, 5.5, -3.7, 2, 1, 1)
+    box('chest','plate', m(0.5,4), 0.3, -3.6, 4, 4, 1)           # грудные пластины ступенями
+    box('chest','plate', m(1,3), 4.3, -3.45, 3, 3, 1)
+    box('chest','plate', m(1.5,2), 7.3, -3.3, 2, 3, 1)
+    box('chest','trim',  m(0.5,4), -0.5, -3.8, 4, 1, 1)          # верхний кант
+    box('chest','trim',  m(3.8,1), 0.3, -3.8, 1, 4, 1)
+    box('chest','trim',  m(1.2,1), 2.2, -4.2, 1, 4, 1)           # оправа ядра
+    box('chest','trim',  m(0.2,1), 6.0, -4.2, 1, 1, 1)
+box('chest','core', -1.5, 2.5, -4.1, 3, 3, 1)
+box('chest','core', -0.5, 5.5, -4.0, 1, 1, 1)
+box('chest','trim', -1.5, 1.6, -4.2, 3, 1, 1)
+box('chest','trim', -4.5, 10.2, -3.5, 9, 1, 7)                   # пояс
 
 def crystal(bone, x, y, z, w, h, roll=0, pitch=0):
     box(bone,'crystal', -w/2, -h, -w/2, w, h, w, (x,y,z), (pitch,0,roll))
     if w > 1:               # острый кончик
-        box(bone,'crystal', -(w-1)/2, -h-1, -(w-1)/2, w-1, 1, w-1, (x,y,z), (pitch,0,roll))
+        box(bone,'crystal', -(w-1)/2, -h-2, -(w-1)/2, w-1, 2, w-1, (x,y,z), (pitch,0,roll))
 
-crystal('chest', 0, 2.4, -3.4, 1, 2)
+crystal('chest', 0, 2.0, -3.9, 1, 3)
+crystal('chest', 1.5, 2.2, -3.7, 1, 2, 0.55)
+crystal('chest', -1.5, 2.2, -3.7, 1, 2, -0.55)
+crystal('chest', 1.8, 3, 3, 2, 3, 0.4, -0.65)                    # на спине
+crystal('chest', -1.8, 3, 3, 2, 3, -0.4, -0.65)
 
 # ---- наплечники (левая рука: x -1..3, правая: x -3..1) ----
 for s,bone in ((1,'left'),(-1,'right')):
     def m(x,w,s=s): return x if s>0 else -x-w
-    box(bone,'plate', m(0,4), -3.4, -3.2, 4, 2, 7)
-    box(bone,'trim',  m(3,1), -2, -3.3, 1, 2, 7)
-    crystal(bone, s*2.0, -3.2, 0, 2, 3, s*0.45)
-    crystal(bone, s*3.4, -2.6, 1, 1, 2, s*0.95)
+    box(bone,'plate', m(-0.2,5), -3.6, -3.3, 5, 2, 7)            # верхний слой
+    box(bone,'trim',  m(4,1), -3.2, -3.5, 1, 2, 7)
+    box(bone,'plate', m(2,2), -1.4, -3.2, 2, 3, 6)               # боковая чешуя
+    box(bone,'trim',  m(2,2), 1.4, -3.4, 2, 1, 7)
+    crystal(bone, s*2.0, -3.4, 0, 2, 5, s*0.5)
+    crystal(bone, s*3.9, -3.0, -1.2, 2, 3, s*0.95)
+    crystal(bone, s*1.2, -3.4, 1.8, 1, 3, s*0.2, -0.3)
 
 # ---- текстура ----
 tex = Image.new('RGBA',(TW*S,TH*S),(0,0,0,0))
