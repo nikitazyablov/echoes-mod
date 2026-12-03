@@ -10,56 +10,29 @@ def box(bone, mat, x, y, z, w, h, d, pivot=(0,0,0), rot=(0,0,0)):
     if mat == 'neon': return                  # светящиеся полоски убраны
     CUBES.append((bone, mat in ('core','crystal','neon'), mat, x, y, z, w, h, d, pivot, rot))
 
-# ---- грудь (x -4..4, y 0..12, броня уже занимает z -3..3) ----
+# ---- грудь (x -4..4, y 0..12; обычный слой брони занимает z -3..3) ----
 for s in (1,-1):
     def m(x,w,s=s): return x if s>0 else -x-w
-    box('chest','plate', m(1,4), 0, -4, 4, 4, 1)                 # грудные пластины
-    box('chest','plate', m(2,3), 4, -3.8, 3, 3, 1)
-    box('chest','plate', m(3,2), 7, -3.6, 2, 4, 1)
-    box('chest','trim',  m(1,4), -1, -4.2, 4, 1, 1)
-    box('chest','trim',  m(4,2), -2, -3, 2, 2, 6)                # воротник у плеч
-    box('chest','trim',  m(5,1), 8, -3.4, 1, 3, 7)               # боковые застёжки
-    # рамка-сердце вокруг ядра
-    box('chest','trim',  m(0,2), 1.6, -4.9, 2, 1, 1)
-    box('chest','trim',  m(2,1), 2.4, -4.9, 1, 3, 1)
-    box('chest','trim',  m(1,1), 5.2, -4.9, 1, 2, 1)
-    box('chest','neon',  m(3,1), 1, -4.4, 1, 1, 1)
-box('chest','core', -2, 2.5, -4.6, 4, 3, 1)
-box('chest','core', -1, 5.5, -4.6, 2, 1, 1)
-box('chest','trim', -1, 6.8, -4.9, 2, 1, 1)
-box('chest','trim', -5, 11, -3.6, 10, 2, 1)                      # пояс
-box('chest','trim', -5, 11, 2.6, 10, 2, 1)
-box('chest','plate', -2, 12, -4, 4, 3, 1)
-box('chest','plate', -3, 1, 3, 6, 8, 1)                          # спина
-box('chest','neon',  -0.5, 2, 3.4, 1, 6, 1)
+    box('chest','plate', m(0.5,4), 0.5, -3.4, 4, 4, 1)           # тонкие грудные пластины
+    box('chest','trim',  m(0.5,4), 0, -3.5, 4, 1, 1)
+    box('chest','trim',  m(1,1), 2.5, -3.7, 1, 3, 1)             # оправа ядра
+box('chest','core', -1, 2.5, -3.6, 2, 3, 1)
+box('chest','trim', -1, 5.5, -3.7, 2, 1, 1)
 
 def crystal(bone, x, y, z, w, h, roll=0, pitch=0):
     box(bone,'crystal', -w/2, -h, -w/2, w, h, w, (x,y,z), (pitch,0,roll))
     if w > 1:               # острый кончик
-        box(bone,'crystal', -(w-1)/2, -h-2, -(w-1)/2, w-1, 2, w-1, (x,y,z), (pitch,0,roll))
+        box(bone,'crystal', -(w-1)/2, -h-1, -(w-1)/2, w-1, 1, w-1, (x,y,z), (pitch,0,roll))
 
-crystal('chest', 0, 2.2, -4.2, 2, 3)
-crystal('chest', 1.8, 2.4, -4.0, 1, 3, 0.55)
-crystal('chest', -1.8, 2.4, -4.0, 1, 3, -0.55)
-crystal('chest', 0, 11, -4.2, 2, 2, math.pi)
-crystal('chest', 2, 3, 4, 2, 4, 0.4, -0.6)
-crystal('chest', -2, 3, 4, 2, 4, -0.4, -0.6)
+crystal('chest', 0, 2.4, -3.4, 1, 2)
 
 # ---- наплечники (левая рука: x -1..3, правая: x -3..1) ----
 for s,bone in ((1,'left'),(-1,'right')):
     def m(x,w,s=s): return x if s>0 else -x-w
-    box(bone,'plate', m(0,5), -4, -3.5, 5, 2, 7)                 # верхний слой
-    box(bone,'trim',  m(4,2), -3, -4, 2, 2, 8)
-    box(bone,'plate', m(3,3), -1, -3.5, 3, 3, 7)                 # средний
-    box(bone,'trim',  m(3,3), 2, -4, 3, 1, 8)
-    box(bone,'plate', m(3,2), 3, -3, 2, 2, 6)                    # нижний
-    box(bone,'neon',  m(1,3), -3, -3.8, 3, 1, 1)
-    box(bone,'trim',  m(-1,6), 7, -3.4, 6, 2, 7)                 # наруч
-    box(bone,'neon',  m(4.4,1), 7.5, -1, 1, 1, 2)
-    crystal(bone, s*2.2, -3.5, 0, 2, 6, s*0.5)
-    crystal(bone, s*4.2, -3, -1.5, 2, 4, s*0.95)
-    crystal(bone, s*1.0, -3.5, 1.8, 1, 4, s*0.2, -0.3)
-    crystal(bone, s*5.0, -2.5, 1.5, 1, 3, s*1.25)
+    box(bone,'plate', m(0,4), -3.4, -3.2, 4, 2, 7)
+    box(bone,'trim',  m(3,1), -2, -3.3, 1, 2, 7)
+    crystal(bone, s*2.0, -3.2, 0, 2, 3, s*0.45)
+    crystal(bone, s*3.4, -2.6, 1, 1, 2, s*0.95)
 
 # ---- текстура ----
 tex = Image.new('RGBA',(TW*S,TH*S),(0,0,0,0))
