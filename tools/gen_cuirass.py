@@ -7,6 +7,7 @@ TW = TH = 128
 CUBES = []                 # (bone, glow, mat, x,y,z, w,h,d, pivot, rot)
 
 def box(bone, mat, x, y, z, w, h, d, pivot=(0,0,0), rot=(0,0,0)):
+    if mat == 'neon': return                  # светящиеся полоски убраны
     CUBES.append((bone, mat in ('core','crystal','neon'), mat, x, y, z, w, h, d, pivot, rot))
 
 # ---- грудь (x -4..4, y 0..12, броня уже занимает z -3..3) ----
@@ -83,10 +84,8 @@ def face(mat, w, h):
             im.putpixel((x,y),c+(255,))
     if mat=='plate' and w>=8 and h>=8:
         d.rectangle([0,0,w-1,h-1], outline=(104,110,140))
-        d.line([(2,2),(w//2,2),(w//2,h//2),(w-3,h//2)], fill=(45,220,220))
-        if h>=12: d.line([(2,h-3),(2,h//2+1),(w//3,h//2+1)], fill=(225,60,215))
     if mat=='trim' and w>=4 and h>=4:
-        d.line([(0,0),(w-1,0)], fill=(175,190,215)); d.line([(0,h-1),(w-1,h-1)], fill=(40,150,165))
+        d.line([(0,0),(w-1,0)], fill=(175,190,215)); d.line([(0,h-1),(w-1,h-1)], fill=(60,64,88))
     return im
 
 def faces_uv(u,v,w,h,d):
