@@ -520,7 +520,7 @@ public class CorruptedEchoEntity extends HostileEntity {
     private void beam(ServerWorld world, Vec3d wanted) {
         // луч догоняет цель с ограниченной скоростью, от него можно убежать
         Vec3d delta = wanted.subtract(aim);
-        double speed = 0.18 + phase * 0.05;
+        double speed = 0.27 + phase * 0.06;
         aim = delta.length() <= speed ? wanted : aim.add(delta.normalize().multiply(speed));
 
         // за спину не стреляем: слишком близкую точку отодвигаем вперёд
