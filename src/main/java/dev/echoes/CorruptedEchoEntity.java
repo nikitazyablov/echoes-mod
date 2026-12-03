@@ -1,6 +1,12 @@
 package dev.echoes;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.RangedWeaponItem;
+import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
@@ -35,6 +41,8 @@ import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -64,7 +72,7 @@ public class CorruptedEchoEntity extends HostileEntity {
 
     private final ServerBossBar bossBar =
             new ServerBossBar(getDisplayName(), BossBar.Color.PURPLE, BossBar.Style.NOTCHED_10);
-    private final ArrayDeque<Vec3d> history = new ArrayDeque<>();
+    private final ArrayDeque<Sample> history = new ArrayDeque<>();
     private final List<Shard> shards = new ArrayList<>();
     private int timer = 60;
     private int nextAttack = BEAM;
@@ -84,6 +92,27 @@ public class CorruptedEchoEntity extends HostileEntity {
     private int rainTimer = 0;
     private BlockPos home;
     private final List<BlockPos> resonators = new ArrayList<>();
+
+    private record Sample(Vec3d pos, boolean swing, boolean shot) {
+    }
+
+    private static final class Broken {
+        final BlockState original;
+        final BlockState placed;
+        int ticks;
+
+        Broken(BlockState original, BlockState placed, int ticks) {
+            this.original = original;
+            this.placed = placed;
+            this.ticks = ticks;
+        }
+    }
+
+    private static final int ECHO_SWING = 0, ECHO_SHOT = 1, ECHO_DASH = 2;
+    private final Map<BlockPos, Broken> broken = new HashMap<>();
+    private boolean arena;
+    private int echoKind;
+    private Vec3d echoEnd;
 
     private static final class Shard {
         Vec3d pos;
@@ -189,6 +218,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         }
 
         tickShards(world);
+        tickBroken(world);
         tickRoar(world);
         tickRain(world);
         if (tailCooldown > 0) tailCooldown--;
@@ -223,7 +253,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         } else {
             face(diveDir);
         }
-        tickEcho(world, target.getPos());
+        tickEcho(world, target);
 
         switch (getAttackState()) {
             case IDLE -> {
@@ -456,7 +486,9 @@ public class CorruptedEchoEntity extends HostileEntity {
     }
 
     private void cooldown() {
-        setState(IDLE, 70 - phase * 12);
+        int last = getAttackState();
+        boolean heavy = phase == 3 && (last == DIVE || last == VORTEX || last == RAIN);
+        setState(IDLE, heavy ? 70 : 70 - phase * 12);
     }
 
     private void ring(ServerWorld world, Vec3d center, double radius) {
@@ -482,6 +514,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         world.spawnParticles(PURPLE, aim.x, aim.y + 0.5, aim.z, 150, 2.5, 0.5, 2.5, 0);
         playSound(SoundEvents.ENTITY_WITHER_BREAK_BLOCK, 3.0f, 0.6f);
         hurtAround(world, aim, 4, 14);
+        breakFloor(world, aim);
     }
 
     private void beam(ServerWorld world, Vec3d wanted) {
@@ -573,8 +606,22 @@ public class CorruptedEchoEntity extends HostileEntity {
             for (PlayerEntity p : world.getEntitiesByClass(PlayerEntity.class,
                     new Box(s.pos, next).expand(1), PlayerEntity::isAlive)) {
                 if (!done && p.getBoundingBox().expand(0.3).raycast(s.pos, next).isPresent()) {
+                    boolean blocking = p.isBlocking();
                     p.damage(getDamageSources().mobAttack(this), 7);
+                    if (blocking) {
+                        p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 40, 1));
+                        playSound(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK, 2.0f, 2.0f);
+                    }
                     done = true;
+                }
+            }
+            for (PlayerEntity p : world.getPlayers()) {
+                Vec3d toShard = next.subtract(p.getEyePos());
+                if (!done && p.handSwinging && toShard.length() < 4
+                        && toShard.normalize().dotProduct(p.getRotationVector()) > 0.85) {
+                    done = true;
+                    world.spawnParticles(ParticleTypes.CRIT, next.x, next.y, next.z, 15, 0.2, 0.2, 0.2, 0.2);
+                    playSound(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK, 2.0f, 1.5f);
                 }
             }
             s.pos = next;
@@ -583,25 +630,112 @@ public class CorruptedEchoEntity extends HostileEntity {
         }
     }
 
-    // Эхо-повтор: силуэт там, где игрок стоял 3 секунды назад, через 2 секунды взрывается
-    private void tickEcho(ServerWorld world, Vec3d targetPos) {
-        history.addLast(targetPos);
+    // Эхо-повтор: силуэт там, где игрок был 3 секунды назад, повторяет то, что он тогда делал
+    private void tickEcho(ServerWorld world, LivingEntity target) {
+        boolean shot = target.isUsingItem() && target.getActiveItem().getItem() instanceof RangedWeaponItem;
+        history.addLast(new Sample(target.getPos(), target.handSwinging, shot));
         if (history.size() > 60) history.removeFirst();
 
         if (echoTimer > 0) {
-            for (double y = 0; y < 2; y += 0.25) {
-                world.spawnParticles(y % 0.5 == 0 ? PURPLE : CYAN, echoPos.x, echoPos.y + y, echoPos.z,
-                        2, 0.2, 0.05, 0.2, 0);
+            ParticleEffect color = echoKind == ECHO_SHOT ? CYAN : PURPLE;
+            for (double y = 0; y < 2; y += 0.2) {
+                world.spawnParticles(color, echoPos.x, echoPos.y + y, echoPos.z,
+                        2, y > 1.5 ? 0.15 : 0.25, 0.03, y > 1.5 ? 0.15 : 0.12, 0);
             }
-            if (--echoTimer == 0) {
-                world.spawnParticles(ParticleTypes.SWEEP_ATTACK, echoPos.x, echoPos.y + 1, echoPos.z, 6, 1, 0.5, 1, 0);
-                playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 3.0f, 0.5f);
-                hurtAround(world, echoPos, 2.5, 10);
-            }
+            if (echoKind == ECHO_DASH) line(world, echoPos, echoEnd, CYAN);
+            if (--echoTimer == 0) releaseEcho(world, target);
         } else if (--echoCooldown <= 0 && history.size() >= 60) {
-            echoPos = history.peekFirst();
+            List<Sample> past = new ArrayList<>(history).subList(0, 20);
+            echoPos = past.get(0).pos();
+            echoEnd = past.get(19).pos();
+            if (past.stream().anyMatch(Sample::shot)) {
+                echoKind = ECHO_SHOT;
+            } else if (echoPos.distanceTo(echoEnd) > 3) {
+                echoKind = ECHO_DASH;
+            } else {
+                echoKind = ECHO_SWING;
+            }
             echoTimer = 40;
             echoCooldown = 300 - phase * 60;
+            playSound(SoundEvents.ENTITY_WARDEN_SONIC_CHARGE, 2.0f, 1.8f);
+        }
+    }
+
+    private void releaseEcho(ServerWorld world, LivingEntity target) {
+        switch (echoKind) {
+            case ECHO_SHOT -> {
+                Vec3d from = echoPos.add(0, 1.5, 0);
+                Vec3d dir = target.getEyePos().subtract(from).normalize();
+                for (int i = -1; i <= 1; i++) {
+                    shards.add(new Shard(from, dir.rotateY(i * 0.12f).multiply(0.8)));
+                }
+                playSound(SoundEvents.ENTITY_ARROW_SHOOT, 3.0f, 0.6f);
+            }
+            case ECHO_DASH -> {
+                line(world, echoPos, echoEnd, PURPLE);
+                int steps = (int) Math.ceil(echoPos.distanceTo(echoEnd));
+                for (int i = 0; i <= steps; i++) {
+                    Vec3d at = echoPos.lerp(echoEnd, (double) i / Math.max(1, steps));
+                    hurtAround(world, at, 1.5, 10);
+                }
+                playSound(SoundEvents.ENTITY_ENDERMAN_TELEPORT, 3.0f, 0.5f);
+            }
+            default -> {
+                world.spawnParticles(ParticleTypes.SWEEP_ATTACK, echoPos.x, echoPos.y + 1, echoPos.z, 6, 1, 0.5, 1, 0);
+                playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 3.0f, 0.5f);
+                hurtAround(world, echoPos, 3, 10);
+            }
+        }
+    }
+
+    private void line(ServerWorld world, Vec3d from, Vec3d to, ParticleEffect effect) {
+        int steps = (int) (from.distanceTo(to) * 2);
+        for (int i = 0; i <= steps; i++) {
+            Vec3d at = from.lerp(to, (double) i / Math.max(1, steps));
+            world.spawnParticles(effect, at.x, at.y + 0.3, at.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    // удар по арене: часть плит проваливается, часть встаёт укрытиями, потом всё возвращается
+    private void breakFloor(ServerWorld world, Vec3d at) {
+        if (!arena) return;
+        BlockPos center = BlockPos.ofFloored(at.x, home.getY() - 1, at.z);
+        for (int i = 0; i < 16; i++) {
+            BlockPos floor = center.add(random.nextInt(9) - 4, 0, random.nextInt(9) - 4);
+            if (i % 2 == 0) {
+                change(world, floor, Blocks.AIR.getDefaultState());
+            } else if (world.getBlockState(floor.up()).isAir()
+                    && world.getEntitiesByClass(PlayerEntity.class, new Box(floor.up()).expand(0.5, 1, 0.5),
+                    PlayerEntity::isAlive).isEmpty()) {
+                change(world, floor.up(), Blocks.CRACKED_DEEPSLATE_TILES.getDefaultState());
+            }
+        }
+    }
+
+    private void change(ServerWorld world, BlockPos pos, BlockState state) {
+        BlockState old = world.getBlockState(pos);
+        if (broken.containsKey(pos) || old.hasBlockEntity() || old.getHardness(world, pos) < 0) return;
+        world.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.CRYING_OBSIDIAN.getDefaultState()),
+                pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.1);
+        world.setBlockState(pos, state);
+        broken.put(pos, new Broken(old, state, 160));
+    }
+
+    private void tickBroken(ServerWorld world) {
+        Iterator<Map.Entry<BlockPos, Broken>> it = broken.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<BlockPos, Broken> entry = it.next();
+            if (--entry.getValue().ticks <= 0) {
+                restore(world, entry.getKey(), entry.getValue());
+                it.remove();
+            }
+        }
+    }
+
+    private void restore(ServerWorld world, BlockPos pos, Broken change) {
+        // если игрок сам что-то поставил на это место, не трогаем
+        if (world.getBlockState(pos).equals(change.placed)) {
+            world.setBlockState(pos, change.original);
         }
     }
 
@@ -616,6 +750,7 @@ public class CorruptedEchoEntity extends HostileEntity {
 
     public void setHome(BlockPos pos) {
         home = pos;
+        arena = true; // пол ломается только на своей арене
     }
 
     // воронка в небе над местом боя
@@ -685,6 +820,8 @@ public class CorruptedEchoEntity extends HostileEntity {
     @Override
     public void remove(RemovalReason reason) {
         if (reason.shouldDestroy() && getWorld() instanceof ServerWorld world) {
+            broken.forEach((pos, change) -> restore(world, pos, change));
+            broken.clear();
             for (BlockPos pos : resonators) {
                 if (world.getBlockState(pos).isOf(EchoesMod.RESONATOR)) world.removeBlock(pos, false);
             }
@@ -697,6 +834,10 @@ public class CorruptedEchoEntity extends HostileEntity {
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
         nbt.putInt("Phase", phase);
+        nbt.putBoolean("Arena", arena);
+        nbt.putLongArray("BrokenPos", broken.keySet().stream().mapToLong(BlockPos::asLong).toArray());
+        nbt.putIntArray("BrokenOld", broken.values().stream().mapToInt(b -> Block.getRawIdFromState(b.original)).toArray());
+        nbt.putIntArray("BrokenNew", broken.values().stream().mapToInt(b -> Block.getRawIdFromState(b.placed)).toArray());
         if (home != null) nbt.putLong("Home", home.asLong());
         nbt.putLongArray("Resonators", resonators.stream().mapToLong(BlockPos::asLong).toArray());
     }
@@ -706,6 +847,15 @@ public class CorruptedEchoEntity extends HostileEntity {
         super.readCustomDataFromNbt(nbt);
         if (nbt.contains("Phase")) phase = nbt.getInt("Phase");
         if (nbt.contains("Home")) home = BlockPos.fromLong(nbt.getLong("Home"));
+        arena = nbt.getBoolean("Arena");
+        long[] positions = nbt.getLongArray("BrokenPos");
+        int[] before = nbt.getIntArray("BrokenOld");
+        int[] after = nbt.getIntArray("BrokenNew");
+        broken.clear();
+        for (int i = 0; i < Math.min(positions.length, Math.min(before.length, after.length)); i++) {
+            broken.put(BlockPos.fromLong(positions[i]),
+                    new Broken(Block.getStateFromRawId(before[i]), Block.getStateFromRawId(after[i]), 100));
+        }
         resonators.clear();
         for (long value : nbt.getLongArray("Resonators")) {
             resonators.add(BlockPos.fromLong(value));
