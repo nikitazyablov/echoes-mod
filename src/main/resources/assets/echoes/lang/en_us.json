@@ -6,5 +6,11 @@
   "item.echoes.rift_shard": "Rift Shard",
   "item.echoes.rift_shard.fail": "The arena cannot be opened here",
   "message.echoes.resonators": "The boss is shielded! Break the resonators",
-  "block.echoes.resonator": "Resonator"
+  "block.echoes.resonator": "Resonator",
+  "item.echoes.echo_sword": "Echo Blade",
+  "item.echoes.rift_anchor": "Rift Anchor",
+  "item.echoes.rift_anchor.saved": "Location saved",
+  "item.echoes.rift_anchor.empty": "Save a location first: Sneak + Use",
+  "item.echoes.rift_anchor.dimension": "The location is in another dimension",
+  "item.echoes.rift_anchor.xp": "Requires 3 experience levels"
 }

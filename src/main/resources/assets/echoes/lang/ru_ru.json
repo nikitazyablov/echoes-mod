@@ -6,5 +6,11 @@
   "item.echoes.rift_shard": "Осколок Разлома",
   "item.echoes.rift_shard.fail": "Здесь арену открыть нельзя",
   "message.echoes.resonators": "Босс под щитом! Разбей резонаторы",
-  "block.echoes.resonator": "Резонатор"
+  "block.echoes.resonator": "Резонатор",
+  "item.echoes.echo_sword": "Эхо-клинок",
+  "item.echoes.rift_anchor": "Якорь возврата",
+  "item.echoes.rift_anchor.saved": "Точка запомнена",
+  "item.echoes.rift_anchor.empty": "Сначала запомни точку: Shift + ПКМ",
+  "item.echoes.rift_anchor.dimension": "Точка в другом измерении",
+  "item.echoes.rift_anchor.xp": "Нужно 3 уровня опыта"
 }

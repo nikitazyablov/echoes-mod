@@ -11,6 +11,8 @@ import net.minecraft.entity.SpawnGroup;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemGroups;
 import net.minecraft.item.SpawnEggItem;
+import net.minecraft.item.SwordItem;
+import net.minecraft.item.ToolMaterials;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
@@ -37,6 +39,13 @@ public class EchoesMod implements ModInitializer {
                         .luminance(state -> 15).sounds(BlockSoundGroup.AMETHYST_BLOCK)));
         Item shard = item("rift_shard", new RiftShardItem(new Item.Settings().rarity(Rarity.EPIC).maxCount(16)));
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(e -> e.add(shard));
+
+        Item sword = item("echo_sword", new EchoSwordItem(new Item.Settings().rarity(Rarity.EPIC).fireproof()
+                .attributeModifiers(SwordItem.createAttributeModifiers(ToolMaterials.NETHERITE, 5, -2.4f))));
+        Item anchor = item("rift_anchor", new RiftAnchorItem(new Item.Settings().rarity(Rarity.RARE).maxCount(1)));
+        EchoSwordItem.register();
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(e -> e.add(sword));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(anchor));
 
         Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Settings()));
         Item heart = item("echo_heart", new Item(new Item.Settings().rarity(Rarity.EPIC).fireproof()));
