@@ -23,6 +23,7 @@ public class EchoesMod implements ModInitializer {
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static Block RESONATOR;
     public static Item WINGS;
+    public static Block SPIKES;
 
     public static Identifier id(String path) {
         return Identifier.of(ID, path);
@@ -38,6 +39,9 @@ public class EchoesMod implements ModInitializer {
         RESONATOR = Registry.register(Registries.BLOCK, id("resonator"),
                 new Block(AbstractBlock.Settings.create().strength(1.5f)
                         .luminance(state -> 15).sounds(BlockSoundGroup.AMETHYST_BLOCK)));
+        SPIKES = Registry.register(Registries.BLOCK, id("echo_spikes"),
+                new EchoSpikesBlock(AbstractBlock.Settings.create().noCollision().nonOpaque().strength(1.0f)
+                        .luminance(state -> 9).sounds(BlockSoundGroup.AMETHYST_CLUSTER)));
         Item shard = item("rift_shard", new RiftShardItem(new Item.Settings().rarity(Rarity.EPIC).maxCount(16)));
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(e -> e.add(shard));
 

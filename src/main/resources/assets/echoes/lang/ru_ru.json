@@ -13,5 +13,7 @@
   "item.echoes.rift_anchor.empty": "Сначала запомни точку: Shift + ПКМ",
   "item.echoes.rift_anchor.dimension": "Точка в другом измерении",
   "item.echoes.rift_anchor.xp": "Нужно 3 уровня опыта",
-  "item.echoes.echo_wings": "Крылья Искажённого"
+  "item.echoes.echo_wings": "Крылья Искажённого",
+  "block.echoes.echo_spikes": "Шипы Разлома",
+  "message.echoes.rage": "Искажённое Эхо впадает в предсмертную ярость!"
 }

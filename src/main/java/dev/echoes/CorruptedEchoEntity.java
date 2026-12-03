@@ -24,6 +24,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
@@ -56,6 +57,7 @@ public class CorruptedEchoEntity extends HostileEntity {
     private static final TrackedData<Integer> STATE =
             DataTracker.registerData(CorruptedEchoEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final ParticleEffect PURPLE = new DustParticleEffect(new Vector3f(0.6f, 0.1f, 1.0f), 1.6f);
+    private static final ParticleEffect RAGE = new DustParticleEffect(new Vector3f(1.0f, 0.1f, 0.25f), 1.8f);
     private static final ParticleEffect CYAN = new DustParticleEffect(new Vector3f(0.1f, 0.9f, 0.9f), 1.2f);
 
     private static final TrackedData<Integer> NEXT =
@@ -111,6 +113,8 @@ public class CorruptedEchoEntity extends HostileEntity {
     private static final int ECHO_SWING = 0, ECHO_SHOT = 1, ECHO_DASH = 2;
     private final Map<BlockPos, Broken> broken = new HashMap<>();
     private boolean arena;
+    private final List<BlockPos> spikeSpots = new ArrayList<>();
+    private int spikeTimer;
     private int echoKind;
     private Vec3d echoEnd;
 
@@ -215,10 +219,22 @@ public class CorruptedEchoEntity extends HostileEntity {
             echoTimer = 0;
             setState(STUNNED, 60);
             playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 3.0f, 0.6f);
+            if (phase == 3) {
+                playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 4.0f, 1.2f);
+                for (PlayerEntity p : world.getPlayers()) {
+                    if (p.squaredDistanceTo(this) < 64 * 64) {
+                        p.sendMessage(Text.translatable("message.echoes.rage"), true);
+                    }
+                }
+            }
         }
 
         tickShards(world);
         tickBroken(world);
+        tickSpikes(world);
+        if (phase == 3) {
+            world.spawnParticles(RAGE, getX(), getY() + 2.5, getZ(), 3, 1.8, 1.2, 1.8, 0);
+        }
         tickRoar(world);
         tickRain(world);
         if (tailCooldown > 0) tailCooldown--;
@@ -268,7 +284,7 @@ public class CorruptedEchoEntity extends HostileEntity {
                 boolean close = Math.hypot(target.getX() - getX(), target.getZ() - getZ()) < 6;
                 if (close && tailCooldown == 0) {
                     // подошёл вплотную: удар хвостом вне очереди
-                    tailCooldown = 100;
+                    tailCooldown = phase == 3 ? 60 : 100;
                     telegraph(TAIL, getPos());
                 } else if (--timer <= 0) {
                     int[] order = switch (phase) {
@@ -321,7 +337,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         nextAttack = attack;
         dataTracker.set(NEXT, attack);
         aim = at;
-        setState(TELEGRAPH, attack == TAIL ? 14 : 24);
+        setState(TELEGRAPH, attack == TAIL ? 14 : phase == 3 ? 17 : 24);
         playSound(SoundEvents.ENTITY_WARDEN_SONIC_CHARGE, 3.0f, attack == ROAR ? 0.5f : 0.9f);
     }
 
@@ -480,6 +496,8 @@ public class CorruptedEchoEntity extends HostileEntity {
         shards.clear();
         rainSpots.clear();
         rainTimer = 0;
+        spikeSpots.clear();
+        spikeTimer = 0;
         roarCenter = null;
         echoTimer = 0;
         attackIndex = 0;
@@ -488,7 +506,8 @@ public class CorruptedEchoEntity extends HostileEntity {
     private void cooldown() {
         int last = getAttackState();
         boolean heavy = phase == 3 && (last == DIVE || last == VORTEX || last == RAIN);
-        setState(IDLE, heavy ? 70 : 70 - phase * 12);
+        int pause = phase == 3 ? (heavy ? 35 : 14) : 70 - phase * 12;
+        setState(IDLE, pause);
     }
 
     private void ring(ServerWorld world, Vec3d center, double radius) {
@@ -515,6 +534,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         playSound(SoundEvents.ENTITY_WITHER_BREAK_BLOCK, 3.0f, 0.6f);
         hurtAround(world, aim, 4, 14);
         breakFloor(world, aim);
+        planSpikes(world, aim);
     }
 
     private void beam(ServerWorld world, Vec3d wanted) {
@@ -656,7 +676,7 @@ public class CorruptedEchoEntity extends HostileEntity {
                 echoKind = ECHO_SWING;
             }
             echoTimer = 40;
-            echoCooldown = 300 - phase * 60;
+            echoCooldown = phase == 3 ? 90 : 300 - phase * 60;
             playSound(SoundEvents.ENTITY_WARDEN_SONIC_CHARGE, 2.0f, 1.8f);
         }
     }
@@ -693,6 +713,41 @@ public class CorruptedEchoEntity extends HostileEntity {
         for (int i = 0; i <= steps; i++) {
             Vec3d at = from.lerp(to, (double) i / Math.max(1, steps));
             world.spawnParticles(effect, at.x, at.y + 0.3, at.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    // после удара в случайных местах лезут шипы; сначала на полу появляется предупреждение
+    private void planSpikes(ServerWorld world, Vec3d center) {
+        spikeSpots.clear();
+        int wanted = 6 + phase * 4;
+        for (int i = 0; i < wanted * 3 && spikeSpots.size() < wanted; i++) {
+            BlockPos start = BlockPos.ofFloored(center.x + random.nextInt(21) - 10, center.y + 2,
+                    center.z + random.nextInt(21) - 10);
+            for (int down = 0; down < 6; down++) {
+                BlockPos pos = start.down(down);
+                if (world.getBlockState(pos).isAir()
+                        && world.getBlockState(pos.down()).isSideSolidFullSquare(world, pos.down(), Direction.UP)) {
+                    spikeSpots.add(pos);
+                    break;
+                }
+            }
+        }
+        spikeTimer = 20;
+    }
+
+    private void tickSpikes(ServerWorld world) {
+        if (spikeTimer <= 0) return;
+        spikeTimer--;
+        for (BlockPos pos : spikeSpots) {
+            if (spikeTimer > 0) {
+                world.spawnParticles(RAGE, pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5, 2, 0.3, 0, 0.3, 0);
+            } else if (world.getBlockState(pos).isAir()) {
+                change(world, pos, EchoesMod.SPIKES.getDefaultState());
+            }
+        }
+        if (spikeTimer == 0) {
+            playSound(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK, 3.0f, 0.7f);
+            spikeSpots.clear();
         }
     }
 
