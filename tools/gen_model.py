@@ -28,7 +28,7 @@ part('neck','body',(0,-2,-10),(-0.55,0,0),[c('dark',-3,-3,-8,6,6,9), c('rib',-3.
 part('neck2','neck',(0,0,-8),(0.25,0,0),[c('dark',-2.5,-2.5,-6,5,5,7), c('rib',-3,-3,-3,6,6,1), c('lilac',-1,-5,-5,2,3,2)])
 head = [c('dark',-5,-5,-8,10,8,9), c('armor',-4,-3,-16,8,5,8), c('armor',-5.5,-6,-8,11,2,4),
         c('horn',-1,-6,-16,2,3,3), c('eye',-5.5,-3,-7,1,3,3), c('eye',4.5,-3,-7,1,3,3),
-        c('eye',-4,-3,-8.5,2,2,1), c('eye',2,-3,-8.5,2,2,1), c('eye',-1,-6,-8.5,2,2,1), c('mouth',-3,2,-15,6,1,12)]
+        c('eye',-4,-3,-8.5,2,2,1), c('eye',2,-3,-8.5,2,2,1), c('eye',-1,-6,-8.5,2,2,1), c('mouth',-3,2.2,-15,6,1,12)]
 for z in (-15.5,-13,-10.5):
     for x in (-4,3): head.append(c('tooth',x,2,z,1,3,1))
 head += [c('tooth',-2,2,-16,1,2,1), c('tooth',1,2,-16,1,2,1)]
@@ -37,7 +37,7 @@ for s,n in ((1,'l'),(-1,'r')):
     part(f'horn_{n}','head',(4*s,-4,-2),(0.55,0.35*s,0),[c('horn',-1.5,-1.5,0,3,3,9)])
     part(f'horn_{n}2',f'horn_{n}',(0,0,8),(0.55,0,0),[c('horn',-1,-1,0,2,2,8)])
     part(f'tusk_{n}','head',(5*s,1,-5),(0.5,-0.15*s,0),[c('tooth',-1,-1,-7,2,2,7)])
-jaw = [c('dark',-4,0,-13,8,3,13), c('mouth',-3,-1,-12,6,1,10)]
+jaw = [c('dark',-4,0,-13,8,3,13), c('mouth',-3,-0.8,-12,6,1,10)]
 for z in (-12.5,-9.5,-6.5):
     for x in (-4,3): jaw.append(c('tooth',x,-2,z,1,2,1))
 part('jaw','head',(0,3,-1),(0.45,0,0),jaw)
@@ -102,8 +102,8 @@ def membrane(kind,w,h,side):
             if y>reach or any((x-a)**2+(y-b)**2<r*r for a,b,r in holes): continue
             t = (x/w*0.5 + kind*0.35) + y/h*0.55
             col = mix((215,35,170),(110,40,170),t*2) if t<0.5 else mix((110,40,170),(35,225,225),(t-0.5)*2)
-            vein = (x*2+y)%13==0 or y>reach-2
-            img[(x if side>0 else w-1-x, y)] = (jit((255,150,240) if t<0.6 else (150,255,250),8) if vein else jit(col,12), vein or (x+y)%2==0 and t>0.75)
+            vein = (x+y//3)%9==0 or y>reach-3
+            img[(x if side>0 else w-1-x, y)] = (jit((255,150,240) if t<0.6 else (150,255,250),8) if vein else jit(col,12), vein)
     return img
 
 cubes = [(pi,ci,cu) for pi,p in enumerate(PARTS) for ci,cu in enumerate(p[4])]
@@ -188,7 +188,13 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
         int state = entity.getAttackState();
 
         float flap = MathHelper.sin(time * 0.11f);
-        body.pivotY += MathHelper.sin(time * 0.11f - 1.2f) * 2.0f;
+        boolean beam = state == CorruptedEchoEntity.BEAM;
+        if (beam) {
+            headYaw = 0;
+            headPitch = 0;
+        } else {
+            body.pivotY += MathHelper.sin(time * 0.11f - 1.2f) * 2.0f;
+        }
         leftWing.roll += flap * 0.35f;
         rightWing.roll -= flap * 0.35f;
         leftWingtip.roll += MathHelper.sin(time * 0.11f - 0.9f) * 0.3f;
@@ -277,5 +283,7 @@ if len(sys.argv)>1:
     sheet = Image.new('RGB',(2000,800))
     sheet.paste(render(0,0.1,1000,800,6.4),(0,0)); sheet.paste(render(math.radians(55),0.2,1000,800,6.4),(1000,0))
     sheet.save(sys.argv[1])
-mouth = apply(chain('head'),[0,3,-15])
+p = info['neck']; info['neck'] = (p[0],p[1],p[2],(p[3][0]+0.35,p[3][1],p[3][2]),p[4])   # поза луча
+mouth = apply(chain('head'),[0,4,-14])
+print('mouth world: forward', round(-mouth[2]/16*2.4,2), 'up', round((1.501-mouth[1]/16)*2.4,2))
 print('mouth model coords', [round(v,1) for v in mouth])

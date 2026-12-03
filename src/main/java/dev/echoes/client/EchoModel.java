@@ -130,7 +130,7 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
                         .uv(484, 68).cuboid(-4f, -3f, -8.5f, 2f, 2f, 1f)
                         .uv(491, 68).cuboid(2f, -3f, -8.5f, 2f, 2f, 1f)
                         .uv(498, 68).cuboid(-1f, -6f, -8.5f, 2f, 2f, 1f)
-                        .uv(315, 28).cuboid(-3f, 2f, -15f, 6f, 1f, 12f)
+                        .uv(315, 28).cuboid(-3f, 2.2f, -15f, 6f, 1f, 12f)
                         .uv(222, 68).cuboid(-4f, 2f, -15.5f, 1f, 3f, 1f)
                         .uv(227, 68).cuboid(3f, 2f, -15.5f, 1f, 3f, 1f)
                         .uv(232, 68).cuboid(-4f, 2f, -13f, 1f, 3f, 1f)
@@ -160,7 +160,7 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
                 ModelTransform.of(-5f, 1f, -5f, 0.5f, 0.15f, 0f));
         ModelPartData jaw = head.addChild("jaw", ModelPartBuilder.create()
                         .uv(466, 0).cuboid(-4f, 0f, -13f, 8f, 3f, 13f)
-                        .uv(210, 45).cuboid(-3f, -1f, -12f, 6f, 1f, 10f)
+                        .uv(210, 45).cuboid(-3f, -0.8f, -12f, 6f, 1f, 10f)
                         .uv(5, 75).cuboid(-4f, -2f, -12.5f, 1f, 2f, 1f)
                         .uv(10, 75).cuboid(3f, -2f, -12.5f, 1f, 2f, 1f)
                         .uv(15, 75).cuboid(-4f, -2f, -9.5f, 1f, 2f, 1f)
@@ -343,7 +343,13 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
         int state = entity.getAttackState();
 
         float flap = MathHelper.sin(time * 0.11f);
-        body.pivotY += MathHelper.sin(time * 0.11f - 1.2f) * 2.0f;
+        boolean beam = state == CorruptedEchoEntity.BEAM;
+        if (beam) {
+            headYaw = 0;
+            headPitch = 0;
+        } else {
+            body.pivotY += MathHelper.sin(time * 0.11f - 1.2f) * 2.0f;
+        }
         leftWing.roll += flap * 0.35f;
         rightWing.roll -= flap * 0.35f;
         leftWingtip.roll += MathHelper.sin(time * 0.11f - 0.9f) * 0.3f;

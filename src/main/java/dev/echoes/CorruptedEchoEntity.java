@@ -143,6 +143,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         getLookControl().lookAt(target, 30, 30);
         setYaw((float) Math.toDegrees(Math.atan2(-(target.getX() - getX()), target.getZ() - getZ())));
         setBodyYaw(getYaw());
+        setHeadYaw(getYaw());
         tickEcho(world, target.getPos());
 
         switch (getAttackState()) {
@@ -216,15 +217,21 @@ public class CorruptedEchoEntity extends HostileEntity {
         double speed = 0.18 + phase * 0.05;
         aim = delta.length() <= speed ? wanted : aim.add(delta.normalize().multiply(speed));
 
-        Vec3d start = mouth(aim);
-        Vec3d dir = aim.subtract(start).normalize();
+        Vec3d start = mouth();
+        // за спину из пасти не стреляем: слишком близкую точку отодвигаем вперёд
+        Vec3d point = aim;
+        if (Math.hypot(aim.x - getX(), aim.z - getZ()) < 6.5) {
+            point = getPos().add(forward().multiply(6.5)).add(0, aim.y - getY(), 0);
+        }
+        Vec3d dir = point.subtract(start).normalize();
         Vec3d end = start.add(dir.multiply(40));
         HitResult hit = world.raycast(new RaycastContext(start, end,
                 RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this));
         double length = hit.getPos().distanceTo(start);
-        for (double d = 1.5; d < length; d += 0.5) {
+        for (double d = 0.2; d < length; d += 0.5) {
             Vec3d p = start.add(dir.multiply(d));
-            world.spawnParticles(PURPLE, p.x, p.y, p.z, 3, 0.25, 0.25, 0.25, 0);
+            double spread = Math.min(0.25, 0.05 + d * 0.05); // у пасти луч узкий
+            world.spawnParticles(PURPLE, p.x, p.y, p.z, 3, spread, spread, spread, 0);
             if (random.nextInt(8) == 0) {
                 world.spawnParticles(CYAN, p.x, p.y, p.z, 1, 0.5, 0.5, 0.5, 0);
             }
@@ -245,14 +252,13 @@ public class CorruptedEchoEntity extends HostileEntity {
         return new Vec3d(-Math.sin(rad), 0, Math.cos(rad));
     }
 
-    // пасть на модели; если цель вплотную, точка сдвигается назад, чтобы луч не бил за спину
-    private Vec3d mouth(Vec3d target) {
-        double distance = Math.hypot(target.x - getX(), target.z - getZ());
-        return getPos().add(forward().multiply(Math.min(5.6, distance * 0.6))).add(0, 3.9, 0);
+    // пасть на модели в позе атаки (считается в tools/gen_model.py)
+    private Vec3d mouth() {
+        return getPos().add(forward().multiply(5.28)).add(0, 2.43, 0);
     }
 
     private void volley(Vec3d targetPos) {
-        Vec3d start = getPos().add(0, 3.5, 0);
+        Vec3d start = getPos().add(0, 3.5, 0); // осколки летят из кристаллов на спине
         Vec3d dir = targetPos.subtract(start).normalize();
         int side = 1 + phase;
         for (int i = -side; i <= side; i++) {
