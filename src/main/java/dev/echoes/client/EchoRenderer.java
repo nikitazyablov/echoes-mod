@@ -14,7 +14,7 @@ public class EchoRenderer extends MobEntityRenderer<CorruptedEchoEntity, EchoMod
     private static final RenderLayer GLOW = RenderLayer.getEyes(EchoesMod.id("textures/entity/echo_glow.png"));
 
     public EchoRenderer(EntityRendererFactory.Context context) {
-        super(context, new EchoModel(context.getPart(EchoModel.LAYER)), 1.5f);
+        super(context, new EchoModel(context.getPart(EchoModel.LAYER)), 3.0f);
         addFeature(new EyesFeatureRenderer<CorruptedEchoEntity, EchoModel>(this) {
             @Override
             public RenderLayer getEyesTexture() {
@@ -30,6 +30,6 @@ public class EchoRenderer extends MobEntityRenderer<CorruptedEchoEntity, EchoMod
 
     @Override
     protected void scale(CorruptedEchoEntity entity, MatrixStack matrices, float tickDelta) {
-        matrices.scale(1.6f, 1.6f, 1.6f);
+        matrices.scale(2.4f, 2.4f, 2.4f);
     }
 }

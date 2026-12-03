@@ -25,7 +25,7 @@ public class EchoesMod implements ModInitializer {
     public void onInitialize() {
         ECHO = Registry.register(Registries.ENTITY_TYPE, id("corrupted_echo"),
                 EntityType.Builder.create(CorruptedEchoEntity::new, SpawnGroup.MONSTER)
-                        .dimensions(2.5f, 3.5f).maxTrackingRange(10).build("corrupted_echo"));
+                        .dimensions(3.5f, 4.5f).maxTrackingRange(10).build("corrupted_echo"));
         FabricDefaultAttributeRegistry.register(ECHO, CorruptedEchoEntity.createAttributes());
 
         Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Settings()));

@@ -67,6 +67,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         setNoGravity(true);
         setPersistent();
         experiencePoints = 500;
+        ignoreCameraFrustum = true; // крылья намного шире хитбокса
     }
 
     public static DefaultAttributeContainer.Builder createAttributes() {
@@ -103,6 +104,8 @@ public class CorruptedEchoEntity extends HostileEntity {
         super.mobTick();
         ServerWorld world = (ServerWorld) getWorld();
         bossBar.setPercent(getHealth() / getMaxHealth());
+        bossBar.setName(getDisplayName().copy()
+                .append("  " + (int) Math.ceil(getHealth()) + "/" + (int) getMaxHealth() + " HP"));
 
         int newPhase = getHealth() > 500 ? 1 : getHealth() > 250 ? 2 : 3;
         if (newPhase > phase) {
@@ -114,7 +117,11 @@ public class CorruptedEchoEntity extends HostileEntity {
         }
 
         tickShards(world);
-        world.spawnParticles(PURPLE, getX(), getY() + 2, getZ(), 4, 1.2, 1.2, 1.2, 0);
+        Vec3d back = getPos().subtract(forward().multiply(3));
+        world.spawnParticles(PURPLE, back.x, back.y + 2, back.z, 1, 1.5, 1.0, 1.5, 0);
+        if (age % 4 == 0) {
+            world.spawnParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 0.5, getZ(), 3, 1.5, 0.3, 1.5, 0.02);
+        }
 
         if (getAttackState() == STUNNED) {
             setVelocity(0, -0.05, 0);
@@ -142,7 +149,7 @@ public class CorruptedEchoEntity extends HostileEntity {
             case IDLE -> {
                 // держится на расстоянии около 8 блоков и чуть выше цели
                 Vec3d away = getPos().subtract(target.getPos()).multiply(1, 0, 1).normalize();
-                Vec3d goal = target.getPos().add(away.multiply(8)).add(0, 2, 0);
+                Vec3d goal = target.getPos().add(away.multiply(11)).add(0, 1, 0);
                 Vec3d move = goal.subtract(getPos());
                 if (move.length() > 1) setVelocity(move.normalize().multiply(0.12 + phase * 0.05));
                 if (--timer <= 0) {
@@ -209,7 +216,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         double speed = 0.18 + phase * 0.05;
         aim = delta.length() <= speed ? wanted : aim.add(delta.normalize().multiply(speed));
 
-        Vec3d start = getPos().add(0, 3, 0);
+        Vec3d start = mouth(aim);
         Vec3d dir = aim.subtract(start).normalize();
         Vec3d end = start.add(dir.multiply(40));
         HitResult hit = world.raycast(new RaycastContext(start, end,
@@ -217,7 +224,10 @@ public class CorruptedEchoEntity extends HostileEntity {
         double length = hit.getPos().distanceTo(start);
         for (double d = 1.5; d < length; d += 0.5) {
             Vec3d p = start.add(dir.multiply(d));
-            world.spawnParticles(PURPLE, p.x, p.y, p.z, 2, 0.15, 0.15, 0.15, 0);
+            world.spawnParticles(PURPLE, p.x, p.y, p.z, 3, 0.25, 0.25, 0.25, 0);
+            if (random.nextInt(8) == 0) {
+                world.spawnParticles(CYAN, p.x, p.y, p.z, 1, 0.5, 0.5, 0.5, 0);
+            }
         }
         if (timer % 10 == 0) {
             playSound(SoundEvents.ENTITY_WARDEN_SONIC_BOOM, 1.5f, 1.4f);
@@ -228,6 +238,17 @@ public class CorruptedEchoEntity extends HostileEntity {
                 }
             }
         }
+    }
+
+    private Vec3d forward() {
+        float rad = getYaw() * (float) (Math.PI / 180);
+        return new Vec3d(-Math.sin(rad), 0, Math.cos(rad));
+    }
+
+    // пасть на модели; если цель вплотную, точка сдвигается назад, чтобы луч не бил за спину
+    private Vec3d mouth(Vec3d target) {
+        double distance = Math.hypot(target.x - getX(), target.z - getZ());
+        return getPos().add(forward().multiply(Math.min(5.6, distance * 0.6))).add(0, 3.9, 0);
     }
 
     private void volley(Vec3d targetPos) {
