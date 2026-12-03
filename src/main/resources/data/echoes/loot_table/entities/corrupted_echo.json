@@ -38,6 +38,15 @@
           ]
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "echoes:void_cuirass"
+        }
+      ]
     }
   ]
 }

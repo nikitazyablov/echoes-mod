@@ -15,5 +15,8 @@
   "item.echoes.rift_anchor.xp": "Нужно 3 уровня опыта",
   "item.echoes.echo_wings": "Крылья Искажённого",
   "block.echoes.echo_spikes": "Шипы Разлома",
-  "message.echoes.rage": "Искажённое Эхо впадает в предсмертную ярость!"
+  "message.echoes.rage": "Искажённое Эхо впадает в предсмертную ярость!",
+  "item.echoes.void_cuirass": "Кираса Эха Пустоты",
+  "item.echoes.void_cuirass.legendary": "Легендарный",
+  "item.echoes.void_cuirass.unbreakable": "Неразрушимый"
 }

@@ -18,6 +18,7 @@ public class EchoesClient implements ClientModInitializer {
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof PlayerEntityRenderer playerRenderer) {
                 helper.register(new EchoWingsFeature(playerRenderer));
+                helper.register(new CuirassCrystalsFeature(playerRenderer));
             }
         });
     }

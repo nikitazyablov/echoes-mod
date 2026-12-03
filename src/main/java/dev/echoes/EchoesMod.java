@@ -8,7 +8,14 @@ import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
+import net.minecraft.item.ArmorItem;
+import net.minecraft.item.ArmorMaterial;
 import net.minecraft.item.Item;
+import net.minecraft.recipe.Ingredient;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.sound.SoundEvents;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.item.ItemGroups;
 import net.minecraft.item.SpawnEggItem;
 import net.minecraft.item.SwordItem;
@@ -23,6 +30,7 @@ public class EchoesMod implements ModInitializer {
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static Block RESONATOR;
     public static Item WINGS;
+    public static Item CUIRASS;
     public static Block SPIKES;
 
     public static Identifier id(String path) {
@@ -54,6 +62,13 @@ public class EchoesMod implements ModInitializer {
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(WINGS));
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(e -> e.add(sword));
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(anchor));
+
+        RegistryEntry<ArmorMaterial> voidEcho = Registry.registerReference(Registries.ARMOR_MATERIAL, id("void_echo"),
+                new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 9), 20, SoundEvents.ITEM_ARMOR_EQUIP_NETHERITE,
+                        () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(id("void_echo"))), 4.0f, 0.15f));
+        CUIRASS = item("void_cuirass", new VoidCuirassItem(voidEcho,
+                new Item.Settings().maxCount(1).rarity(Rarity.EPIC).fireproof()));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(e -> e.add(CUIRASS));
 
         Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Settings()));
         Item heart = item("echo_heart", new Item(new Item.Settings().rarity(Rarity.EPIC).fireproof()));
