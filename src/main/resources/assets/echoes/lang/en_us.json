@@ -2,5 +2,9 @@
   "entity.echoes.corrupted_echo": "The Corrupted Echo",
   "item.echoes.corrupted_echo_spawn_egg": "Corrupted Echo Spawn Egg",
   "item.echoes.echo_heart": "Echo Heart",
-  "item.echoes.rift_crystal": "Rift Crystal"
+  "item.echoes.rift_crystal": "Rift Crystal",
+  "item.echoes.rift_shard": "Rift Shard",
+  "item.echoes.rift_shard.fail": "The arena cannot be opened here",
+  "message.echoes.resonators": "The boss is shielded! Break the resonators",
+  "block.echoes.resonator": "Resonator"
 }

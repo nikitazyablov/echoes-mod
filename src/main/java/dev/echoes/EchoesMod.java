@@ -1,6 +1,9 @@
 package dev.echoes;
 
 import net.fabricmc.api.ModInitializer;
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.block.Block;
+import net.minecraft.sound.BlockSoundGroup;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.entity.EntityType;
@@ -16,6 +19,7 @@ import net.minecraft.util.Rarity;
 public class EchoesMod implements ModInitializer {
     public static final String ID = "echoes";
     public static EntityType<CorruptedEchoEntity> ECHO;
+    public static Block RESONATOR;
 
     public static Identifier id(String path) {
         return Identifier.of(ID, path);
@@ -27,6 +31,12 @@ public class EchoesMod implements ModInitializer {
                 EntityType.Builder.create(CorruptedEchoEntity::new, SpawnGroup.MONSTER)
                         .dimensions(3.5f, 4.5f).maxTrackingRange(10).build("corrupted_echo"));
         FabricDefaultAttributeRegistry.register(ECHO, CorruptedEchoEntity.createAttributes());
+
+        RESONATOR = Registry.register(Registries.BLOCK, id("resonator"),
+                new Block(AbstractBlock.Settings.create().strength(1.5f)
+                        .luminance(state -> 15).sounds(BlockSoundGroup.AMETHYST_BLOCK)));
+        Item shard = item("rift_shard", new RiftShardItem(new Item.Settings().rarity(Rarity.EPIC).maxCount(16)));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(e -> e.add(shard));
 
         Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Settings()));
         Item heart = item("echo_heart", new Item(new Item.Settings().rarity(Rarity.EPIC).fireproof()));

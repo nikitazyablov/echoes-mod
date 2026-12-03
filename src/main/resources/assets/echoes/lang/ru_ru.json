@@ -2,5 +2,9 @@
   "entity.echoes.corrupted_echo": "Искажённое Эхо",
   "item.echoes.corrupted_echo_spawn_egg": "Яйцо призыва Искажённого Эха",
   "item.echoes.echo_heart": "Сердце Эха",
-  "item.echoes.rift_crystal": "Кристалл Разлома"
+  "item.echoes.rift_crystal": "Кристалл Разлома",
+  "item.echoes.rift_shard": "Осколок Разлома",
+  "item.echoes.rift_shard.fail": "Здесь арену открыть нельзя",
+  "message.echoes.resonators": "Босс под щитом! Разбей резонаторы",
+  "block.echoes.resonator": "Резонатор"
 }

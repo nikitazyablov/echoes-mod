@@ -29,6 +29,11 @@ public class EchoRenderer extends MobEntityRenderer<CorruptedEchoEntity, EchoMod
     }
 
     @Override
+    protected float getLyingAngle(CorruptedEchoEntity entity) {
+        return 0; // своя анимация смерти, на бок не заваливается
+    }
+
+    @Override
     protected void scale(CorruptedEchoEntity entity, MatrixStack matrices, float tickDelta) {
         matrices.scale(2.4f, 2.4f, 2.4f);
     }

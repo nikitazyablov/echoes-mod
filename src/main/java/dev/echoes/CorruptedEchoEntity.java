@@ -14,6 +14,11 @@ import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.Heightmap;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
@@ -64,6 +69,8 @@ public class CorruptedEchoEntity extends HostileEntity {
     private final Set<UUID> roarHit = new HashSet<>();
     private final List<Vec3d> rainSpots = new ArrayList<>();
     private int rainTimer = 0;
+    private BlockPos home;
+    private final List<BlockPos> resonators = new ArrayList<>();
 
     private static final class Shard {
         Vec3d pos;
@@ -121,8 +128,13 @@ public class CorruptedEchoEntity extends HostileEntity {
         bossBar.setName(getDisplayName().copy()
                 .append("  " + (int) Math.ceil(getHealth()) + "/" + (int) getMaxHealth() + " HP"));
 
+        if (home == null) home = getBlockPos();
+        tickSingularity(world);
+        tickResonators(world);
+
         int newPhase = getHealth() > 500 ? 1 : getHealth() > 250 ? 2 : 3;
         if (newPhase > phase) {
+            if (phase == 1) placeResonators(world);
             phase = newPhase;
             clearAttacks();
             echoTimer = 0;
@@ -522,7 +534,108 @@ public class CorruptedEchoEntity extends HostileEntity {
     @Override
     public boolean damage(DamageSource source, float amount) {
         if (getAttackState() == STUNNED) amount *= 1.5f;
+        if (!resonators.isEmpty() && !source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            amount *= 0.2f; // пока целы резонаторы, босс под щитом
+        }
         return super.damage(source, amount);
+    }
+
+    public void setHome(BlockPos pos) {
+        home = pos;
+    }
+
+    // воронка в небе над местом боя
+    private void tickSingularity(ServerWorld world) {
+        for (int i = 0; i < 24; i++) {
+            double r = 1 + random.nextDouble() * 8;
+            double a = r * 0.7 - age * 0.08 + (i % 4) * Math.PI / 2;
+            world.spawnParticles(PURPLE, home.getX() + Math.cos(a) * r, home.getY() + 17 + r * 0.15,
+                    home.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
+        }
+    }
+
+    private void placeResonators(ServerWorld world) {
+        int[][] offsets = {{11, 0}, {-11, 0}, {0, 11}, {0, -11}};
+        for (int[] o : offsets) {
+            BlockPos pos = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, home.add(o[0], 0, o[1]));
+            if (world.getBlockState(pos).isReplaceable()) {
+                world.setBlockState(pos, EchoesMod.RESONATOR.getDefaultState());
+                resonators.add(pos);
+            }
+        }
+        for (PlayerEntity p : world.getPlayers()) {
+            if (p.squaredDistanceTo(this) < 64 * 64) {
+                p.sendMessage(Text.translatable("message.echoes.resonators"), true);
+            }
+        }
+    }
+
+    private void tickResonators(ServerWorld world) {
+        Iterator<BlockPos> it = resonators.iterator();
+        while (it.hasNext()) {
+            BlockPos pos = it.next();
+            if (!world.getBlockState(pos).isOf(EchoesMod.RESONATOR)) {
+                playSound(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK, 4.0f, 0.5f);
+                it.remove();
+                continue;
+            }
+            if (age % 3 != 0) continue;
+            Vec3d from = Vec3d.ofCenter(pos);
+            Vec3d line = getPos().add(0, 3, 0).subtract(from);
+            for (double t = 0; t < 1; t += 1 / Math.max(1, line.length())) {
+                Vec3d p = from.add(line.multiply(t));
+                world.spawnParticles(CYAN, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+            }
+        }
+    }
+
+    @Override
+    protected void updatePostDeath() {
+        deathTime++;
+        setVelocity(0, 0.02, 0);
+        if (!(getWorld() instanceof ServerWorld world)) return;
+        world.spawnParticles(ParticleTypes.END_ROD, getX(), getY() + 3, getZ(), 6 + deathTime / 4, 1.5, 1, 1.5, 0.15);
+        world.spawnParticles(PURPLE, getX(), getY() + 3, getZ(), 20, 2.5, 2, 2.5, 0);
+        if (deathTime % 10 == 0) {
+            world.spawnParticles(ParticleTypes.EXPLOSION, getX(), getY() + 3, getZ(), 4, 1.5, 1, 1.5, 0);
+            playSound(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK, 4.0f, 0.4f + deathTime * 0.01f);
+        }
+        if (deathTime >= 80) {
+            world.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 3, getZ(), 3, 1, 1, 1, 0);
+            world.spawnParticles(CYAN, getX(), getY() + 3, getZ(), 300, 4, 3, 4, 0);
+            playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 4.0f, 0.4f);
+            remove(RemovalReason.KILLED);
+        }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (reason.shouldDestroy() && getWorld() instanceof ServerWorld world) {
+            for (BlockPos pos : resonators) {
+                if (world.getBlockState(pos).isOf(EchoesMod.RESONATOR)) world.removeBlock(pos, false);
+            }
+            resonators.clear();
+        }
+        super.remove(reason);
+    }
+
+    @Override
+    public void writeCustomDataToNbt(NbtCompound nbt) {
+        super.writeCustomDataToNbt(nbt);
+        nbt.putInt("Phase", phase);
+        if (home != null) nbt.putLong("Home", home.asLong());
+        nbt.putLongArray("Resonators", resonators.stream().mapToLong(BlockPos::asLong).toArray());
+    }
+
+    @Override
+    public void readCustomDataFromNbt(NbtCompound nbt) {
+        super.readCustomDataFromNbt(nbt);
+        if (nbt.contains("Phase")) phase = nbt.getInt("Phase");
+        if (nbt.contains("Home")) home = BlockPos.fromLong(nbt.getLong("Home"));
+        resonators.clear();
+        for (long value : nbt.getLongArray("Resonators")) {
+            resonators.add(BlockPos.fromLong(value));
+        }
     }
 
     @Override
