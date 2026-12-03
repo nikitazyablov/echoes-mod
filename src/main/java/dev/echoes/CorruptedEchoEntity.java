@@ -11,6 +11,8 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
@@ -27,11 +29,15 @@ import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 public class CorruptedEchoEntity extends HostileEntity {
-    public static final int IDLE = 0, TELEGRAPH = 1, BEAM = 2, SLAM = 3, VOLLEY = 4, STUNNED = 5;
+    public static final int IDLE = 0, TELEGRAPH = 1, BEAM = 2, SLAM = 3, VOLLEY = 4, STUNNED = 5,
+            TAIL = 6, DIVE = 7, ROAR = 8, RAIN = 9, VORTEX = 10;
 
     private static final TrackedData<Integer> STATE =
             DataTracker.registerData(CorruptedEchoEntity.class, TrackedDataHandlerRegistry.INTEGER);
@@ -50,6 +56,14 @@ public class CorruptedEchoEntity extends HostileEntity {
     private int echoTimer = 0;
     private Vec3d echoPos;
     private Vec3d aim = Vec3d.ZERO;
+    private int tailCooldown = 0;
+    private Vec3d diveDir = Vec3d.ZERO;
+    private final Set<UUID> diveHit = new HashSet<>();
+    private Vec3d roarCenter;
+    private double roarRadius;
+    private final Set<UUID> roarHit = new HashSet<>();
+    private final List<Vec3d> rainSpots = new ArrayList<>();
+    private int rainTimer = 0;
 
     private static final class Shard {
         Vec3d pos;
@@ -110,13 +124,16 @@ public class CorruptedEchoEntity extends HostileEntity {
         int newPhase = getHealth() > 500 ? 1 : getHealth() > 250 ? 2 : 3;
         if (newPhase > phase) {
             phase = newPhase;
-            shards.clear();
+            clearAttacks();
             echoTimer = 0;
             setState(STUNNED, 60);
             playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 3.0f, 0.6f);
         }
 
         tickShards(world);
+        tickRoar(world);
+        tickRain(world);
+        if (tailCooldown > 0) tailCooldown--;
         Vec3d back = getPos().subtract(forward().multiply(3));
         world.spawnParticles(PURPLE, back.x, back.y + 2, back.z, 1, 1.5, 1.0, 1.5, 0);
         if (age % 4 == 0) {
@@ -134,16 +151,18 @@ public class CorruptedEchoEntity extends HostileEntity {
         if (target == null || !target.isAlive()) {
             setVelocity(getVelocity().multiply(0.8));
             history.clear();
-            shards.clear();
+            clearAttacks();
             echoTimer = 0;
             setState(IDLE, 40);
             return;
         }
 
-        getLookControl().lookAt(target, 30, 30);
-        setYaw((float) Math.toDegrees(Math.atan2(-(target.getX() - getX()), target.getZ() - getZ())));
-        setBodyYaw(getYaw());
-        setHeadYaw(getYaw());
+        // во время пикирования курс не меняется, поэтому можно отскочить вбок
+        boolean locked = getAttackState() == DIVE || (getAttackState() == TELEGRAPH && nextAttack == DIVE);
+        if (!locked) {
+            getLookControl().lookAt(target, 30, 30);
+            face(target.getPos().subtract(getPos()));
+        }
         tickEcho(world, target.getPos());
 
         switch (getAttackState()) {
@@ -153,33 +172,223 @@ public class CorruptedEchoEntity extends HostileEntity {
                 Vec3d goal = target.getPos().add(away.multiply(11)).add(0, 1, 0);
                 Vec3d move = goal.subtract(getPos());
                 if (move.length() > 1) setVelocity(move.normalize().multiply(0.12 + phase * 0.05));
-                if (--timer <= 0) {
-                    int[] order = {BEAM, SLAM, VOLLEY};
-                    nextAttack = order[attackIndex++ % order.length];
-                    aim = target.getPos();
-                    setState(TELEGRAPH, 22);
-                    playSound(SoundEvents.ENTITY_WARDEN_SONIC_CHARGE, 3.0f, 0.8f);
+                boolean close = Math.hypot(target.getX() - getX(), target.getZ() - getZ()) < 6;
+                if (close && tailCooldown == 0) {
+                    // подошёл вплотную: удар хвостом вне очереди
+                    tailCooldown = 100;
+                    telegraph(TAIL, getPos());
+                } else if (--timer <= 0) {
+                    int[] order = switch (phase) {
+                        case 1 -> new int[]{BEAM, SLAM};
+                        case 2 -> new int[]{DIVE, BEAM, ROAR, VOLLEY, SLAM};
+                        default -> new int[]{RAIN, DIVE, VORTEX, BEAM, ROAR, VOLLEY, SLAM};
+                    };
+                    telegraph(order[attackIndex++ % order.length], target.getPos());
+                    if (nextAttack == DIVE) {
+                        diveDir = aim.subtract(getPos()).normalize();
+                        face(diveDir);
+                    }
                 }
             }
             case TELEGRAPH -> {
                 setVelocity(Vec3d.ZERO);
-                ring(world, aim, nextAttack == SLAM ? 4 : 1.5);
-                if (--timer <= 0) {
-                    setState(nextAttack, nextAttack == BEAM ? 50 : 15);
-                    if (nextAttack == SLAM) slam(world);
-                    if (nextAttack == VOLLEY) volley(target.getEyePos());
-                }
+                warn(world);
+                if (--timer <= 0) startAttack(world, target.getEyePos(), target.getY());
             }
             case BEAM -> {
                 setVelocity(Vec3d.ZERO);
                 beam(world, target.getPos().add(0, 1, 0));
                 if (--timer <= 0) cooldown();
             }
+            case DIVE -> tickDive(world);
+            case VORTEX -> {
+                setVelocity(Vec3d.ZERO);
+                tickVortex(world);
+                if (--timer <= 0) {
+                    world.spawnParticles(ParticleTypes.EXPLOSION_EMITTER, aim.x, aim.y + 1, aim.z, 1, 0, 0, 0, 0);
+                    playSound(SoundEvents.ENTITY_WITHER_BREAK_BLOCK, 3.0f, 0.5f);
+                    hurtAround(world, aim, 4.5, 16);
+                    cooldown();
+                }
+            }
             default -> {
                 setVelocity(Vec3d.ZERO);
                 if (--timer <= 0) cooldown();
             }
         }
+    }
+
+    private void face(Vec3d dir) {
+        setYaw((float) Math.toDegrees(Math.atan2(-dir.x, dir.z)));
+        setBodyYaw(getYaw());
+        setHeadYaw(getYaw());
+    }
+
+    private void telegraph(int attack, Vec3d at) {
+        nextAttack = attack;
+        aim = at;
+        setState(TELEGRAPH, attack == TAIL ? 14 : 24);
+        playSound(SoundEvents.ENTITY_WARDEN_SONIC_CHARGE, 3.0f, attack == ROAR ? 0.5f : 0.9f);
+    }
+
+    private void warn(ServerWorld world) {
+        switch (nextAttack) {
+            case SLAM -> ring(world, aim, 4);
+            case TAIL -> ring(world, getPos(), 7);
+            case VORTEX -> ring(world, aim, 4.5);
+            case DIVE -> {
+                for (double d = 2; d < 24; d += 1) {
+                    Vec3d p = getPos().add(diveDir.multiply(d));
+                    world.spawnParticles(CYAN, p.x, p.y + 0.5, p.z, 1, 0, 0, 0, 0);
+                }
+            }
+            case ROAR -> world.spawnParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 3, getZ(), 20, 1, 1, 1, 0.1);
+            default -> ring(world, aim, 1.5);
+        }
+    }
+
+    private void startAttack(ServerWorld world, Vec3d targetEyes, double groundY) {
+        int duration = switch (nextAttack) {
+            case BEAM -> 50;
+            case DIVE -> 22;
+            case ROAR -> 30;
+            case RAIN -> 40;
+            case VORTEX -> 60;
+            default -> 15;
+        };
+        setState(nextAttack, duration);
+        switch (nextAttack) {
+            case SLAM -> slam(world);
+            case VOLLEY -> volley(targetEyes);
+            case TAIL -> {
+                playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 3.0f, 0.5f);
+                world.spawnParticles(ParticleTypes.SWEEP_ATTACK, getX(), getY() + 1, getZ(), 30, 3.5, 0.5, 3.5, 0);
+                shockwave(world, getPos(), 7, 10, 1.4);
+            }
+            case DIVE -> {
+                diveHit.clear();
+                playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 3.0f, 1.3f);
+            }
+            case ROAR -> {
+                roarCenter = new Vec3d(getX(), groundY, getZ());
+                roarRadius = 1;
+                roarHit.clear();
+                playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 4.0f, 0.5f);
+            }
+            case RAIN -> {
+                rainSpots.clear();
+                rainSpots.add(new Vec3d(aim.x, groundY, aim.z));
+                for (int i = 0; i < 9; i++) {
+                    rainSpots.add(new Vec3d(aim.x + random.nextDouble() * 16 - 8, groundY,
+                            aim.z + random.nextDouble() * 16 - 8));
+                }
+                rainTimer = 30;
+            }
+            default -> { }
+        }
+    }
+
+    // удар по всем вокруг с отбрасыванием от центра
+    private void shockwave(ServerWorld world, Vec3d center, double radius, float amount, double push) {
+        for (PlayerEntity p : world.getEntitiesByClass(PlayerEntity.class,
+                Box.of(center, radius * 2, 8, radius * 2), PlayerEntity::isAlive)) {
+            Vec3d away = p.getPos().subtract(center).multiply(1, 0, 1);
+            if (away.length() <= radius && p.damage(getDamageSources().mobAttack(this), amount)) {
+                Vec3d v = away.normalize().multiply(push);
+                p.addVelocity(v.x, 0.5, v.z);
+                p.velocityModified = true;
+            }
+        }
+    }
+
+    private void tickDive(ServerWorld world) {
+        setVelocity(diveDir.multiply(1.1));
+        world.spawnParticles(PURPLE, getX(), getY() + 2, getZ(), 20, 1.2, 1.0, 1.2, 0);
+        for (PlayerEntity p : world.getEntitiesByClass(PlayerEntity.class,
+                getBoundingBox().expand(1.2), PlayerEntity::isAlive)) {
+            if (diveHit.add(p.getUuid()) && p.damage(getDamageSources().mobAttack(this), 15)) {
+                p.addVelocity(diveDir.x, 0.6, diveDir.z);
+                p.velocityModified = true;
+            }
+        }
+        timer--;
+        if (timer < 18 && horizontalCollision) {
+            // врезался в стену: оглушён
+            setVelocity(Vec3d.ZERO);
+            playSound(SoundEvents.ENTITY_WITHER_BREAK_BLOCK, 3.0f, 0.8f);
+            setState(STUNNED, 60);
+        } else if (timer <= 0) {
+            setVelocity(Vec3d.ZERO);
+            cooldown();
+        }
+    }
+
+    // кольцо рёва: его надо перепрыгнуть
+    private void tickRoar(ServerWorld world) {
+        if (roarCenter == null) return;
+        roarRadius += 0.55;
+        int points = (int) (roarRadius * 8);
+        for (int i = 0; i < points; i++) {
+            double a = Math.PI * 2 * i / points;
+            world.spawnParticles(PURPLE, roarCenter.x + Math.cos(a) * roarRadius, roarCenter.y + 0.2,
+                    roarCenter.z + Math.sin(a) * roarRadius, 1, 0, 0, 0, 0);
+        }
+        for (PlayerEntity p : world.getEntitiesByClass(PlayerEntity.class,
+                Box.of(roarCenter, roarRadius * 2 + 2, 6, roarRadius * 2 + 2), PlayerEntity::isAlive)) {
+            double distance = Math.hypot(p.getX() - roarCenter.x, p.getZ() - roarCenter.z);
+            if (Math.abs(distance - roarRadius) < 0.6 && p.isOnGround() && roarHit.add(p.getUuid())
+                    && p.damage(getDamageSources().indirectMagic(this, this), 10)) {
+                p.addStatusEffect(new StatusEffectInstance(StatusEffects.DARKNESS, 80));
+            }
+        }
+        if (roarRadius > 20) roarCenter = null;
+    }
+
+    private void tickRain(ServerWorld world) {
+        if (rainTimer <= 0) return;
+        rainTimer--;
+        for (Vec3d spot : rainSpots) {
+            if (rainTimer > 0) {
+                ring(world, spot, 2);
+                world.spawnParticles(CYAN, spot.x, spot.y + rainTimer * 0.5, spot.z, 6, 0.15, 0.4, 0.15, 0);
+            } else {
+                world.spawnParticles(ParticleTypes.EXPLOSION, spot.x, spot.y + 0.5, spot.z, 2, 0.5, 0.2, 0.5, 0);
+                world.spawnParticles(CYAN, spot.x, spot.y + 0.5, spot.z, 40, 1, 0.5, 1, 0);
+                hurtAround(world, spot, 2, 12);
+            }
+        }
+        if (rainTimer == 0) {
+            playSound(SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK, 3.0f, 0.5f);
+            rainSpots.clear();
+        }
+    }
+
+    private void tickVortex(ServerWorld world) {
+        for (int i = 0; i < 30; i++) {
+            double r = 0.5 + random.nextDouble() * 6;
+            double a = r * 1.5 + age * 0.3 + (i % 3) * Math.PI * 2 / 3;
+            world.spawnParticles(PURPLE, aim.x + Math.cos(a) * r, aim.y + 1.5 - r * 0.15,
+                    aim.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
+        }
+        if (timer % 3 != 0) return;
+        for (PlayerEntity p : world.getEntitiesByClass(PlayerEntity.class,
+                Box.of(aim, 28, 12, 28), PlayerEntity::isAlive)) {
+            Vec3d pull = aim.subtract(p.getPos()).multiply(1, 0, 1);
+            if (!p.isCreative() && !p.isSpectator() && pull.length() > 1 && pull.length() < 14) {
+                Vec3d v = pull.normalize().multiply(0.22);
+                p.setVelocity(v.x, p.isOnGround() ? 0.05 : -0.2, v.z);
+                p.velocityModified = true;
+            }
+        }
+    }
+
+    private void clearAttacks() {
+        shards.clear();
+        rainSpots.clear();
+        rainTimer = 0;
+        roarCenter = null;
+        echoTimer = 0;
+        attackIndex = 0;
     }
 
     private void cooldown() {

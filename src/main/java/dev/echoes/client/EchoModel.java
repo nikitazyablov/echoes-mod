@@ -386,6 +386,32 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
             body.pitch += 0.2f;
             leftArm.roll -= 0.7f;
             rightArm.roll += 0.7f;
+        } else if (state == CorruptedEchoEntity.TAIL) {
+            body.yaw += MathHelper.sin(time * 0.5f) * 0.5f;
+            for (ModelPart segment : tail) {
+                segment.yaw += MathHelper.sin(time * 0.5f) * 0.55f;
+            }
+        } else if (state == CorruptedEchoEntity.DIVE) {
+            body.pitch += 0.3f;
+            neck.pitch += 0.5f;
+            leftWing.yaw -= 0.9f;
+            rightWing.yaw += 0.9f;
+            leftArm.pitch -= 0.9f;
+            rightArm.pitch -= 0.9f;
+        } else if (state == CorruptedEchoEntity.ROAR) {
+            neck.pitch -= 0.5f;
+            jaw.pitch += 0.6f;
+            leftWing.roll -= 0.5f;
+            rightWing.roll += 0.5f;
+        } else if (state == CorruptedEchoEntity.RAIN) {
+            neck.pitch -= 0.7f;
+            leftWing.roll -= 0.6f;
+            rightWing.roll += 0.6f;
+        } else if (state == CorruptedEchoEntity.VORTEX) {
+            leftArm.pitch -= 1.2f;
+            rightArm.pitch -= 1.2f;
+            leftArm.roll += 0.4f;
+            rightArm.roll -= 0.4f;
         } else if (state == CorruptedEchoEntity.STUNNED) {
             neck.pitch += 1.0f;
             head.pitch += 0.4f;
