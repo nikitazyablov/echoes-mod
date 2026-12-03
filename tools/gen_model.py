@@ -46,7 +46,7 @@ for s,n in ((1,'left'),(-1,'right')):
     def m(mat,x,y,z,w,h,d,s=s): return c(mat, x if s>0 else -x-w, y,z,w,h,d,s)
     part(f'{n}_wing','body',(5*s,-6,-4),(0,-0.25*s,-0.5*s),[m('bone',0,-1.5,-1.5,26,3,3), m('membrane0',1,1,0,25,24,0), m('bone',12,1,-0.5,1,18,1)])
     part(f'{n}_wingtip',f'{n}_wing',(26*s,0,0),(0,-0.15*s,0.62*s),
-         [m('bone',0,-1,-1,30,2,2), m('eye',-2.5,-2.5,-2.5,5,5,5), m('membrane1',0,1,0,32,27,0), m('claw',29,-1,-1,6,2,2)])
+         [m('bone',0,-1,-1,30,2,2), m('eye',-2.5,-2.5,-2.5,5,5,5), m('membrane1',0,1,0.8,32,27,0), m('claw',29,-1,-1,6,2,2)])
     for k,(x,ang,ln) in enumerate([(2,1.25,24),(4,0.85,28),(6,0.45,30)]):
         part(f'{n}_finger{k}',f'{n}_wingtip',(x*s,0,-0.6),(0,0,ang*s),[m('bone',0,-0.5,-0.5,ln,1,1)])
 # ---------- передние лапы ----------
@@ -99,6 +99,8 @@ def membrane(kind,w,h,side):
         reach = h-1-jag[x]-int(7*abs(math.sin(x*math.pi/(w/3))))   # зубчатый край
         if kind==1: reach = int(reach*(1-0.65*(x/w)**2))
         for y in range(h):
+            lx = 26 + math.cos(0.62)*x - math.sin(0.62)*(y+1); ly = math.sin(0.62)*x + math.cos(0.62)*(y+1)
+            if kind==1 and lx<25 and 1<=ly<=25: continue           # эту часть уже закрывает внутреннее крыло
             if y>reach or any((x-a)**2+(y-b)**2<r*r for a,b,r in holes): continue
             t = (x/w*0.5 + kind*0.35) + y/h*0.55
             col = mix((215,35,170),(110,40,170),t*2) if t<0.5 else mix((110,40,170),(35,225,225),(t-0.5)*2)
@@ -182,6 +184,12 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
         return root;
     }
 
+    private static void fix(ModelPart part, float weight, float pitch) {
+        part.pitch = MathHelper.lerp(weight, part.pitch, pitch);
+        part.yaw = MathHelper.lerp(weight, part.yaw, 0);
+        part.roll = MathHelper.lerp(weight, part.roll, 0);
+    }
+
     @Override
     public void setAngles(CorruptedEchoEntity e, float limbAngle, float limbDistance,
                           float time, float headYaw, float headPitch) {
@@ -225,7 +233,7 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
             w[0].roll += s * (flap * 0.5f - raise);
             w[0].yaw += s * (MathHelper.cos(t) * 0.14f * power - dive * 1.0f - wDive * 0.4f + volley * 0.4f);
             w[0].pitch += MathHelper.cos(t) * 0.12f * power;
-            w[1].roll += s * (lag * 0.45f + wDive * 0.6f - roar * 0.3f);
+            w[1].roll += s * (lag * 0.3f + wDive * 0.6f - roar * 0.3f);
             w[1].yaw -= s * (dive * 0.7f + Math.max(0, -MathHelper.cos(t)) * 0.2f * power);
             for (int k = 2; k < 5; k++) {
                 w[k].roll += s * MathHelper.sin(t - 1.4f - k * 0.2f) * 0.07f * power;
@@ -273,6 +281,24 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
         body.yaw += wTail * 0.35f - tailHit * MathHelper.cos(MathHelper.clamp(age / 10f, 0, 1) * MathHelper.PI) * 0.6f;
         tailGem.roll += time * 0.05f;
 
+        // вздрагивает от удара
+        float hurt = MathHelper.clamp((e.hurtTime - dt) / 10f, 0, 1) * free;
+        body.pitch -= hurt * 0.2f;
+        body.roll += MathHelper.sin(hurt * 9) * hurt * 0.12f;
+        neck.pitch -= hurt * 0.25f;
+        jaw.pitch += hurt * 0.4f;
+
+        // раз в 12 секунд в покое встряхивает головой и распахивает крылья
+        float cycle = (time % 240) / 40f;
+        float idle = e.pose(CorruptedEchoEntity.IDLE, dt);
+        float taunt = cycle < 1 ? MathHelper.sin(cycle * MathHelper.PI) * idle : 0;
+        neck.pitch -= taunt * 0.35f;
+        jaw.pitch += taunt * 0.55f;
+        head.roll += MathHelper.sin(time * 0.8f) * taunt * 0.2f;
+        leftWing.roll -= taunt * 0.45f;
+        rightWing.roll += taunt * 0.45f;
+        tail1.pitch += taunt * 0.2f;
+
         // лапы: замах, удар, поджатие
         ModelPart[][] limbs = {{leftArm, leftForearm, leftHand, leftLeg, leftShin, leftFoot},
                 {rightArm, rightForearm, rightHand, rightLeg, rightShin, rightFoot}};
@@ -290,6 +316,13 @@ public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
             l[4].pitch += MathHelper.sin(t - 2.1f + i) * 0.12f * free + dive * 0.3f - stun * 0.4f;
             l[5].pitch += MathHelper.sin(t - 2.7f + i) * 0.1f * free + dive * 0.4f;
         }
+
+        body.pivotY = MathHelper.lerp(beam, body.pivotY, 2);
+        body.pivotZ = MathHelper.lerp(beam, body.pivotZ, 0);
+        fix(body, beam, 0);
+        fix(neck, beam, -0.2f);
+        fix(neck2, beam, 0.25f);
+        fix(head, beam, 0.35f + e.beamPitch());
     }
 }
 '''

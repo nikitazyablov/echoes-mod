@@ -52,6 +52,8 @@ public class CorruptedEchoEntity extends HostileEntity {
 
     private static final TrackedData<Integer> NEXT =
             DataTracker.registerData(CorruptedEchoEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Float> BEAM_PITCH =
+            DataTracker.registerData(CorruptedEchoEntity.class, TrackedDataHandlerRegistry.FLOAT);
     public static final int POSES = 22; // 0..10 состояния, 11..21 замахи перед атаками
 
     // только на клиенте: веса поз для плавных переходов
@@ -116,6 +118,7 @@ public class CorruptedEchoEntity extends HostileEntity {
         super.initDataTracker(builder);
         builder.add(STATE, IDLE);
         builder.add(NEXT, BEAM);
+        builder.add(BEAM_PITCH, 0f);
     }
 
     public int getAttackState() {
@@ -130,6 +133,9 @@ public class CorruptedEchoEntity extends HostileEntity {
     @Override
     public void tick() {
         super.tick();
+        // корпус и голова строго по курсу, иначе пасть на экране уезжает в сторону от луча
+        bodyYaw = getYaw();
+        headYaw = getYaw();
         if (!getWorld().isClient) return;
         int state = getAttackState();
         int key = state == TELEGRAPH ? 11 + dataTracker.get(NEXT) : state;
@@ -212,8 +218,8 @@ public class CorruptedEchoEntity extends HostileEntity {
         // во время пикирования курс не меняется, поэтому можно отскочить вбок
         boolean locked = getAttackState() == DIVE || (getAttackState() == TELEGRAPH && nextAttack == DIVE);
         if (!locked) {
-            getLookControl().lookAt(target, 30, 30);
-            face(target.getPos().subtract(getPos()));
+            // во время луча разворачиваемся за самим лучом, а не за игроком
+            face((getAttackState() == BEAM ? aim : target.getPos()).subtract(getPos()));
         } else {
             face(diveDir);
         }
@@ -484,18 +490,26 @@ public class CorruptedEchoEntity extends HostileEntity {
         double speed = 0.18 + phase * 0.05;
         aim = delta.length() <= speed ? wanted : aim.add(delta.normalize().multiply(speed));
 
-        Vec3d start = mouth();
-        // за спину из пасти не стреляем: слишком близкую точку отодвигаем вперёд
+        // за спину не стреляем: слишком близкую точку отодвигаем вперёд
         Vec3d point = aim;
-        if (Math.hypot(aim.x - getX(), aim.z - getZ()) < 6.5) {
-            point = getPos().add(forward().multiply(6.5)).add(0, aim.y - getY(), 0);
+        if (Math.hypot(aim.x - getX(), aim.z - getZ()) < 7) {
+            point = getPos().add(forward().multiply(7)).add(0, aim.y - getY(), 0);
         }
+        // голова наклоняется туда же, куда бьёт луч
+        Vec3d rest = point.subtract(mouth(0));
+        double down = Math.atan2(-rest.y, Math.hypot(rest.x, rest.z));
+        float bend = (float) MathHelper.clamp(down - 0.4, -0.6, 0.8);
+        dataTracker.set(BEAM_PITCH, bend);
+        Vec3d start = mouth(bend);
         Vec3d dir = point.subtract(start).normalize();
+        // луч идёт ровно из головы, без бокового скоса
+        Vec3d ahead = forward().multiply(Math.hypot(dir.x, dir.z));
+        dir = new Vec3d(ahead.x, dir.y, ahead.z);
         Vec3d end = start.add(dir.multiply(40));
         HitResult hit = world.raycast(new RaycastContext(start, end,
                 RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this));
         double length = hit.getPos().distanceTo(start);
-        for (double d = 0.2; d < length; d += 0.5) {
+        for (double d = 0; d < length; d += 0.4) {
             Vec3d p = start.add(dir.multiply(d));
             double spread = Math.min(0.25, 0.05 + d * 0.05); // у пасти луч узкий
             world.spawnParticles(PURPLE, p.x, p.y, p.z, 3, spread, spread, spread, 0);
@@ -519,9 +533,23 @@ public class CorruptedEchoEntity extends HostileEntity {
         return new Vec3d(-Math.sin(rad), 0, Math.cos(rad));
     }
 
-    // пасть на модели в позе атаки (считается в tools/gen_model.py)
-    private Vec3d mouth() {
-        return getPos().add(forward().multiply(5.28)).add(0, 2.43, 0);
+    public float beamPitch() {
+        return dataTracker.get(BEAM_PITCH);
+    }
+
+    // Положение пасти: та же цепочка суставов и поз, что в EchoModel во время луча
+    private Vec3d mouth(float headBend) {
+        double[] p = {4, -14};                  // {y, z} в пикселях модели, внутри головы
+        p = joint(p, 0.35 + headBend, 0, -6);   // голова
+        p = joint(p, 0.25, 0, -8);              // второй сегмент шеи
+        p = joint(p, -0.2, -2, -10);            // первый сегмент шеи
+        p = joint(p, 0, 2, 0);                  // корпус
+        return getPos().add(forward().multiply(-p[1] / 16 * 2.4)).add(0, (1.501 - p[0] / 16) * 2.4, 0);
+    }
+
+    private static double[] joint(double[] p, double angle, double y, double z) {
+        double cos = Math.cos(angle), sin = Math.sin(angle);
+        return new double[]{cos * p[0] - sin * p[1] + y, sin * p[0] + cos * p[1] + z};
     }
 
     private void volley(Vec3d targetPos) {
