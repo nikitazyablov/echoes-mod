@@ -1,24 +1,26 @@
 package dev.echoes.client;
 
 import dev.echoes.EchoesMod;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
-public class EchoesClient implements ClientModInitializer {
-    @Override
-    public void onInitializeClient() {
-        EntityModelLayerRegistry.registerModelLayer(EchoModel.LAYER, EchoModel::getTexturedModelData);
-        BlockRenderLayerMap.INSTANCE.putBlock(EchoesMod.SPIKES, RenderType.cutout());
-        EntityRendererRegistry.register(EchoesMod.ECHO, EchoRenderer::new);
-        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
-            if (renderer instanceof PlayerRenderer playerRenderer) {
-                helper.register(new EchoWingsFeature(playerRenderer));
-                helper.register(new CuirassCrystalsFeature(playerRenderer));
+@Mod(value = EchoesMod.ID, dist = Dist.CLIENT)
+public class EchoesClient {
+    public EchoesClient(IEventBus bus) {
+        bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions event) ->
+                event.registerLayerDefinition(EchoModel.LAYER, EchoModel::getTexturedModelData));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(EchoesMod.ECHO, EchoRenderer::new));
+        bus.addListener((EntityRenderersEvent.AddLayers event) -> {
+            for (PlayerSkin.Model skin : event.getSkins()) {
+                if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
+                    renderer.addLayer(new EchoWingsFeature(renderer));
+                    renderer.addLayer(new CuirassCrystalsFeature(renderer));
+                }
             }
         });
     }

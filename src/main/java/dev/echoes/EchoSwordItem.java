@@ -1,7 +1,8 @@
 package dev.echoes;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -34,8 +35,8 @@ public class EchoSwordItem extends SwordItem {
     }
 
     public static void register() {
-        ServerTickEvents.END_SERVER_TICK.register(server -> tick());
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> PENDING.clear());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> tick());
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> PENDING.clear());
     }
 
     @Override

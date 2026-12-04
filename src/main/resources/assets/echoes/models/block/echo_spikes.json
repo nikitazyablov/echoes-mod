@@ -2,5 +2,6 @@
   "parent": "minecraft:block/cross",
   "textures": {
     "cross": "echoes:block/echo_spikes"
-  }
+  },
+  "render_type": "minecraft:cutout"
 }

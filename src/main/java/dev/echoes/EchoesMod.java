@@ -1,11 +1,7 @@
 package dev.echoes;
 
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
-import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityType;
@@ -15,72 +11,101 @@ import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.DeferredSpawnEggItem;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
-public class EchoesMod implements ModInitializer {
+@Mod(EchoesMod.ID)
+public class EchoesMod {
     public static final String ID = "echoes";
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static Block RESONATOR;
+    public static Block SPIKES;
     public static Item WINGS;
     public static Item CUIRASS;
-    public static Block SPIKES;
+
+    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, ID);
+    private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, ID);
+    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
+    private static final DeferredRegister<ArmorMaterial> MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, ID);
+
+    private static final DeferredHolder<EntityType<?>, EntityType<CorruptedEchoEntity>> ECHO_HOLDER =
+            ENTITIES.register("corrupted_echo", () -> ECHO = EntityType.Builder
+                    .of(CorruptedEchoEntity::new, MobCategory.MONSTER)
+                    .sized(3.5f, 4.5f).clientTrackingRange(10).build("corrupted_echo"));
+
+    private static final Holder<ArmorMaterial> VOID_ECHO = MATERIALS.register("void_echo",
+            () -> new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 9), 20, SoundEvents.ARMOR_EQUIP_NETHERITE,
+                    () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(id("void_echo"))), 4.0f, 0.15f));
+
+    static {
+        BLOCKS.register("resonator", () -> RESONATOR = new ResonatorBlock(BlockBehaviour.Properties.of()
+                .strength(1.5f).noOcclusion().lightLevel(state -> 15).sound(SoundType.AMETHYST)));
+        BLOCKS.register("echo_spikes", () -> SPIKES = new EchoSpikesBlock(BlockBehaviour.Properties.of()
+                .noCollission().noOcclusion().strength(1.0f).lightLevel(state -> 9).sound(SoundType.AMETHYST_CLUSTER)));
+    }
+
+    private static final Supplier<Item> SHARD = ITEMS.register("rift_shard",
+            () -> new RiftShardItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));
+    private static final Supplier<Item> SWORD = ITEMS.register("echo_sword",
+            () -> new EchoSwordItem(new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                    .attributes(SwordItem.createAttributes(Tiers.NETHERITE, 5, -2.4f))));
+    private static final Supplier<Item> ANCHOR = ITEMS.register("rift_anchor",
+            () -> new RiftAnchorItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(1)));
+    private static final Supplier<Item> WINGS_HOLDER = ITEMS.register("echo_wings",
+            () -> WINGS = new EchoWingsItem(new Item.Properties().durability(600).rarity(Rarity.EPIC).fireResistant()));
+    private static final Supplier<Item> CUIRASS_HOLDER = ITEMS.register("void_cuirass",
+            () -> CUIRASS = new VoidCuirassItem(VOID_ECHO,
+                    new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+    private static final Supplier<Item> EGG = ITEMS.register("corrupted_echo_spawn_egg",
+            () -> new DeferredSpawnEggItem(ECHO_HOLDER, 0x1a0f2e, 0xd04cff, new Item.Properties()));
+    private static final Supplier<Item> HEART = ITEMS.register("echo_heart",
+            () -> new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
+    private static final Supplier<Item> CRYSTAL = ITEMS.register("rift_crystal",
+            () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+
+    public EchoesMod(IEventBus bus) {
+        BLOCKS.register(bus);
+        ENTITIES.register(bus);
+        MATERIALS.register(bus);
+        ITEMS.register(bus);
+        bus.addListener((EntityAttributeCreationEvent event) ->
+                event.put(ECHO, CorruptedEchoEntity.createAttributes().build()));
+        bus.addListener(EchoesMod::fillTabs);
+        EchoSwordItem.register();
+    }
 
     public static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath(ID, path);
     }
 
-    @Override
-    public void onInitialize() {
-        ECHO = Registry.register(BuiltInRegistries.ENTITY_TYPE, id("corrupted_echo"),
-                EntityType.Builder.of(CorruptedEchoEntity::new, MobCategory.MONSTER)
-                        .sized(3.5f, 4.5f).clientTrackingRange(10).build("corrupted_echo"));
-        FabricDefaultAttributeRegistry.register(ECHO, CorruptedEchoEntity.createAttributes());
-
-        RESONATOR = Registry.register(BuiltInRegistries.BLOCK, id("resonator"),
-                new ResonatorBlock(BlockBehaviour.Properties.of().strength(1.5f).noOcclusion()
-                        .lightLevel(state -> 15).sound(SoundType.AMETHYST)));
-        SPIKES = Registry.register(BuiltInRegistries.BLOCK, id("echo_spikes"),
-                new EchoSpikesBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(1.0f)
-                        .lightLevel(state -> 9).sound(SoundType.AMETHYST_CLUSTER)));
-        Item shard = item("rift_shard", new RiftShardItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(e -> e.accept(shard));
-
-        Item sword = item("echo_sword", new EchoSwordItem(new Item.Properties().rarity(Rarity.EPIC).fireResistant()
-                .attributes(SwordItem.createAttributes(Tiers.NETHERITE, 5, -2.4f))));
-        Item anchor = item("rift_anchor", new RiftAnchorItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(1)));
-        EchoSwordItem.register();
-        WINGS = item("echo_wings", new EchoWingsItem(new Item.Properties().durability(600)
-                .rarity(Rarity.EPIC).fireResistant()));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(WINGS));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(e -> e.accept(sword));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(anchor));
-
-        Holder<ArmorMaterial> voidEcho = Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL, id("void_echo"),
-                new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 9), 20, SoundEvents.ARMOR_EQUIP_NETHERITE,
-                        () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(id("void_echo"))), 4.0f, 0.15f));
-        CUIRASS = item("void_cuirass", new VoidCuirassItem(voidEcho,
-                new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(e -> e.accept(CUIRASS));
-
-        Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Properties()));
-        Item heart = item("echo_heart", new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
-        Item crystal = item("rift_crystal", new Item(new Item.Properties().rarity(Rarity.RARE)));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(e -> e.accept(egg));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(e -> {
-            e.accept(heart);
-            e.accept(crystal);
-        });
-    }
-
-    private static Item item(String name, Item item) {
-        return Registry.register(BuiltInRegistries.ITEM, id(name), item);
+    private static void fillTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
+            event.accept(SHARD.get());
+            event.accept(EGG.get());
+        } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            event.accept(SWORD.get());
+            event.accept(CUIRASS_HOLDER.get());
+        } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            event.accept(WINGS_HOLDER.get());
+            event.accept(ANCHOR.get());
+        } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(HEART.get());
+            event.accept(CRYSTAL.get());
+        }
     }
 }

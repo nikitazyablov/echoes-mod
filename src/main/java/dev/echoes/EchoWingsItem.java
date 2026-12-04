@@ -1,6 +1,5 @@
 package dev.echoes;
 
-import net.fabricmc.fabric.api.entity.event.v1.FabricElytraItem;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -19,7 +18,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** Планируют как элитры. Shift в полёте: рывок. Shift на земле: подсветка мобов. */
-public class EchoWingsItem extends Item implements FabricElytraItem, Equipable {
+public class EchoWingsItem extends Item implements Equipable {
     public EchoWingsItem(Properties settings) {
         super(settings);
     }
@@ -35,20 +34,28 @@ public class EchoWingsItem extends Item implements FabricElytraItem, Equipable {
     }
 
     @Override
-    public boolean useCustomElytra(LivingEntity entity, ItemStack stack, boolean tickElytra) {
-        if (tickElytra && entity.isShiftKeyDown() && entity instanceof Player player
-                && player.level() instanceof ServerLevel world
-                && !player.getCooldowns().isOnCooldown(this)) {
-            Vec3 dash = player.getLookAngle().scale(1.8);
-            player.setDeltaMovement(dash);
-            player.hurtMarked = true;
-            player.getCooldowns().addCooldown(this, 60);
-            world.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY(), player.getZ(),
-                    40, 0.4, 0.4, 0.4, 0.1);
-            world.playSound(null, player.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP,
-                    player.getSoundSource(), 1.0f, 1.5f);
+    public boolean canElytraFly(ItemStack stack, LivingEntity entity) {
+        return stack.getDamageValue() < stack.getMaxDamage() - 1;
+    }
+
+    @Override
+    public boolean elytraFlightTick(ItemStack stack, LivingEntity entity, int flightTicks) {
+        if (entity.level() instanceof ServerLevel world) {
+            if ((flightTicks + 1) % 20 == 0) {
+                stack.hurtAndBreak(1, entity, EquipmentSlot.CHEST);
+            }
+            if (entity.isShiftKeyDown() && entity instanceof Player player
+                    && !player.getCooldowns().isOnCooldown(this)) {
+                player.setDeltaMovement(player.getLookAngle().scale(1.8));
+                player.hurtMarked = true;
+                player.getCooldowns().addCooldown(this, 60);
+                world.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY(), player.getZ(),
+                        40, 0.4, 0.4, 0.4, 0.1);
+                world.playSound(null, player.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP,
+                        player.getSoundSource(), 1.0f, 1.5f);
+            }
         }
-        return FabricElytraItem.super.useCustomElytra(entity, stack, tickElytra);
+        return true;
     }
 
     @Override

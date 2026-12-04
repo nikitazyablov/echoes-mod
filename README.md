@@ -1,5 +1,7 @@
-# Echoes of the Shattered Rift (Fabric 1.21.1)
+# Echoes of the Shattered Rift (NeoForge 1.21.1)
 
-Сборка: JDK 21 + Gradle 8.8, команда `gradle build`. Готовый мод: `build/libs/echoes-0.1.0.jar`.
-Без установки: залить проект в репозиторий GitHub, вкладка Actions, скачать артефакт echoes-mod.
-В игре нужны Fabric Loader и Fabric API. Босс: яйцо призыва или `/summon echoes:corrupted_echo`.
+Сборка: `gradle build` (JDK 21, Gradle 8.10) или вкладка Actions на GitHub, артефакт echoes-neoforge.
+Fabric-версия осталась в ветке `main`.
+
+TODO: tools/gen_model.py и tools/gen_cuirass.py ещё пишут Java с названиями Fabric (Yarn).
+Перед запуском перевести их на названия Mojang.
