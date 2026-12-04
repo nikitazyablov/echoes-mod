@@ -7,6 +7,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -41,6 +43,7 @@ public class EchoesMod {
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static EntityType<EchoOrb> ORB;
     public static EntityType<EchoPlatform> PLATFORM;
+    public static SimpleParticleType SPARK, FLAME, RUNE, SHARD_BIT, MARK;
     public static Block ALTAR;
     public static StructureType<EchoArenaStructure> ARENA_TYPE;
     public static StructurePieceType ARENA_PIECE;
@@ -55,6 +58,16 @@ public class EchoesMod {
 
     private static final DeferredRegister<StructureType<?>> STRUCTURES = DeferredRegister.create(Registries.STRUCTURE_TYPE, ID);
     private static final DeferredRegister<StructurePieceType> PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE, ID);
+
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
+
+    static {
+        PARTICLES.register("echo_spark", () -> SPARK = new SimpleParticleType(false));
+        PARTICLES.register("echo_flame", () -> FLAME = new SimpleParticleType(false));
+        PARTICLES.register("echo_rune", () -> RUNE = new SimpleParticleType(false));
+        PARTICLES.register("echo_shard", () -> SHARD_BIT = new SimpleParticleType(false));
+        PARTICLES.register("echo_mark", () -> MARK = new SimpleParticleType(false));
+    }
 
     private static final DeferredHolder<EntityType<?>, EntityType<CorruptedEchoEntity>> ECHO_HOLDER =
             ENTITIES.register("corrupted_echo", () -> ECHO = EntityType.Builder
@@ -109,6 +122,7 @@ public class EchoesMod {
         ENTITIES.register(bus);
         STRUCTURES.register(bus);
         PIECES.register(bus);
+        PARTICLES.register(bus);
         MATERIALS.register(bus);
         ITEMS.register(bus);
         bus.addListener((EntityAttributeCreationEvent event) ->

@@ -1,6 +1,5 @@
 package dev.echoes;
 
-import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -13,8 +12,6 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -62,9 +59,6 @@ public class CorruptedEchoEntity extends Monster {
 
     private static final EntityDataAccessor<Integer> STATE =
             SynchedEntityData.defineId(CorruptedEchoEntity.class, EntityDataSerializers.INT);
-    private static final ParticleOptions PURPLE = new DustParticleOptions(new Vector3f(0.6f, 0.1f, 1.0f), 1.6f);
-    private static final ParticleOptions RAGE = new DustParticleOptions(new Vector3f(1.0f, 0.1f, 0.25f), 1.8f);
-    private static final ParticleOptions CYAN = new DustParticleOptions(new Vector3f(0.1f, 0.9f, 0.9f), 1.2f);
 
     private static final EntityDataAccessor<Integer> NEXT =
             SynchedEntityData.defineId(CorruptedEchoEntity.class, EntityDataSerializers.INT);
@@ -260,13 +254,13 @@ public class CorruptedEchoEntity extends Monster {
         tickBroken(world);
         tickSpikes(world);
         if (phase == 3) {
-            world.sendParticles(RAGE, getX(), getY() + 2.5, getZ(), 3, 1.8, 1.2, 1.8, 0);
+            world.sendParticles(EchoesMod.FLAME, getX(), getY() + 2.5, getZ(), 3, 1.8, 1.2, 1.8, 0);
         }
         tickRoar(world);
         tickRain(world);
         if (tailCooldown > 0) tailCooldown--;
         Vec3 back = position().subtract(forward().scale(3));
-        world.sendParticles(PURPLE, back.x, back.y + 2, back.z, 1, 1.5, 1.0, 1.5, 0);
+        world.sendParticles(EchoesMod.SPARK, back.x, back.y + 2, back.z, 1, 1.5, 1.0, 1.5, 0);
         if (tickCount % 4 == 0) {
             world.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 0.5, getZ(), 3, 1.5, 0.3, 1.5, 0.02);
         }
@@ -407,9 +401,9 @@ public class CorruptedEchoEntity extends Monster {
             case TAIL -> ring(world, position(), 7);
             case VORTEX -> ring(world, aim, 4.5);
             case DIVE -> {
-                for (double d = 2; d < 24; d += 1) {
+                for (double d = 2; tickCount % 3 == 0 && d < 24; d += 1) {
                     Vec3 p = position().add(diveDir.scale(d));
-                    world.sendParticles(CYAN, p.x, p.y + 0.5, p.z, 1, 0, 0, 0, 0);
+                    world.sendParticles(EchoesMod.RUNE, p.x, p.y + 0.5, p.z, 1, 0, 0, 0, 0);
                 }
             }
             case ROAR -> world.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 3, getZ(), 20, 1, 1, 1, 0.1);
@@ -473,7 +467,7 @@ public class CorruptedEchoEntity extends Monster {
 
     private void tickDive(ServerLevel world) {
         setDeltaMovement(diveDir.scale(1.1));
-        world.sendParticles(PURPLE, getX(), getY() + 2, getZ(), 20, 1.2, 1.0, 1.2, 0);
+        world.sendParticles(EchoesMod.SPARK, getX(), getY() + 2, getZ(), 8, 1.2, 1.0, 1.2, 0);
         for (Player p : world.getEntitiesOfClass(Player.class,
                 getBoundingBox().inflate(1.2), Player::isAlive)) {
             if (diveHit.add(p.getUUID()) && p.hurt(damageSources().mobAttack(this), 15)) {
@@ -500,7 +494,7 @@ public class CorruptedEchoEntity extends Monster {
         int points = (int) (roarRadius * 8);
         for (int i = 0; i < points; i++) {
             double a = Math.PI * 2 * i / points;
-            world.sendParticles(PURPLE, roarCenter.x + Math.cos(a) * roarRadius, roarCenter.y + 0.2,
+            world.sendParticles(EchoesMod.SPARK, roarCenter.x + Math.cos(a) * roarRadius, roarCenter.y + 0.2,
                     roarCenter.z + Math.sin(a) * roarRadius, 1, 0, 0, 0, 0);
         }
         for (Player p : world.getEntitiesOfClass(Player.class,
@@ -520,10 +514,10 @@ public class CorruptedEchoEntity extends Monster {
         for (Vec3 spot : rainSpots) {
             if (rainTimer > 0) {
                 ring(world, spot, 2);
-                world.sendParticles(CYAN, spot.x, spot.y + rainTimer * 0.5, spot.z, 6, 0.15, 0.4, 0.15, 0);
+                world.sendParticles(EchoesMod.RUNE, spot.x, spot.y + rainTimer * 0.5, spot.z, 6, 0.15, 0.4, 0.15, 0);
             } else {
                 world.sendParticles(ParticleTypes.EXPLOSION, spot.x, spot.y + 0.5, spot.z, 2, 0.5, 0.2, 0.5, 0);
-                world.sendParticles(CYAN, spot.x, spot.y + 0.5, spot.z, 40, 1, 0.5, 1, 0);
+                world.sendParticles(EchoesMod.RUNE, spot.x, spot.y + 0.5, spot.z, 18, 1, 0.5, 1, 0);
                 hurtAround(world, spot, 2, 12);
             }
         }
@@ -537,7 +531,7 @@ public class CorruptedEchoEntity extends Monster {
         for (int i = 0; i < 30; i++) {
             double r = 0.5 + random.nextDouble() * 6;
             double a = r * 1.5 + tickCount * 0.3 + (i % 3) * Math.PI * 2 / 3;
-            world.sendParticles(PURPLE, aim.x + Math.cos(a) * r, aim.y + 1.5 - r * 0.15,
+            world.sendParticles(EchoesMod.SPARK, aim.x + Math.cos(a) * r, aim.y + 1.5 - r * 0.15,
                     aim.z + Math.sin(a) * r, 1, 0, 0, 0, 0);
         }
         if (timer % 3 != 0) return;
@@ -612,12 +606,12 @@ public class CorruptedEchoEntity extends Monster {
     private void tickCharge(ServerLevel world, LivingEntity target) {
         noPhysics = true;
         turnTo(yawOf(diveDir));
-        world.sendParticles(RAGE, getX(), getY() + 2.5, getZ(), 8, 1.5, 1.0, 1.5, 0);
+        world.sendParticles(EchoesMod.FLAME, getX(), getY() + 2.5, getZ(), 4, 1.5, 1.0, 1.5, 0);
         if (getAttackState() == TELEGRAPH) {
             flyTo(dashStart, 3.0);
             for (double d = 0; d < 40; d += 1.0) {
                 Vec3 p = dashStart.add(diveDir.scale(d));
-                if (tickCount % 2 == 0) world.sendParticles(RAGE, p.x, p.y + 0.15, p.z, 1, 0, 0, 0, 0);
+                if (tickCount % 3 == 0) world.sendParticles(EchoesMod.MARK, p.x, p.y + 0.06, p.z, 1, 0, 0, 0, 0);
             }
             if (--timer <= 0) {
                 diveHit.clear();
@@ -632,7 +626,7 @@ public class CorruptedEchoEntity extends Monster {
             return;
         }
         setDeltaMovement(diveDir.scale(2.3));
-        world.sendParticles(PURPLE, getX(), getY() + 2, getZ(), 12, 1.0, 0.8, 1.0, 0);
+        world.sendParticles(EchoesMod.SPARK, getX(), getY() + 2, getZ(), 5, 1.0, 0.8, 1.0, 0);
         for (Player p : world.getEntitiesOfClass(Player.class, getBoundingBox().inflate(1.2), Player::isAlive)) {
             if (diveHit.add(p.getUUID()) && p.hurt(damageSources().mobAttack(this), 12)) {
                 p.push(diveDir.x * 0.8, 0.5, diveDir.z * 0.8);
@@ -802,7 +796,7 @@ public class CorruptedEchoEntity extends Monster {
             if (special >= 40) {
                 for (int i = 0; i < 60; i++) {
                     double a = i * Math.PI / 30;
-                    world.sendParticles(RAGE, center.x + Math.cos(a) * PLATFORM_RADIUS, center.y + 0.2,
+                    world.sendParticles(EchoesMod.FLAME, center.x + Math.cos(a) * PLATFORM_RADIUS, center.y + 0.2,
                             center.z + Math.sin(a) * PLATFORM_RADIUS, 2, 0.2, 0.3, 0.2, 0);
                 }
             }
@@ -817,7 +811,7 @@ public class CorruptedEchoEntity extends Monster {
                 double a = i * Math.PI / 3 + special * 0.03;
                 Vec3 edge = new Vec3(center.x + Math.cos(a) * 11, center.y - liftHeight + rise,
                         center.z + Math.sin(a) * 11);
-                line(world, edge, above.add(0, 2, 0), PURPLE);
+                line(world, edge, above.add(0, 2, 0), EchoesMod.SPARK);
             }
             if (special % 20 == 0) playSound(SoundEvents.WITHER_BREAK_BLOCK, 2.0f, 0.3f);
         } else {
@@ -1043,9 +1037,11 @@ public class CorruptedEchoEntity extends Monster {
     }
 
     private void ring(ServerLevel world, Vec3 center, double radius) {
-        for (int i = 0; i < 24; i++) {
-            double a = Math.PI * 2 * i / 24;
-            world.sendParticles(CYAN, center.x + Math.cos(a) * radius, center.y + 0.1,
+        if (tickCount % 3 != 0) return; // метка живёт 6 тиков, чаще не нужно
+        int marks = Math.max(8, (int) (radius * 5));
+        for (int i = 0; i < marks; i++) {
+            double a = Math.PI * 2 * i / marks;
+            world.sendParticles(EchoesMod.MARK, center.x + Math.cos(a) * radius, center.y + 0.06,
                     center.z + Math.sin(a) * radius, 1, 0, 0, 0, 0);
         }
     }
@@ -1062,7 +1058,8 @@ public class CorruptedEchoEntity extends Monster {
 
     private void slam(ServerLevel world) {
         world.sendParticles(ParticleTypes.EXPLOSION, aim.x, aim.y + 0.5, aim.z, 8, 2, 0.2, 2, 0);
-        world.sendParticles(PURPLE, aim.x, aim.y + 0.5, aim.z, 150, 2.5, 0.5, 2.5, 0);
+        world.sendParticles(EchoesMod.SPARK, aim.x, aim.y + 0.5, aim.z, 50, 2.5, 0.5, 2.5, 0);
+        world.sendParticles(EchoesMod.SHARD_BIT, aim.x, aim.y + 0.3, aim.z, 40, 2.0, 0.1, 2.0, 0);
         playSound(SoundEvents.WITHER_BREAK_BLOCK, 3.0f, 0.6f);
         hurtAround(world, aim, 4, 14);
         breakFloor(world, aim);
@@ -1097,9 +1094,9 @@ public class CorruptedEchoEntity extends Monster {
         for (double d = 0; d < length; d += 0.4) {
             Vec3 p = start.add(dir.scale(d));
             double spread = Math.min(0.25, 0.05 + d * 0.05); // у пасти луч узкий
-            world.sendParticles(PURPLE, p.x, p.y, p.z, 3, spread, spread, spread, 0);
+            world.sendParticles(EchoesMod.SPARK, p.x, p.y, p.z, 2, spread, spread, spread, 0);
             if (random.nextInt(8) == 0) {
-                world.sendParticles(CYAN, p.x, p.y, p.z, 1, 0.5, 0.5, 0.5, 0);
+                world.sendParticles(EchoesMod.RUNE, p.x, p.y, p.z, 1, 0.5, 0.5, 0.5, 0);
             }
         }
         if (timer % 10 == 0) {
@@ -1177,7 +1174,7 @@ public class CorruptedEchoEntity extends Monster {
                 }
             }
             s.pos = next;
-            world.sendParticles(CYAN, next.x, next.y, next.z, 4, 0.08, 0.08, 0.08, 0);
+            world.sendParticles(EchoesMod.RUNE, next.x, next.y, next.z, 4, 0.08, 0.08, 0.08, 0);
             if (done) it.remove();
         }
     }
@@ -1189,12 +1186,12 @@ public class CorruptedEchoEntity extends Monster {
         if (history.size() > 60) history.removeFirst();
 
         if (echoTimer > 0) {
-            ParticleOptions color = echoKind == ECHO_SHOT ? CYAN : PURPLE;
+            ParticleOptions color = echoKind == ECHO_SHOT ? EchoesMod.RUNE : EchoesMod.SPARK;
             for (double y = 0; y < 2; y += 0.2) {
                 world.sendParticles(color, echoPos.x, echoPos.y + y, echoPos.z,
                         2, y > 1.5 ? 0.15 : 0.25, 0.03, y > 1.5 ? 0.15 : 0.12, 0);
             }
-            if (echoKind == ECHO_DASH) line(world, echoPos, echoEnd, CYAN);
+            if (echoKind == ECHO_DASH) line(world, echoPos, echoEnd, EchoesMod.RUNE);
             if (--echoTimer == 0) releaseEcho(world, target);
         } else if (--echoCooldown <= 0 && history.size() >= 60) {
             List<Sample> past = new ArrayList<>(history).subList(0, 20);
@@ -1224,7 +1221,7 @@ public class CorruptedEchoEntity extends Monster {
                 playSound(SoundEvents.ARROW_SHOOT, 3.0f, 0.6f);
             }
             case ECHO_DASH -> {
-                line(world, echoPos, echoEnd, PURPLE);
+                line(world, echoPos, echoEnd, EchoesMod.SPARK);
                 int steps = (int) Math.ceil(echoPos.distanceTo(echoEnd));
                 for (int i = 0; i <= steps; i++) {
                     Vec3 at = echoPos.lerp(echoEnd, (double) i / Math.max(1, steps));
@@ -1272,7 +1269,7 @@ public class CorruptedEchoEntity extends Monster {
         spikeTimer--;
         for (BlockPos pos : spikeSpots) {
             if (spikeTimer > 0) {
-                world.sendParticles(RAGE, pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5, 2, 0.3, 0, 0.3, 0);
+                world.sendParticles(EchoesMod.FLAME, pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5, 2, 0.3, 0, 0.3, 0);
             } else if (world.getBlockState(pos).isAir()) {
                 change(world, pos, EchoesMod.SPIKES.defaultBlockState());
             }
@@ -1302,8 +1299,8 @@ public class CorruptedEchoEntity extends Monster {
     private void change(ServerLevel world, BlockPos pos, BlockState state) {
         BlockState old = world.getBlockState(pos);
         if (broken.containsKey(pos) || old.hasBlockEntity() || old.getDestroySpeed(world, pos) < 0) return;
-        world.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.CRYING_OBSIDIAN.defaultBlockState()),
-                pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.1);
+        world.sendParticles(EchoesMod.SHARD_BIT,
+                pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 3, 0.3, 0.1, 0.3, 0);
         world.setBlockAndUpdate(pos, state);
         broken.put(pos, new Broken(old, state, 160));
     }
@@ -1349,7 +1346,7 @@ public class CorruptedEchoEntity extends Monster {
         for (int i = 0; i < 24; i++) {
             double r = 1 + random.nextDouble() * 8;
             double a = r * 0.7 - tickCount * 0.08 + (i % 4) * Math.PI / 2;
-            world.sendParticles(PURPLE, home.getX() + Math.cos(a) * r, home.getY() + 17 + r * 0.15,
+            world.sendParticles(EchoesMod.SPARK, home.getX() + Math.cos(a) * r, home.getY() + 17 + r * 0.15,
                     home.getZ() + Math.sin(a) * r, 1, 0, 0, 0, 0);
         }
     }
@@ -1386,7 +1383,7 @@ public class CorruptedEchoEntity extends Monster {
             Vec3 line = position().add(0, 3, 0).subtract(from);
             for (double t = 0; t < 1; t += 1 / Math.max(1, line.length())) {
                 Vec3 p = from.add(line.scale(t));
-                world.sendParticles(CYAN, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+                world.sendParticles(EchoesMod.RUNE, p.x, p.y, p.z, 1, 0, 0, 0, 0);
             }
         }
     }
@@ -1397,14 +1394,14 @@ public class CorruptedEchoEntity extends Monster {
         setDeltaMovement(0, 0.02, 0);
         if (!(level() instanceof ServerLevel world)) return;
         world.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 3, getZ(), 6 + deathTime / 4, 1.5, 1, 1.5, 0.15);
-        world.sendParticles(PURPLE, getX(), getY() + 3, getZ(), 20, 2.5, 2, 2.5, 0);
+        world.sendParticles(EchoesMod.SPARK, getX(), getY() + 3, getZ(), 10, 2.5, 2, 2.5, 0);
         if (deathTime % 10 == 0) {
             world.sendParticles(ParticleTypes.EXPLOSION, getX(), getY() + 3, getZ(), 4, 1.5, 1, 1.5, 0);
             playSound(SoundEvents.AMETHYST_BLOCK_BREAK, 4.0f, 0.4f + deathTime * 0.01f);
         }
         if (deathTime >= 80) {
             world.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 3, getZ(), 3, 1, 1, 1, 0);
-            world.sendParticles(CYAN, getX(), getY() + 3, getZ(), 300, 4, 3, 4, 0);
+            world.sendParticles(EchoesMod.RUNE, getX(), getY() + 3, getZ(), 120, 4, 3, 4, 0);
             playSound(SoundEvents.ENDER_DRAGON_GROWL, 4.0f, 0.4f);
             remove(RemovalReason.KILLED);
         }

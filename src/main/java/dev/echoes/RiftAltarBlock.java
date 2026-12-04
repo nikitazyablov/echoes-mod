@@ -79,12 +79,12 @@ public class RiftAltarBlock extends Block {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        for (int i = 0; i < 2; i++) {
-            level.addParticle(ParticleTypes.REVERSE_PORTAL, pos.getX() + 0.2 + random.nextDouble() * 0.6,
+        if (random.nextBoolean()) {
+            level.addParticle(EchoesMod.SPARK, pos.getX() + 0.2 + random.nextDouble() * 0.6,
                     pos.getY() + 1.0, pos.getZ() + 0.2 + random.nextDouble() * 0.6, 0, 0.05, 0);
         }
         if (random.nextInt(4) == 0) {
-            level.addParticle(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 1.3, pos.getZ() + 0.5,
+            level.addParticle(EchoesMod.RUNE, pos.getX() + 0.5, pos.getY() + 1.3, pos.getZ() + 0.5,
                     (random.nextDouble() - 0.5) * 0.03, 0.04, (random.nextDouble() - 0.5) * 0.03);
         }
     }

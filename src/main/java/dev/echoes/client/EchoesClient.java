@@ -7,6 +7,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = EchoesMod.ID, dist = Dist.CLIENT)
@@ -19,6 +20,13 @@ public class EchoesClient {
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerEntityRenderer(EchoesMod.ORB, EchoOrbRenderer::new);
             event.registerEntityRenderer(EchoesMod.PLATFORM, EchoPlatformRenderer::new);
+        });
+        bus.addListener((RegisterParticleProvidersEvent event) -> {
+            event.registerSpriteSet(EchoesMod.SPARK, s -> EchoParticle.provider(s, EchoParticle.Style.SPARK));
+            event.registerSpriteSet(EchoesMod.FLAME, s -> EchoParticle.provider(s, EchoParticle.Style.FLAME));
+            event.registerSpriteSet(EchoesMod.RUNE, s -> EchoParticle.provider(s, EchoParticle.Style.RUNE));
+            event.registerSpriteSet(EchoesMod.SHARD_BIT, s -> EchoParticle.provider(s, EchoParticle.Style.SHARD));
+            event.registerSpriteSet(EchoesMod.MARK, s -> EchoParticle.provider(s, EchoParticle.Style.MARK));
         });
         NeoForge.EVENT_BUS.addListener(CinematicCamera::tick);
         NeoForge.EVENT_BUS.addListener(CinematicCamera::hideHand);
