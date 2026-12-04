@@ -1,29 +1,29 @@
 package dev.echoes;
 
 import net.fabricmc.api.ModInitializer;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.sound.BlockSoundGroup;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.item.ArmorItem;
-import net.minecraft.item.ArmorMaterial;
-import net.minecraft.item.Item;
-import net.minecraft.recipe.Ingredient;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.SpawnEggItem;
-import net.minecraft.item.SwordItem;
-import net.minecraft.item.ToolMaterials;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Rarity;
 
 public class EchoesMod implements ModInitializer {
     public static final String ID = "echoes";
@@ -33,54 +33,54 @@ public class EchoesMod implements ModInitializer {
     public static Item CUIRASS;
     public static Block SPIKES;
 
-    public static Identifier id(String path) {
-        return Identifier.of(ID, path);
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(ID, path);
     }
 
     @Override
     public void onInitialize() {
-        ECHO = Registry.register(Registries.ENTITY_TYPE, id("corrupted_echo"),
-                EntityType.Builder.create(CorruptedEchoEntity::new, SpawnGroup.MONSTER)
-                        .dimensions(3.5f, 4.5f).maxTrackingRange(10).build("corrupted_echo"));
+        ECHO = Registry.register(BuiltInRegistries.ENTITY_TYPE, id("corrupted_echo"),
+                EntityType.Builder.of(CorruptedEchoEntity::new, MobCategory.MONSTER)
+                        .sized(3.5f, 4.5f).clientTrackingRange(10).build("corrupted_echo"));
         FabricDefaultAttributeRegistry.register(ECHO, CorruptedEchoEntity.createAttributes());
 
-        RESONATOR = Registry.register(Registries.BLOCK, id("resonator"),
-                new ResonatorBlock(AbstractBlock.Settings.create().strength(1.5f).nonOpaque()
-                        .luminance(state -> 15).sounds(BlockSoundGroup.AMETHYST_BLOCK)));
-        SPIKES = Registry.register(Registries.BLOCK, id("echo_spikes"),
-                new EchoSpikesBlock(AbstractBlock.Settings.create().noCollision().nonOpaque().strength(1.0f)
-                        .luminance(state -> 9).sounds(BlockSoundGroup.AMETHYST_CLUSTER)));
-        Item shard = item("rift_shard", new RiftShardItem(new Item.Settings().rarity(Rarity.EPIC).maxCount(16)));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(e -> e.add(shard));
+        RESONATOR = Registry.register(BuiltInRegistries.BLOCK, id("resonator"),
+                new ResonatorBlock(BlockBehaviour.Properties.of().strength(1.5f).noOcclusion()
+                        .lightLevel(state -> 15).sound(SoundType.AMETHYST)));
+        SPIKES = Registry.register(BuiltInRegistries.BLOCK, id("echo_spikes"),
+                new EchoSpikesBlock(BlockBehaviour.Properties.of().noCollission().noOcclusion().strength(1.0f)
+                        .lightLevel(state -> 9).sound(SoundType.AMETHYST_CLUSTER)));
+        Item shard = item("rift_shard", new RiftShardItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(e -> e.accept(shard));
 
-        Item sword = item("echo_sword", new EchoSwordItem(new Item.Settings().rarity(Rarity.EPIC).fireproof()
-                .attributeModifiers(SwordItem.createAttributeModifiers(ToolMaterials.NETHERITE, 5, -2.4f))));
-        Item anchor = item("rift_anchor", new RiftAnchorItem(new Item.Settings().rarity(Rarity.RARE).maxCount(1)));
+        Item sword = item("echo_sword", new EchoSwordItem(new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                .attributes(SwordItem.createAttributes(Tiers.NETHERITE, 5, -2.4f))));
+        Item anchor = item("rift_anchor", new RiftAnchorItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(1)));
         EchoSwordItem.register();
-        WINGS = item("echo_wings", new EchoWingsItem(new Item.Settings().maxDamage(600)
-                .rarity(Rarity.EPIC).fireproof()));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(WINGS));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(e -> e.add(sword));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(anchor));
+        WINGS = item("echo_wings", new EchoWingsItem(new Item.Properties().durability(600)
+                .rarity(Rarity.EPIC).fireResistant()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(WINGS));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(e -> e.accept(sword));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(e -> e.accept(anchor));
 
-        RegistryEntry<ArmorMaterial> voidEcho = Registry.registerReference(Registries.ARMOR_MATERIAL, id("void_echo"),
-                new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 9), 20, SoundEvents.ITEM_ARMOR_EQUIP_NETHERITE,
+        Holder<ArmorMaterial> voidEcho = Registry.registerForHolder(BuiltInRegistries.ARMOR_MATERIAL, id("void_echo"),
+                new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 9), 20, SoundEvents.ARMOR_EQUIP_NETHERITE,
                         () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(id("void_echo"))), 4.0f, 0.15f));
         CUIRASS = item("void_cuirass", new VoidCuirassItem(voidEcho,
-                new Item.Settings().maxCount(1).rarity(Rarity.EPIC).fireproof()));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(e -> e.add(CUIRASS));
+                new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(e -> e.accept(CUIRASS));
 
-        Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Settings()));
-        Item heart = item("echo_heart", new Item(new Item.Settings().rarity(Rarity.EPIC).fireproof()));
-        Item crystal = item("rift_crystal", new Item(new Item.Settings().rarity(Rarity.RARE)));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(e -> e.add(egg));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.INGREDIENTS).register(e -> {
-            e.add(heart);
-            e.add(crystal);
+        Item egg = item("corrupted_echo_spawn_egg", new SpawnEggItem(ECHO, 0x1a0f2e, 0xd04cff, new Item.Properties()));
+        Item heart = item("echo_heart", new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
+        Item crystal = item("rift_crystal", new Item(new Item.Properties().rarity(Rarity.RARE)));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.SPAWN_EGGS).register(e -> e.accept(egg));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.INGREDIENTS).register(e -> {
+            e.accept(heart);
+            e.accept(crystal);
         });
     }
 
     private static Item item(String name, Item item) {
-        return Registry.register(Registries.ITEM, id(name), item);
+        return Registry.register(BuiltInRegistries.ITEM, id(name), item);
     }
 }

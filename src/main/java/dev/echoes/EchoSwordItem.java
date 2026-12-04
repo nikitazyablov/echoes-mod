@@ -2,15 +2,14 @@ package dev.echoes;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.SwordItem;
-import net.minecraft.item.ToolMaterials;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -30,8 +29,8 @@ public class EchoSwordItem extends SwordItem {
         }
     }
 
-    public EchoSwordItem(Settings settings) {
-        super(ToolMaterials.NETHERITE, settings);
+    public EchoSwordItem(Properties settings) {
+        super(Tiers.NETHERITE, settings);
     }
 
     public static void register() {
@@ -40,11 +39,11 @@ public class EchoSwordItem extends SwordItem {
     }
 
     @Override
-    public boolean postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (!target.getWorld().isClient && PENDING.stream().noneMatch(e -> e.target == target && e.attacker == attacker)) {
+    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        if (!target.level().isClientSide && PENDING.stream().noneMatch(e -> e.target == target && e.attacker == attacker)) {
             PENDING.add(new Echo(target, attacker));
         }
-        return super.postHit(stack, target, attacker);
+        return super.hurtEnemy(stack, target, attacker);
     }
 
     private static void tick() {
@@ -53,12 +52,12 @@ public class EchoSwordItem extends SwordItem {
             Echo e = it.next();
             if (--e.ticks > 0) continue;
             it.remove();
-            if (!e.target.isAlive() || !(e.target.getWorld() instanceof ServerWorld world)) continue;
-            e.target.damage(world.getDamageSources().indirectMagic(e.attacker, e.attacker), 6);
-            world.spawnParticles(ParticleTypes.SWEEP_ATTACK, e.target.getX(), e.target.getBodyY(0.5),
+            if (!e.target.isAlive() || !(e.target.level() instanceof ServerLevel world)) continue;
+            e.target.hurt(world.damageSources().indirectMagic(e.attacker, e.attacker), 6);
+            world.sendParticles(ParticleTypes.SWEEP_ATTACK, e.target.getX(), e.target.getY(0.5),
                     e.target.getZ(), 2, 0.3, 0.3, 0.3, 0);
-            world.playSound(null, e.target.getBlockPos(), SoundEvents.BLOCK_AMETHYST_BLOCK_BREAK,
-                    SoundCategory.PLAYERS, 1.0f, 1.4f);
+            world.playSound(null, e.target.blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK,
+                    SoundSource.PLAYERS, 1.0f, 1.4f);
         }
     }
 }

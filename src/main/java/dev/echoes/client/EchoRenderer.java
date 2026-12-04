@@ -1,30 +1,30 @@
 package dev.echoes.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.echoes.CorruptedEchoEntity;
 import dev.echoes.EchoesMod;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.MobEntityRenderer;
-import net.minecraft.client.render.entity.feature.EyesFeatureRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.layers.EyesLayer;
+import net.minecraft.resources.ResourceLocation;
 
-public class EchoRenderer extends MobEntityRenderer<CorruptedEchoEntity, EchoModel> {
-    private static final Identifier TEXTURE = EchoesMod.id("textures/entity/echo.png");
-    private static final RenderLayer GLOW = RenderLayer.getEyes(EchoesMod.id("textures/entity/echo_glow.png"));
+public class EchoRenderer extends MobRenderer<CorruptedEchoEntity, EchoModel> {
+    private static final ResourceLocation TEXTURE = EchoesMod.id("textures/entity/echo.png");
+    private static final RenderType GLOW = RenderType.eyes(EchoesMod.id("textures/entity/echo_glow.png"));
 
-    public EchoRenderer(EntityRendererFactory.Context context) {
-        super(context, new EchoModel(context.getPart(EchoModel.LAYER)), 3.0f);
-        addFeature(new EyesFeatureRenderer<CorruptedEchoEntity, EchoModel>(this) {
+    public EchoRenderer(EntityRendererProvider.Context context) {
+        super(context, new EchoModel(context.bakeLayer(EchoModel.LAYER)), 3.0f);
+        addLayer(new EyesLayer<CorruptedEchoEntity, EchoModel>(this) {
             @Override
-            public RenderLayer getEyesTexture() {
+            public RenderType renderType() {
                 return GLOW;
             }
         });
     }
 
     @Override
-    public Identifier getTexture(CorruptedEchoEntity entity) {
+    public ResourceLocation getTexture(CorruptedEchoEntity entity) {
         return TEXTURE;
     }
 
@@ -34,7 +34,7 @@ public class EchoRenderer extends MobEntityRenderer<CorruptedEchoEntity, EchoMod
     }
 
     @Override
-    protected void scale(CorruptedEchoEntity entity, MatrixStack matrices, float tickDelta) {
+    protected void scale(CorruptedEchoEntity entity, PoseStack matrices, float tickDelta) {
         matrices.scale(2.4f, 2.4f, 2.4f);
     }
 }
