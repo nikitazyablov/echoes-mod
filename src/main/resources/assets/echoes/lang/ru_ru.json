@@ -17,5 +17,11 @@
   "message.echoes.rage": "Искажённое Эхо впадает в предсмертную ярость!",
   "item.echoes.void_cuirass": "Кираса Эха Пустоты",
   "item.echoes.void_cuirass.legendary": "Легендарный",
-  "item.echoes.void_cuirass.unbreakable": "Неразрушимый"
+  "item.echoes.void_cuirass.unbreakable": "Неразрушимый",
+  "message.echoes.fury": "Эхо в ярости! Уворачивайся от рывков!",
+  "message.echoes.hell": "Искажённое Эхо выпускает бурю снарядов!",
+  "message.echoes.finale": "Последняя буря! Держись!",
+  "message.echoes.lift": "Эхо вырывает кусок арены...",
+  "entity.echoes.echo_orb": "Снаряд Эха",
+  "entity.echoes.echo_platform": "Летающий остров"
 }

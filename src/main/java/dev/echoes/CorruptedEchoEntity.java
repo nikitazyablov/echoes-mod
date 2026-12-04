@@ -32,7 +32,10 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -52,7 +55,9 @@ import net.minecraft.world.phys.Vec3;
 
 public class CorruptedEchoEntity extends Monster {
     public static final int IDLE = 0, TELEGRAPH = 1, BEAM = 2, SLAM = 3, VOLLEY = 4, STUNNED = 5,
-            TAIL = 6, DIVE = 7, ROAR = 8, RAIN = 9, VORTEX = 10;
+            TAIL = 6, DIVE = 7, ROAR = 8, RAIN = 9, VORTEX = 10,
+            HELL = 11, ORBIT = 12, CINEMATIC = 13;
+    private static final int PLATFORM_RADIUS = 14, LIFT = 40, FINALE_HP = 160;
 
     private static final EntityDataAccessor<Integer> STATE =
             SynchedEntityData.defineId(CorruptedEchoEntity.class, EntityDataSerializers.INT);
@@ -94,6 +99,16 @@ public class CorruptedEchoEntity extends Monster {
     private int rainTimer = 0;
     private BlockPos home;
     private final List<BlockPos> resonators = new ArrayList<>();
+
+    private boolean openingDone;
+    private boolean finaleDone;
+    private boolean lifted;
+    private int special;          // счётчик внутри буллетхелла или синематики
+    private int rageCooldown = 600;
+    private int dashes;           // сколько рывков ярости осталось
+    private Vec3 dashStart = Vec3.ZERO;
+    private Vec3 dashEnd = Vec3.ZERO;
+    private int liftHeight;
 
     private record Sample(Vec3 pos, boolean swing, boolean shot) {
     }
@@ -171,7 +186,8 @@ public class CorruptedEchoEntity extends Monster {
         yHeadRot = getYRot();
         if (!level().isClientSide) return;
         int state = getAttackState();
-        int key = state == TELEGRAPH ? 11 + entityData.get(NEXT) : state;
+        int key = state == TELEGRAPH ? 11 + entityData.get(NEXT)
+                : state == HELL || state == CINEMATIC ? RAIN : state == ORBIT ? IDLE : state;
         if (key != poseKey) {
             poseKey = key;
             poseAge = 0;
@@ -208,15 +224,19 @@ public class CorruptedEchoEntity extends Monster {
                 .append("  " + (int) Math.ceil(getHealth()) + "/" + (int) getMaxHealth() + " HP"));
 
         if (home == null) home = blockPosition();
+        noPhysics = false;
         tickSingularity(world);
-        tickResonators(world);
+        if (getAttackState() != CINEMATIC) tickResonators(world);
+        if (lifted) catchFallen(world);
 
         int newPhase = getHealth() > 500 ? 1 : getHealth() > 250 ? 2 : 3;
-        if (newPhase > phase) {
+        int busy = getAttackState();
+        if (newPhase > phase && busy != HELL && busy != ORBIT && busy != CINEMATIC) {
             if (phase == 1) placeResonators(world);
             phase = newPhase;
             clearAttacks();
             echoTimer = 0;
+            dashes = 0;
             setState(STUNNED, 60);
             playSound(SoundEvents.ENDER_DRAGON_GROWL, 3.0f, 0.6f);
             if (phase == 3) {
@@ -226,6 +246,7 @@ public class CorruptedEchoEntity extends Monster {
                         p.displayClientMessage(Component.translatable("message.echoes.rage"), true);
                     }
                 }
+                if (arena && !lifted) startCinematic(world);
             }
         }
 
@@ -244,8 +265,22 @@ public class CorruptedEchoEntity extends Monster {
             world.sendParticles(ParticleTypes.REVERSE_PORTAL, getX(), getY() + 0.5, getZ(), 3, 1.5, 0.3, 1.5, 0.02);
         }
 
+        if (getAttackState() == CINEMATIC) {
+            tickCinematic(world);
+            return;
+        }
+        if (rageCooldown > 0) rageCooldown--;
+
         if (getAttackState() == STUNNED) {
-            setDeltaMovement(0, -0.05, 0);
+            // после рывков и буллетхеллов возвращается к центру, чтобы его можно было достать
+            Vec3 back2 = new Vec3(home.getX() + 0.5 - getX(), 0, home.getZ() + 0.5 - getZ());
+            if (back2.length() > 9) {
+                noPhysics = true;
+                setDeltaMovement(back2.normalize().scale(0.7));
+                if (--timer <= 0) setState(IDLE, 40);
+                return;
+            }
+            setDeltaMovement(0, getY() > home.getY() + 0.5 ? -0.15 : 0, 0);
             world.sendParticles(ParticleTypes.SMOKE, getX(), getY() + 3, getZ(), 5, 0.4, 0.3, 0.4, 0.01);
             if (--timer <= 0) setState(IDLE, 40);
             return;
@@ -258,6 +293,19 @@ public class CorruptedEchoEntity extends Monster {
             clearAttacks();
             echoTimer = 0;
             setState(IDLE, 40);
+            return;
+        }
+
+        if (getAttackState() == HELL) {
+            tickHell(world);
+            return;
+        }
+        if (getAttackState() == ORBIT) {
+            tickOrbit(world, target);
+            return;
+        }
+        if (dashes > 0) {
+            tickCharge(world, target);
             return;
         }
 
@@ -282,7 +330,13 @@ public class CorruptedEchoEntity extends Monster {
                         : Vec3.ZERO;
                 setDeltaMovement(getDeltaMovement().add(wantedVelocity.subtract(getDeltaMovement()).scale(0.12)));
                 boolean close = Math.hypot(target.getX() - getX(), target.getZ() - getZ()) < 6;
-                if (close && tailCooldown == 0) {
+                if (!openingDone && timer <= 1) {
+                    startHell(world);
+                } else if (!finaleDone && phase == 3 && getHealth() <= FINALE_HP) {
+                    startOrbit(world);
+                } else if (openingDone && rageCooldown == 0) {
+                    startRage(world, target);
+                } else if (close && tailCooldown == 0) {
                     // подошёл вплотную: удар хвостом вне очереди
                     tailCooldown = phase == 3 ? 60 : 100;
                     telegraph(TAIL, position());
@@ -492,7 +546,369 @@ public class CorruptedEchoEntity extends Monster {
         }
     }
 
+    private void announce(ServerLevel world, String key) {
+        for (Player p : world.players()) {
+            if (p.distanceToSqr(this) < 80 * 80) p.displayClientMessage(Component.translatable(key), true);
+        }
+    }
+
+    // плавный перелёт к точке сквозь колонны
+    private void flyTo(Vec3 goal, double maxSpeed) {
+        noPhysics = true;
+        Vec3 move = goal.subtract(position()).scale(0.2);
+        setDeltaMovement(move.length() > maxSpeed ? move.normalize().scale(maxSpeed) : move);
+    }
+
+    private void turnTo(float yaw) {
+        setYRot(yaw);
+        setYBodyRot(yaw);
+        setYHeadRot(yaw);
+    }
+
+    private static float yawOf(Vec3 dir) {
+        return (float) Math.toDegrees(Math.atan2(-dir.x, dir.z));
+    }
+
+    private Vec3 floorCenter() {
+        return new Vec3(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
+    }
+
+    private List<Player> fighters(ServerLevel world) {
+        return world.getEntitiesOfClass(Player.class, AABB.ofSize(floorCenter(), 80, 60, 80),
+                p -> p.isAlive() && !p.isCreative() && !p.isSpectator());
+    }
+
+    // ---- ярость: серия рывков через всю арену ----
+
+    private void startRage(ServerLevel world, LivingEntity target) {
+        dashes = 2 + phase;
+        rageCooldown = phase == 3 ? 600 : 900;
+        announce(world, "message.echoes.fury");
+        playSound(SoundEvents.ENDER_DRAGON_GROWL, 4.0f, 0.8f);
+        planDash(target);
+    }
+
+    private void planDash(LivingEntity target) {
+        double a = random.nextDouble() * Math.PI * 2;
+        Vec3 dir = new Vec3(Math.cos(a), 0, Math.sin(a));
+        Vec3 through = new Vec3(target.getX(), home.getY(), target.getZ());
+        dashStart = through.subtract(dir.scale(20));
+        dashEnd = through.add(dir.scale(20));
+        diveDir = dir;
+        nextAttack = DIVE;
+        entityData.set(NEXT, DIVE);
+        setState(TELEGRAPH, phase == 3 ? 20 : 28);
+        playSound(SoundEvents.WARDEN_SONIC_CHARGE, 3.0f, 1.4f);
+    }
+
+    private void tickCharge(ServerLevel world, LivingEntity target) {
+        noPhysics = true;
+        turnTo(yawOf(diveDir));
+        world.sendParticles(RAGE, getX(), getY() + 2.5, getZ(), 8, 1.5, 1.0, 1.5, 0);
+        if (getAttackState() == TELEGRAPH) {
+            flyTo(dashStart, 3.0);
+            for (double d = 0; d < 40; d += 1.0) {
+                Vec3 p = dashStart.add(diveDir.scale(d));
+                if (tickCount % 2 == 0) world.sendParticles(RAGE, p.x, p.y + 0.15, p.z, 1, 0, 0, 0, 0);
+            }
+            if (--timer <= 0) {
+                diveHit.clear();
+                setPos(dashStart);
+                setState(DIVE, 18);
+                playSound(SoundEvents.ENDER_DRAGON_GROWL, 3.0f, 1.5f);
+            }
+            return;
+        }
+        if (getAttackState() != DIVE) {
+            planDash(target);
+            return;
+        }
+        setDeltaMovement(diveDir.scale(2.3));
+        world.sendParticles(PURPLE, getX(), getY() + 2, getZ(), 12, 1.0, 0.8, 1.0, 0);
+        for (Player p : world.getEntitiesOfClass(Player.class, getBoundingBox().inflate(1.2), Player::isAlive)) {
+            if (diveHit.add(p.getUUID()) && p.hurt(damageSources().mobAttack(this), 12)) {
+                p.push(diveDir.x * 0.8, 0.5, diveDir.z * 0.8);
+                p.hurtMarked = true;
+            }
+        }
+        if (--timer <= 0) {
+            setDeltaMovement(Vec3.ZERO);
+            if (--dashes > 0) {
+                planDash(target);
+            } else {
+                setState(STUNNED, 90); // выдохся: окно для урона
+            }
+        }
+    }
+
+    // ---- буллетхелл на старте боя ----
+
+    private void startHell(ServerLevel world) {
+        openingDone = true;
+        special = 0;
+        setState(HELL, 300);
+        announce(world, "message.echoes.hell");
+        playSound(SoundEvents.ENDER_DRAGON_GROWL, 4.0f, 0.7f);
+    }
+
+    private void orb(ServerLevel world, int kind, Vec3 from, double angle, double speed, float curve) {
+        EchoOrb.spawn(world, this, kind, from,
+                new Vec3(Math.cos(angle) * speed, 0, Math.sin(angle) * speed), curve, -100000);
+    }
+
+    private void tickHell(ServerLevel world) {
+        special++;
+        timer--;
+        Vec3 center = floorCenter();
+        flyTo(center.add(0, 3, 0), 1.2);
+        turnTo(getYRot() + 4);
+        List<Player> players = fighters(world);
+        if (timer <= 0 || players.isEmpty()) {
+            setState(STUNNED, 70);
+            return;
+        }
+        // под брюхом не спрятаться
+        if (special % 15 == 0) {
+            shockwave(world, center, 4, 6, 1.2);
+        }
+        if (special < 40) {
+            ring(world, center, 3 + special % 10 * 0.2);
+            return;
+        }
+        Vec3 chest = center.add(0, 1.0, 0);
+        // спираль из четырёх рукавов: проходи между ними
+        if (special % 4 == 0) {
+            double spin = special * (special < 170 ? 0.055 : -0.055);
+            for (int i = 0; i < 4; i++) {
+                double a = spin + i * Math.PI / 2;
+                orb(world, EchoOrb.ORB, chest.add(Math.cos(a) * 3, 0, Math.sin(a) * 3), a, 0.24, 0);
+            }
+        }
+        // низкое красное кольцо: перепрыгни
+        if (special % 55 == 0) {
+            for (int i = 0; i < 40; i++) {
+                double a = i * Math.PI / 20;
+                orb(world, EchoOrb.RED, center.add(Math.cos(a) * 3, 0.15, Math.sin(a) * 3), a, 0.2, 0);
+            }
+            playSound(SoundEvents.WARDEN_SONIC_BOOM, 2.0f, 0.6f);
+        }
+        // иглы прицельно в игроков
+        if (special % 45 == 20) {
+            for (Player p : players) {
+                double aimAt = Math.atan2(p.getZ() - center.z, p.getX() - center.x);
+                for (int i = -2; i <= 2; i++) {
+                    orb(world, EchoOrb.NEEDLE, chest, aimAt + i * 0.17, 0.55, 0);
+                }
+            }
+            playSound(SoundEvents.ARROW_SHOOT, 3.0f, 0.5f);
+        }
+        // во второй половине добавляются закручивающиеся огоньки
+        if (special > 150 && special % 30 == 0) {
+            float curve = special % 60 == 0 ? 0.018f : -0.018f;
+            for (int i = 0; i < 12; i++) {
+                double a = i * Math.PI / 6 + special;
+                orb(world, EchoOrb.WISP, chest.add(Math.cos(a) * 2, 0, Math.sin(a) * 2), a, 0.3, curve);
+            }
+        }
+    }
+
+    // ---- буллетхелл при низком здоровье: кружит за краем арены ----
+
+    private void startOrbit(ServerLevel world) {
+        finaleDone = true;
+        special = 0;
+        setState(ORBIT, 340);
+        announce(world, "message.echoes.finale");
+        playSound(SoundEvents.ENDER_DRAGON_GROWL, 4.0f, 1.4f);
+    }
+
+    private void tickOrbit(ServerLevel world, LivingEntity target) {
+        special++;
+        timer--;
+        if (timer <= 0 || fighters(world).isEmpty()) {
+            setState(STUNNED, 100);
+            return;
+        }
+        Vec3 center = floorCenter();
+        double radius = lifted ? 20 : 25;
+        double a = special * 0.035;
+        flyTo(center.add(Math.cos(a) * radius, 6, Math.sin(a) * radius), 2.0);
+        turnTo(yawOf(center.subtract(position())));
+        if (special < 30) return;
+        Vec3 from = position().add(0, 3, 0);
+        double inward = Math.atan2(center.z - getZ(), center.x - getX());
+        double floor = home.getY() + 0.7;
+        // веер игл: слетают вниз и стелются над полом
+        if (special % 14 == 0) {
+            for (int i = -3; i <= 3; i++) {
+                double b = inward + i * 0.2 + (special % 28 == 0 ? 0.1 : 0);
+                EchoOrb.spawn(world, this, EchoOrb.NEEDLE, from,
+                        new Vec3(Math.cos(b) * 0.38, -0.2, Math.sin(b) * 0.38), 0, floor);
+            }
+            playSound(SoundEvents.ARROW_SHOOT, 3.0f, 0.7f);
+        }
+        // тяжёлые красные прямо в игрока
+        if (special % 40 == 20) {
+            Vec3 dir = target.position().add(0, 0.8, 0).subtract(from).normalize().scale(0.5);
+            for (int i = -1; i <= 1; i++) {
+                EchoOrb.spawn(world, this, EchoOrb.RED, from, dir.yRot(i * 0.22f), 0, floor);
+            }
+        }
+        // кольцо огоньков из центра
+        if (special % 60 == 0) {
+            Vec3 chest = center.add(0, 1, 0);
+            for (int i = 0; i < 18; i++) {
+                double b = i * Math.PI / 9 + special * 0.1;
+                orb(world, EchoOrb.WISP, chest, b, 0.2, 0.008f);
+            }
+            playSound(SoundEvents.AMETHYST_BLOCK_BREAK, 3.0f, 0.5f);
+        }
+    }
+
+    // ---- синематика: дракон вырывает кусок арены и поднимает его ----
+
+    private void startCinematic(ServerLevel world) {
+        liftHeight = Math.min(LIFT, world.getMaxBuildHeight() - home.getY() - 24);
+        if (liftHeight < 12) return;
+        broken.forEach((pos, change) -> restore(world, pos, change));
+        broken.clear();
+        for (Entity e : world.getEntitiesOfClass(EchoOrb.class, getBoundingBox().inflate(80))) e.discard();
+        special = 0;
+        setState(CINEMATIC, 220);
+        announce(world, "message.echoes.lift");
+    }
+
+    private void tickCinematic(ServerLevel world) {
+        special++;
+        Vec3 center = floorCenter();
+        noPhysics = true;
+        turnTo(getYRot() + 2);
+        if (special < 30) {
+            flyTo(center.add(0, 7, 0), 1.2);
+        } else if (special < 50) {
+            flyTo(center.add(0, 0.2, 0), 2.0); // врезается в пол
+            if (special == 40) {
+                playSound(SoundEvents.WITHER_BREAK_BLOCK, 4.0f, 0.4f);
+                world.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y + 1, center.z, 3, 2, 0, 2, 0);
+            }
+            if (special >= 40) {
+                for (int i = 0; i < 60; i++) {
+                    double a = i * Math.PI / 30;
+                    world.sendParticles(RAGE, center.x + Math.cos(a) * PLATFORM_RADIUS, center.y + 0.2,
+                            center.z + Math.sin(a) * PLATFORM_RADIUS, 2, 0.2, 0.3, 0.2, 0);
+                }
+            }
+        } else if (special == 50) {
+            ripPlatform(world); // home переезжает наверх
+        } else if (special <= 50 + EchoPlatform.DURATION) {
+            double rise = liftHeight * EchoPlatform.ease((special - 50.0) / EchoPlatform.DURATION);
+            Vec3 above = center.add(0, rise - liftHeight + 9, 0);
+            setPos(above);
+            setDeltaMovement(Vec3.ZERO);
+            for (int i = 0; i < 6; i++) { // нити, которыми он тащит остров
+                double a = i * Math.PI / 3 + special * 0.03;
+                Vec3 edge = new Vec3(center.x + Math.cos(a) * 11, center.y - liftHeight + rise,
+                        center.z + Math.sin(a) * 11);
+                line(world, edge, above.add(0, 2, 0), PURPLE);
+            }
+            if (special % 20 == 0) playSound(SoundEvents.WITHER_BREAK_BLOCK, 2.0f, 0.3f);
+        } else {
+            flyTo(center.add(0, 5, 0), 1.0);
+            if (special == 185) playSound(SoundEvents.ENDER_DRAGON_GROWL, 5.0f, 0.5f);
+        }
+        if (--timer <= 0) {
+            setState(IDLE, 30);
+            rageCooldown = Math.max(rageCooldown, 200);
+        }
+    }
+
+    private void ripPlatform(ServerLevel world) {
+        BlockPos floor = home.below();
+        List<EchoPlatform.Piece> pieces = new ArrayList<>();
+        List<BlockPos> remove = new ArrayList<>();
+        int r = PLATFORM_RADIUS;
+        for (int x = -r; x <= r; x++) {
+            for (int z = -r; z <= r; z++) {
+                double d = Math.hypot(x, z);
+                if (d > r + 0.4) continue;
+                for (int y = -1; y <= 3; y++) {
+                    BlockPos pos = floor.offset(x, y, z);
+                    BlockState state = world.getBlockState(pos);
+                    if (state.isAir() || state.hasBlockEntity() || state.getDestroySpeed(world, pos) < 0) continue;
+                    pieces.add(new EchoPlatform.Piece(x, y, z, state));
+                    remove.add(pos);
+                }
+                // рваное каменное дно острова
+                int depth = (int) ((r - 2 - d) * 0.55) + random.nextInt(2);
+                for (int k = 0; k < depth; k++) {
+                    if (d < r - 4 && k > 0 && k < depth - 2) continue; // внутри пусто, всё равно не видно
+                    BlockState rock = random.nextInt(9) == 0 ? Blocks.CRYING_OBSIDIAN.defaultBlockState()
+                            : random.nextBoolean() ? Blocks.BLACKSTONE.defaultBlockState()
+                            : Blocks.DEEPSLATE.defaultBlockState();
+                    pieces.add(new EchoPlatform.Piece(x, -2 - k, z, rock));
+                }
+            }
+        }
+        EchoPlatform platform = EchoesMod.PLATFORM.create(world);
+        if (platform == null) return;
+        platform.init(floor, liftHeight, pieces);
+
+        List<Player> riders = world.getEntitiesOfClass(Player.class, AABB.ofSize(floorCenter(), 52, 30, 52),
+                p -> p.isAlive() && !p.isSpectator());
+        for (BlockPos pos : remove) {
+            world.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        world.addFreshEntity(platform);
+        for (Player p : riders) {
+            Vec3 off = new Vec3(p.getX() - platform.getX(), 0, p.getZ() - platform.getZ());
+            if (off.length() > r - 3) off = off.normalize().scale(r - 3);
+            p.stopRiding();
+            p.teleportTo(platform.getX() + off.x, floor.getY() + 1, platform.getZ() + off.z);
+            p.startRiding(platform, true);
+        }
+        for (int i = 0; i < resonators.size(); i++) {
+            resonators.set(i, resonators.get(i).above(liftHeight));
+        }
+        home = home.above(liftHeight);
+        lifted = true;
+    }
+
+    // упал с летающей арены: возвращает обратно, но больно
+    private void catchFallen(ServerLevel world) {
+        if (getAttackState() == CINEMATIC) return;
+        Vec3 center = floorCenter();
+        for (ServerPlayer p : world.players()) {
+            if (p.isAlive() && !p.isCreative() && !p.isSpectator() && p.getY() < home.getY() - 12
+                    && Math.hypot(p.getX() - center.x, p.getZ() - center.z) < 48) {
+                p.teleportTo(center.x, center.y + 1, center.z);
+                p.resetFallDistance();
+                p.hurt(damageSources().magic(), 8);
+                playSound(SoundEvents.ENDERMAN_TELEPORT, 3.0f, 0.7f);
+            }
+        }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (lifted && level() instanceof ServerLevel world) {
+            // чтобы можно было спуститься вниз
+            for (Player p : fighters(world)) p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 1200));
+        }
+    }
+
+    @Override
+    public ItemEntity spawnAtLocation(ItemStack stack, float offsetY) {
+        if (!lifted || level().isClientSide || stack.isEmpty()) return super.spawnAtLocation(stack, offsetY);
+        // с летающей арены добыча не должна улетать вниз
+        ItemEntity item = new ItemEntity(level(), home.getX() + 0.5, home.getY() + 1.5, home.getZ() + 0.5, stack);
+        item.setDefaultPickUpDelay();
+        level().addFreshEntity(item);
+        return item;
+    }
+
     private void clearAttacks() {
+        dashes = 0;
         shards.clear();
         rainSpots.clear();
         rainTimer = 0;
@@ -796,6 +1212,10 @@ public class CorruptedEchoEntity extends Monster {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            if (getAttackState() == CINEMATIC) return false;
+            if (getAttackState() == HELL || getAttackState() == ORBIT) amount *= 0.35f;
+        }
         if (getAttackState() == STUNNED) amount *= 1.5f;
         if (!resonators.isEmpty() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             amount *= 0.2f; // пока целы резонаторы, босс под щитом
@@ -890,6 +1310,9 @@ public class CorruptedEchoEntity extends Monster {
         super.addAdditionalSaveData(nbt);
         nbt.putInt("Phase", phase);
         nbt.putBoolean("Arena", arena);
+        nbt.putBoolean("Lifted", lifted);
+        nbt.putBoolean("OpeningDone", openingDone);
+        nbt.putBoolean("FinaleDone", finaleDone);
         nbt.putLongArray("BrokenPos", broken.keySet().stream().mapToLong(BlockPos::asLong).toArray());
         nbt.putIntArray("BrokenOld", broken.values().stream().mapToInt(b -> Block.getId(b.original)).toArray());
         nbt.putIntArray("BrokenNew", broken.values().stream().mapToInt(b -> Block.getId(b.placed)).toArray());
@@ -903,6 +1326,9 @@ public class CorruptedEchoEntity extends Monster {
         if (nbt.contains("Phase")) phase = nbt.getInt("Phase");
         if (nbt.contains("Home")) home = BlockPos.of(nbt.getLong("Home"));
         arena = nbt.getBoolean("Arena");
+        lifted = nbt.getBoolean("Lifted");
+        openingDone = nbt.getBoolean("OpeningDone");
+        finaleDone = nbt.getBoolean("FinaleDone");
         long[] positions = nbt.getLongArray("BrokenPos");
         int[] before = nbt.getIntArray("BrokenOld");
         int[] after = nbt.getIntArray("BrokenNew");

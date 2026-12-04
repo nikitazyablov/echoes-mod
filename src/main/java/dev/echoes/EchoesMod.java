@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -33,6 +34,8 @@ import java.util.function.Supplier;
 public class EchoesMod {
     public static final String ID = "echoes";
     public static EntityType<CorruptedEchoEntity> ECHO;
+    public static EntityType<EchoOrb> ORB;
+    public static EntityType<EchoPlatform> PLATFORM;
     public static Block RESONATOR;
     public static Block SPIKES;
     public static Item CUIRASS;
@@ -46,6 +49,15 @@ public class EchoesMod {
             ENTITIES.register("corrupted_echo", () -> ECHO = EntityType.Builder
                     .of(CorruptedEchoEntity::new, MobCategory.MONSTER)
                     .sized(3.5f, 4.5f).clientTrackingRange(10).build("corrupted_echo"));
+
+    static {
+        ENTITIES.register("echo_orb", () -> ORB = EntityType.Builder
+                .<EchoOrb>of(EchoOrb::new, MobCategory.MISC)
+                .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(20).noSave().build("echo_orb"));
+        ENTITIES.register("echo_platform", () -> PLATFORM = EntityType.Builder
+                .<EchoPlatform>of(EchoPlatform::new, MobCategory.MISC)
+                .sized(1.0f, 1.0f).clientTrackingRange(10).updateInterval(20).fireImmune().build("echo_platform"));
+    }
 
     private static final Holder<ArmorMaterial> VOID_ECHO = MATERIALS.register("void_echo",
             () -> new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 9), 20, SoundEvents.ARMOR_EQUIP_NETHERITE,
@@ -84,6 +96,7 @@ public class EchoesMod {
                 event.put(ECHO, CorruptedEchoEntity.createAttributes().build()));
         bus.addListener(EchoesMod::fillTabs);
         EchoSwordItem.register();
+        NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
     }
 
     public static ResourceLocation id(String path) {

@@ -17,5 +17,11 @@
   "message.echoes.rage": "The Corrupted Echo enters its death rage!",
   "item.echoes.void_cuirass": "Cuirass of the Void Echo",
   "item.echoes.void_cuirass.legendary": "Legendary",
-  "item.echoes.void_cuirass.unbreakable": "Unbreakable"
+  "item.echoes.void_cuirass.unbreakable": "Unbreakable",
+  "message.echoes.fury": "The Echo is enraged! Dodge the charges!",
+  "message.echoes.hell": "The Corrupted Echo unleashes a storm!",
+  "message.echoes.finale": "The final storm! Hold on!",
+  "message.echoes.lift": "The Echo tears the arena apart...",
+  "entity.echoes.echo_orb": "Echo Orb",
+  "entity.echoes.echo_platform": "Torn Island"
 }
