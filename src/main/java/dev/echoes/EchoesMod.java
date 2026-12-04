@@ -35,7 +35,6 @@ public class EchoesMod {
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static Block RESONATOR;
     public static Block SPIKES;
-    public static Item WINGS;
     public static Item CUIRASS;
 
     private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, ID);
@@ -66,8 +65,6 @@ public class EchoesMod {
                     .attributes(SwordItem.createAttributes(Tiers.NETHERITE, 5, -2.4f))));
     private static final Supplier<Item> ANCHOR = ITEMS.register("rift_anchor",
             () -> new RiftAnchorItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(1)));
-    private static final Supplier<Item> WINGS_HOLDER = ITEMS.register("echo_wings",
-            () -> WINGS = new EchoWingsItem(new Item.Properties().durability(600).rarity(Rarity.EPIC).fireResistant()));
     private static final Supplier<Item> CUIRASS_HOLDER = ITEMS.register("void_cuirass",
             () -> CUIRASS = new VoidCuirassItem(VOID_ECHO,
                     new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
@@ -101,7 +98,6 @@ public class EchoesMod {
             event.accept(SWORD.get());
             event.accept(CUIRASS_HOLDER.get());
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(WINGS_HOLDER.get());
             event.accept(ANCHOR.get());
         } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(HEART.get());

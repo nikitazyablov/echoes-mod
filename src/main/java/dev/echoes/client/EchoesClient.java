@@ -18,7 +18,6 @@ public class EchoesClient {
         bus.addListener((EntityRenderersEvent.AddLayers event) -> {
             for (PlayerSkin.Model skin : event.getSkins()) {
                 if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
-                    renderer.addLayer(new EchoWingsFeature(renderer));
                     renderer.addLayer(new CuirassCrystalsFeature(renderer));
                 }
             }

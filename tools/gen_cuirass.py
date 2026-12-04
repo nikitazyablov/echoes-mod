@@ -11,27 +11,36 @@ def box(bone, mat, x, y, z, w, h, d, pivot=(0,0,0), rot=(0,0,0)):
     CUBES.append((bone, mat in ('core','crystal'), mat, x, y, z, w, h, d, pivot, rot))
 
 def mx(s,x,w): return x if s>0 else -x-w
-# грудь: небольшое ядро в оправе
-box('chest','core', -1, 3, -3.6, 2, 2, 1)
-box('chest','gold', -2, 2, -3.5, 4, 1, 1)
-box('chest','gold', -2, 5, -3.5, 4, 1, 1)
-box('chest','gold', -2, 3, -3.5, 1, 2, 1)
-box('chest','gold',  1, 3, -3.5, 1, 2, 1)
-
 def crystal(bone, x, y, z, w, h, roll=0, pitch=0):
     box(bone,'crystal', -w/2, -h, -w/2, w, h, w, (x,y,z), (pitch,0,roll))
+
+# грудь: ядро ромбом, которое держат четыре костяных когтя
+CY = 4.5
+box('chest','core', -1, -1, -0.5, 2, 2, 1, (0,CY,-3.3), (0,0,math.pi/4))
+for sx_ in (1,-1):
+    for sy_ in (1,-1):
+        box('chest','bone', -0.5, -1.25, -0.5, 1, 2, 1, (sx_*1.7, CY+sy_*1.7, -3.0), (0,0,-sx_*sy_*math.pi/4))
+
+# костяной воротник
+for s in (1,-1):
+    box('chest','bone', -1.5, -0.5, -0.5, 3, 1, 1, (s*2.4, 0.0, -3.2), (0,0,-s*0.4))
+    box('chest','bone', -0.5, -2, -0.5, 1, 2, 1, (s*3.9, -0.4, -2.4), (0,0,s*0.25))
 crystal('chest', 1.5, 3, 3, 1, 3, 0.4, -0.65)
 crystal('chest', -1.5, 3, 3, 1, 3, -0.4, -0.65)
 
-# наплечники: один слой, кант и короткий рог (левая рука x -1..3, правая -3..1)
+# наплечники в виде драконьих голов, мордой наружу (левая рука x -1..3, правая -3..1)
 for s,bone in ((1,'left'),(-1,'right')):
-    box(bone,'plate', mx(s,-0.5,5), -3.8, -3.2, 5, 3, 6)
-    box(bone,'gold',  mx(s,-0.6,5), -1.0, -3.4, 5, 1, 7)
-    x,y = s*3.4, -3.2
-    for roll,length,w in ((0.9,3,2),(0.25,3,1)):
-        box(bone,'bone', -w/2, -length, -w/2, w, length, w, (x,y,0), (0,0,s*roll))
-        x += s*math.sin(roll)*(length-0.5); y -= math.cos(roll)*(length-0.5)
-    crystal(bone, s*1.2, -3.6, 0, 1, 3, s*0.3)
+    box(bone,'plate', mx(s,-0.5,5), -3.8, -3.2, 5, 3, 6)          # череп
+    box(bone,'plate', mx(s,4.5,2), -2.8, -2.4, 2, 2, 4)           # морда
+    box(bone,'jaw',   mx(s,0.0,6), -0.8, -2.0, 6, 1, 3)           # нижняя челюсть
+    for z in (-2.5, 1.1):
+        box(bone,'bone', mx(s,5.4,1), -0.9, z, 1, 1, 1)           # клыки
+    for z in (-3.5, 2.1):
+        box(bone,'core', mx(s,2.6,1), -2.9, z, 1, 1, 1)           # глаза
+        box(bone,'bone', mx(s,1.8,2), -3.9, z+0.1*(1 if z<0 else -1), 2, 1, 1)   # надбровье
+    for z in (0.6,):                                              # рог
+        box(bone,'bone', -1, -2.5, -1, 2, 3, 2, (s*1.4,-3.6,z), (0,0,s*0.35))
+        box(bone,'bone', -0.5, -2.5, -0.5, 1, 3, 1, (s*2.2,-5.6,z), (0,0,s*0.9))
 
 # ---- текстура ----
 tex = Image.new('RGBA',(TW*S,TH*S),(0,0,0,0))
@@ -44,14 +53,17 @@ def ramp(cols,t):
 def face(mat, w, h):
     # ванильная плотность: крупные пиксели, свет сверху слева, тень снизу справа
     P = {'plate':[(94,74,118),(62,48,82),(46,36,62),(30,23,42)],
-         'gold':[(206,150,222),(158,96,184),(120,68,148),(78,42,102)],
+         'jaw':[(60,46,80),(40,31,54),(30,23,42),(20,15,30)],
          'bone':[(226,218,200),(194,182,166),(158,144,136),(112,98,100)],
          'core':[(255,235,255),(240,130,240),(206,70,220),(140,36,170)],
          'crystal':[(222,255,252),(140,232,232),(110,180,224),(150,96,200)]}[mat]
     im = Image.new('RGBA',(w,h))
     for x in range(w):
         for y in range(h):
-            if mat in ('core','crystal'): i = min(3, (y*4)//max(1,h))
+            if mat == 'core':
+                i = 0 if (x,y)==(0,0) else (2 if (x==w-1 and w>1) or (y==h-1 and h>1) else 1)
+                if (x,y)==(w-1,h-1) and w>1 and h>1: i = 3
+            elif mat == 'crystal': i = min(3, (y*4)//max(1,h))
             else:
                 i = 1 if random.random()<0.6 else 2
                 if y==0 or x==0: i = 0
@@ -72,6 +84,47 @@ for i,c in enumerate(CUBES):
     for fx,fy,fw,fh in faces_uv(*UV[i],*sizes[i]).values():
         tex.paste(face(c[2],fw*S,fh*S),(fx*S,fy*S))
 tex.save('src/main/resources/assets/echoes/textures/entity/cuirass_crystals.png')
+
+# ---- базовый слой брони: чешуя внахлёст, крупные пиксели ----
+K = {'o':(26,20,38),'d':(44,33,62),'m':(63,48,86),'l':(92,72,118),'h':(122,96,150),
+     'W':(226,218,200),'w':(188,176,162),'v':(128,114,112),'k':(112,34,142),'c':(206,70,220),'C':(255,214,255)}
+SCALE = ('hllm','lmmd','oddo')
+def scale(x, y, shift=0):
+    row = y//3
+    return SCALE[y%3][(x + shift + (2 if row%2 else 0))%4]
+layer = Image.new('RGBA',(64,32),(0,0,0,0))
+def paint(x0,y0,rows):
+    for j,r in enumerate(rows):
+        for i,ch in enumerate(r):
+            if ch!='.': layer.putpixel((x0+i,y0+j),K[ch]+(255,))
+def scales(x0,y0,w,h,shift=0,hem=True):
+    rows=[''.join(scale(i,j,shift) for i in range(w)) for j in range(h)]
+    if hem: rows[-1]='o'*w
+    paint(x0,y0,rows)
+# грудь спереди 8x12: воротник, ромб в когтях, чешуя
+paint(20,20,['WwoooowW',
+             'vWWooWWv',
+             'lvvkkvvl',
+             'mWkCckWm',
+             'dvkcckvd',
+             'oWkckkWo',
+             'hlvkkvlh',
+             'lmmvvmmd',
+             'oddooddo',
+             'mdhllmhl',
+             'ddlmmdlm',
+             'owWvvWwo'])
+# спина: чешуя и костяной хребет
+scales(32,20,8,12)
+for y in range(20,31,2):
+    paint(35,y,['Ww','vv'])
+scales(16,20,4,12,1); scales(28,20,4,12,3)
+scales(20,16,8,4,0,False)
+# плечи и руки
+scales(44,16,4,4,0,False)
+for i,(x,w,h) in enumerate(((40,4,6),(44,4,6),(48,4,6),(52,4,6))):
+    scales(x,20,w,h,i)
+layer.save('src/main/resources/assets/echoes/textures/models/armor/void_echo_layer_1.png')
 
 # ---- Java ----
 def f(v): return f'{v:g}f'
@@ -109,28 +162,35 @@ if len(sys.argv)>1:
     def solid(bone,x,y,z,w,h,d,col): items.append((bone,(x,y,z,w,h,d),(0,0,0),(0,0,0),col))
     skin=(190,140,110)
     solid('none',-4,-8,-4,8,8,8,skin); solid('none',-4,12,-2,4,12,4,(55,60,110)); solid('none',0,12,-2,4,12,4,(55,60,110))
-    solid('chest',-4.8,-0.8,-2.8,9.6,13.6,5.6,(34,28,50))
     solid('left',-1,-2,-2,4,12,4,skin); solid('right',-3,-2,-2,4,12,4,skin)
-    solid('left',-1.6,-2.6,-2.6,5.2,6.4,5.2,(34,28,50)); solid('right',-3.6,-2.6,-2.6,5.2,6.4,5.2,(34,28,50))
+    solid('none',-4,0,-2,8,12,4,(40,40,48))
+    def armor(bone,x,y,z,w,h,d,u,v,sz): items.append((bone,(x,y,z,w,h,d),(0,0,0),(0,0,0),('L',faces_uv(u,v,*sz))))
+    armor('chest',-5,-1,-3,10,14,6,16,16,(8,12,4))
+    armor('left',-2,-3,-3,6,14,6,40,16,(4,12,4)); armor('right',-4,-3,-3,6,14,6,40,16,(4,12,4))
     for i,c in enumerate(CUBES): items.append((c[0],(c[3],c[4],c[5])+sizes[i],c[9],c[10],i))
     def render(yaw,elev=0.18,W=700,H=800,k=22):
         out=[]
         for bone,b,piv,rot,col in items:
             F,tr = quads(bone,*b,piv,rot)
+            src = tex
             uv = faces_uv(*UV[col],*sizes[col]) if isinstance(col,int) else None
+            if isinstance(col,tuple) and col[0]=='L': uv, src = col[1], layer
             for nm,(o,du,dv) in F.items():
-                if uv: fx,fy,fw,fh = uv[nm]; nu,nv = max(1,fw*2), max(1,fh*2)
+                if uv: fx,fy,fw,fh = uv[nm]; nu,nv = max(1,fw*(1 if src is layer else 2)), max(1,fh*(1 if src is layer else 2))
                 else: nu=nv=4
                 for i in range(nu):
                     for j in range(nv):
-                        if uv: c = tex.getpixel((int((fx+fw*(i+.5)/nu)*S), int((fy+fh*(j+.5)/nv)*S)))[:3]
+                        if uv:
+                            c = src.getpixel((int(fx+fw*(i+.5)/nu), int(fy+fh*(j+.5)/nv)))
+                            if c[3]==0: continue
+                            c = c[:3]
                         else: c = col
                         q=[]
                         for a,bb in ((i,j),(i+1,j),(i+1,j+1),(i,j+1)):
                             p = tr([o[m]+du[m]*a/nu+dv[m]*bb/nv for m in range(3)])
                             X = p[0]*math.cos(yaw)+p[2]*math.sin(yaw); Z=-p[0]*math.sin(yaw)+p[2]*math.cos(yaw); Y=-(p[1]-5)
                             q.append((W/2-X*k, H/2-(Y*math.cos(elev)+Z*math.sin(elev))*k, Z*math.cos(elev)-Y*math.sin(elev)))
-                        glowing = uv and CUBES[col][1]
+                        glowing = isinstance(col,int) and CUBES[col][1]
                         sh = 1.0 if glowing else {'up':1.2,'down':0.65,'north':1.0,'south':0.9}.get(nm,0.8)
                         out.append((sum(p[2] for p in q)/4,[(p[0],p[1]) for p in q],tuple(min(255,int(v*sh)) for v in c)))
         im=Image.new('RGB',(W,H),(70,66,96)); dr=ImageDraw.Draw(im)
