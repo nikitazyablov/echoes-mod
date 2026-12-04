@@ -3,75 +3,98 @@ import math, random, sys
 from PIL import Image, ImageDraw
 random.seed(21)
 S = 4                      # пикселей текстуры на единицу модели
-TW = TH = 128
+TW = TH = 256
 CUBES = []                 # (bone, glow, mat, x,y,z, w,h,d, pivot, rot)
 
 def box(bone, mat, x, y, z, w, h, d, pivot=(0,0,0), rot=(0,0,0)):
     if mat == 'neon': return                  # светящиеся полоски убраны
-    CUBES.append((bone, mat in ('core','crystal','neon'), mat, x, y, z, w, h, d, pivot, rot))
+    CUBES.append((bone, mat in ('core','crystal'), mat, x, y, z, w, h, d, pivot, rot))
 
-# ---- грудь (x -4..4, y 0..12; обычный слой брони занимает z -3..3) ----
+def mx(s,x,w): return x if s>0 else -x-w
+# ---- грудь: панцирь, костяные рёбра вокруг ядра ----
 for s in (1,-1):
-    def m(x,w,s=s): return x if s>0 else -x-w
-    box('chest','plate', m(0.5,4), 0.3, -3.6, 4, 4, 1)           # грудные пластины ступенями
-    box('chest','plate', m(1,3), 4.3, -3.45, 3, 3, 1)
-    box('chest','plate', m(1.5,2), 7.3, -3.3, 2, 3, 1)
-    box('chest','trim',  m(0.5,4), -0.5, -3.8, 4, 1, 1)          # верхний кант
-    box('chest','trim',  m(3.8,1), 0.3, -3.8, 1, 4, 1)
-    box('chest','trim',  m(1.2,1), 2.2, -4.2, 1, 4, 1)           # оправа ядра
-    box('chest','trim',  m(0.2,1), 6.0, -4.2, 1, 1, 1)
-box('chest','core', -1.5, 2.5, -4.1, 3, 3, 1)
-box('chest','core', -0.5, 5.5, -4.0, 1, 1, 1)
-box('chest','trim', -1.5, 1.6, -4.2, 3, 1, 1)
-box('chest','trim', -4.5, 10.2, -3.5, 9, 1, 7)                   # пояс
+    box('chest','plate', mx(s,0.4,4), 0.2, -3.7, 4, 5, 1)
+    box('chest','plate', mx(s,0.4,3), 5.2, -3.5, 3, 4, 1)
+    box('chest','gold',  mx(s,0.4,5), -0.6, -4.0, 5, 1, 1)
+    for i,(y,w) in enumerate(((2.0,3),(4.4,3),(6.8,2))):       # рёбра
+        box('chest','bone', mx(s,1.4,w), y, -4.3, w, 1, 1)
+        box('chest','bone', mx(s,1.4+w-1,1), y-1, -4.1, 1, 1, 1)
+    box('chest','gold',  mx(s,3.6,1), 9.2, -4.0, 1, 2, 1)
+    box('chest','gold',  mx(s,4.2,1), 0, -2, 1, 2, 5)           # ворот
+box('chest','core', -1.5, 2.6, -4.5, 3, 4, 1)
+box('chest','gold', -0.5, 1.6, -4.6, 1, 1, 1)
+box('chest','gold', -0.5, 6.6, -4.6, 1, 2, 1)
+box('chest','gold', -4.5, 10, -3.6, 9, 2, 7)                    # широкий пояс
+box('chest','core', -1, 9.8, -4.2, 2, 2, 1)
+# полы: спереди узкая, сзади две широкие
+box('chest','cloth', -2, 12, -3.5, 4, 7, 0.4, (0,0,0))
+for s in (1,-1):
+    box('chest','cloth', -2, 0, 0, 4, 9, 0.4, (s*2.2,12,3.3), (0.18,0,-s*0.08))
 
 def crystal(bone, x, y, z, w, h, roll=0, pitch=0):
     box(bone,'crystal', -w/2, -h, -w/2, w, h, w, (x,y,z), (pitch,0,roll))
-    if w > 1:               # острый кончик
+    if w > 1:
         box(bone,'crystal', -(w-1)/2, -h-2, -(w-1)/2, w-1, 2, w-1, (x,y,z), (pitch,0,roll))
+# гребень вдоль спины
+for y,w,h in ((1.5,2,5),(4.5,2,4),(7.5,1,3)):
+    crystal('chest', 0, y, 3.2, w, h, 0, -0.95)
+box('chest','plate', -3, 0.5, 2.8, 6, 8, 1)
 
-crystal('chest', 0, 2.0, -3.9, 1, 3)
-crystal('chest', 1.5, 2.2, -3.7, 1, 2, 0.55)
-crystal('chest', -1.5, 2.2, -3.7, 1, 2, -0.55)
-crystal('chest', 1.8, 3, 3, 2, 3, 0.4, -0.65)                    # на спине
-crystal('chest', -1.8, 3, 3, 2, 3, -0.4, -0.65)
-
-# ---- наплечники (левая рука: x -1..3, правая: x -3..1) ----
+# ---- наплечники-драконы (левая рука: x -1..3, правая: x -3..1) ----
 for s,bone in ((1,'left'),(-1,'right')):
-    def m(x,w,s=s): return x if s>0 else -x-w
-    box(bone,'plate', m(-0.2,5), -3.6, -3.3, 5, 2, 7)            # верхний слой
-    box(bone,'trim',  m(4,1), -3.2, -3.5, 1, 2, 7)
-    box(bone,'plate', m(2,2), -1.4, -3.2, 2, 3, 6)               # боковая чешуя
-    box(bone,'trim',  m(2,2), 1.4, -3.4, 2, 1, 7)
-    crystal(bone, s*2.0, -3.4, 0, 2, 5, s*0.5)
-    crystal(bone, s*3.9, -3.0, -1.2, 2, 3, s*0.95)
-    crystal(bone, s*1.2, -3.4, 1.8, 1, 3, s*0.2, -0.3)
+    box(bone,'plate', mx(s,-0.6,6), -4.4, -3.5, 6, 3, 7)        # купол
+    box(bone,'plate', mx(s,0.4,4), -5.4, -2.5, 4, 1, 5)
+    box(bone,'gold',  mx(s,-0.8,7), -1.6, -3.8, 7, 1, 8)
+    box(bone,'plate', mx(s,1.6,3), -0.8, -3.2, 3, 3, 6)         # чешуя
+    box(bone,'gold',  mx(s,1.8,3), 2.0, -3.5, 3, 1, 7)
+    box(bone,'core',  mx(s,5.0,1), -3.8, -1, 1, 2, 2)           # глаз-самоцвет
+    # два загнутых рога из трёх колен
+    for z,scale in ((-2.2,1.0),(2.2,0.8)):
+        x,y = s*4.2, -3.4
+        for roll,length,w in ((1.05,3.5*scale,2),(0.55,3.5*scale,1.5),(0.05,3.0*scale,1)):
+            box(bone,'bone', -w/2, -length, -w/2, w, length, w, (x,y,z), (0,0,s*roll))
+            x += s*math.sin(roll)*(length-0.5); y -= math.cos(roll)*(length-0.5)
+    crystal(bone, s*1.8, -5.0, 0, 2, 4, s*0.35)
+    crystal(bone, s*0.4, -4.6, 1.2, 1, 3, s*0.05, -0.3)
+    box(bone,'plate', mx(s,-1.2,5), 6.2, -3.2, 5, 3, 6)   # лёгкий наруч
+    box(bone,'gold',  mx(s,-1.3,5), 6.0, -3.35, 5, 1, 7)
 
 # ---- текстура ----
 tex = Image.new('RGBA',(TW*S,TH*S),(0,0,0,0))
 def jit(c,n=7):
     d = random.randint(-n,n); return tuple(max(0,min(255,v+d)) for v in c)
 def mix(a,b,t): return tuple(int(x+(y-x)*t) for x,y in zip(a,b))
+def ramp(cols,t):
+    t = max(0,min(1,t))*(len(cols)-1); i = min(int(t),len(cols)-2)
+    return mix(cols[i],cols[i+1],t-i)
 def face(mat, w, h):
     im = Image.new('RGBA',(w,h)); d = ImageDraw.Draw(im)
     for x in range(w):
         for y in range(h):
-            t = y/max(1,h-1)
-            if mat=='plate':   c = jit(mix((46,38,66),(18,15,28),t))
-            elif mat=='trim':  c = jit(mix((130,138,165),(66,70,96),t))
+            t = (y/max(1,h-1))*0.75 + (x/max(1,w-1))*0.25
+            n = 7
+            if mat=='plate':   c = ramp([(92,62,138),(52,34,86),(30,20,52),(18,12,34)],t)
+            elif mat=='gold':  c = ramp([(255,214,244),(214,112,204),(138,52,150),(78,28,100)],t)
+            elif mat=='bone':  c = ramp([(250,240,232),(206,188,196),(138,112,142),(84,64,100)],t)
+            elif mat=='cloth': c = ramp([(70,30,104),(44,22,76),(30,44,86),(34,140,160)],y/max(1,h-1))
             elif mat=='core':
                 r = math.hypot((x-(w-1)/2)/max(1,w/2), (y-(h-1)/2)/max(1,h/2))
-                c = jit(mix((255,235,255),(190,30,200),min(1,r)),14)
-            elif mat=='neon':  c = jit((55,235,232),12)
+                c = ramp([(255,250,255),(255,130,245),(190,30,205),(100,10,130)],r); n = 12
             else:
-                c = mix((150,255,250),(225,65,225),t)
-                if (x + y//3) % 4 == 0: c = mix(c,(255,255,255),0.45)
-                c = jit(c)
-            im.putpixel((x,y),c+(255,))
-    if mat=='plate' and w>=8 and h>=8:
-        d.rectangle([0,0,w-1,h-1], outline=(104,110,140))
-    if mat=='trim' and w>=4 and h>=4:
-        d.line([(0,0),(w-1,0)], fill=(175,190,215)); d.line([(0,h-1),(w-1,h-1)], fill=(60,64,88))
+                c = ramp([(215,255,252),(100,232,235),(150,150,240),(215,60,215)],y/max(1,h-1))
+                if (x + y//3) % 5 == 0: c = mix(c,(255,255,255),0.5)
+            im.putpixel((x,y),jit(c,n)+(255,))
+    if mat in ('plate','gold','bone') and w>=4 and h>=4:        # фаска: свет сверху, тень снизу
+        hi = {'plate':(130,96,178),'gold':(255,232,250),'bone':(255,250,244)}[mat]
+        d.line([(0,0),(w-1,0)], fill=hi); d.line([(0,0),(0,h-1)], fill=hi)
+        d.line([(0,h-1),(w-1,h-1)], fill=(12,8,24)); d.line([(w-1,0),(w-1,h-1)], fill=(12,8,24))
+    if mat=='plate' and w>=12 and h>=12:                        # заклёпки по углам
+        for px,py in ((3,3),(w-5,3),(3,h-5),(w-5,h-5)):
+            d.rectangle([px,py,px+1,py+1], fill=(224,150,226))
+    if mat=='cloth':                                            # рваный нижний край
+        for x in range(w):
+            for y in range(h-random.choice((0,1,2,4))-int(3*abs(math.sin(x*0.7))),h):
+                im.putpixel((x,y),(0,0,0,0))
     return im
 
 def faces_uv(u,v,w,h,d):
