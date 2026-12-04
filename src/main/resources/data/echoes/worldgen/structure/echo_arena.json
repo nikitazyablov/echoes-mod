@@ -1,0 +1,12 @@
+{
+  "type": "echoes:echo_arena",
+  "biomes": "#echoes:has_arena",
+  "step": "surface_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "full",
+      "spawns": []
+    }
+  }
+}

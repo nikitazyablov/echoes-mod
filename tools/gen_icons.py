@@ -51,6 +51,23 @@ ICONS = {
     ".oebbaakcaaebbo.",
     "..oaabbaabbaao..",
     "....oooooooo...."],
+ 'rift_shard': [
+    "..........oooo..",
+    ".........oyzzyo.",
+    "........oyoffoyo",
+    "........ozfAtfzo",
+    "........ozftsfzo",
+    "........oyoffoyo",
+    ".......oefoyzyo.",
+    "......oefooooo..",
+    ".....oefo.......",
+    "....oefo........",
+    "...oefoo........",
+    "..oefoyzo.......",
+    ".oefooxyo.......",
+    "oefoyzoo........",
+    "opo.oxyo........",
+    ".o...oo........."],
 }
 
 sheet = Image.new('RGBA', (len(ICONS)*144, 144), (139,139,139,255))

@@ -3,8 +3,8 @@
   "item.echoes.corrupted_echo_spawn_egg": "Яйцо призыва Искажённого Эха",
   "item.echoes.echo_heart": "Сердце Эха",
   "item.echoes.rift_crystal": "Кристалл Разлома",
-  "item.echoes.rift_shard": "Осколок Разлома",
-  "item.echoes.rift_shard.fail": "Здесь арену открыть нельзя",
+  "item.echoes.rift_shard": "Ключ Разлома",
+  "item.echoes.rift_shard.fail": "Алтарь молчит: бой уже идёт или сейчас мирная сложность",
   "message.echoes.resonators": "Босс под щитом! Разбей резонаторы",
   "block.echoes.resonator": "Резонатор",
   "item.echoes.echo_sword": "Эхо-клинок",
@@ -25,5 +25,10 @@
   "entity.echoes.echo_orb": "Снаряд Эха",
   "entity.echoes.echo_platform": "Летающий остров",
   "message.echoes.wipe": "Все пали... Эхо вернуло арену на место и набирается сил.",
-  "message.echoes.rejoin": "Союзники ещё дерутся! Вернись к кратеру, и тебя поднимет наверх."
+  "message.echoes.rejoin": "Союзники ещё дерутся! Вернись к кратеру, и тебя поднимет наверх.",
+  "item.echoes.rift_shard.silent": "Ключ молчит. Алтарь Эха где-то на дальних островах Энда",
+  "item.echoes.rift_shard.none": "Алтарь не чувствуется поблизости",
+  "item.echoes.rift_shard.found": "Ключ тянется к алтарю: X %s, Z %s (около %s блоков)",
+  "block.echoes.rift_altar": "Алтарь Разлома",
+  "block.echoes.rift_altar.need": "Нужен Ключ Разлома"
 }

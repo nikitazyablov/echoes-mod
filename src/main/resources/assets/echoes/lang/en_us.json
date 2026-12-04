@@ -3,8 +3,8 @@
   "item.echoes.corrupted_echo_spawn_egg": "Corrupted Echo Spawn Egg",
   "item.echoes.echo_heart": "Echo Heart",
   "item.echoes.rift_crystal": "Rift Crystal",
-  "item.echoes.rift_shard": "Rift Shard",
-  "item.echoes.rift_shard.fail": "The arena cannot be opened here",
+  "item.echoes.rift_shard": "Rift Key",
+  "item.echoes.rift_shard.fail": "The altar is silent: a fight is already on or difficulty is Peaceful",
   "message.echoes.resonators": "The boss is shielded! Break the resonators",
   "block.echoes.resonator": "Resonator",
   "item.echoes.echo_sword": "Echo Blade",
@@ -25,5 +25,10 @@
   "entity.echoes.echo_orb": "Echo Orb",
   "entity.echoes.echo_platform": "Torn Island",
   "message.echoes.wipe": "Everyone has fallen... The Echo restores the arena and regains strength.",
-  "message.echoes.rejoin": "Your allies still fight! Return to the crater to be lifted back up."
+  "message.echoes.rejoin": "Your allies still fight! Return to the crater to be lifted back up.",
+  "item.echoes.rift_shard.silent": "The key is silent. The Echo Altar lies on the outer End islands",
+  "item.echoes.rift_shard.none": "No altar can be sensed nearby",
+  "item.echoes.rift_shard.found": "The key pulls toward an altar: X %s, Z %s (about %s blocks)",
+  "block.echoes.rift_altar": "Rift Altar",
+  "block.echoes.rift_altar.need": "A Rift Key is needed"
 }

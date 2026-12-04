@@ -842,7 +842,8 @@ public class CorruptedEchoEntity extends Monster {
                 for (int y = -1; y <= 3; y++) {
                     BlockPos pos = floor.offset(x, y, z);
                     BlockState state = world.getBlockState(pos);
-                    if (state.isAir() || state.hasBlockEntity() || state.getDestroySpeed(world, pos) < 0) continue;
+                    if (state.isAir() || state.hasBlockEntity()
+                            || state.getDestroySpeed(world, pos) < 0 && !state.is(EchoesMod.ALTAR)) continue;
                     pieces.add(new EchoPlatform.Piece(x, y, z, state));
                     remove.add(pos);
                 }
@@ -1356,7 +1357,9 @@ public class CorruptedEchoEntity extends Monster {
     private void placeResonators(ServerLevel world) {
         int[][] offsets = {{11, 0}, {-11, 0}, {0, 11}, {0, -11}};
         for (int[] o : offsets) {
-            BlockPos pos = world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, home.offset(o[0], 0, o[1]));
+            // на арене ставим прямо на пол: над ним нависают рёбра, карта высот увела бы на них
+            BlockPos pos = arena ? home.offset(o[0], 0, o[1])
+                    : world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, home.offset(o[0], 0, o[1]));
             if (world.getBlockState(pos).canBeReplaced()) {
                 world.setBlockAndUpdate(pos, EchoesMod.RESONATOR.defaultBlockState());
                 resonators.add(pos);

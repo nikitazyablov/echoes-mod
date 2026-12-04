@@ -8,6 +8,11 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import dev.echoes.world.EchoArenaPiece;
+import dev.echoes.world.EchoArenaStructure;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
@@ -36,6 +41,9 @@ public class EchoesMod {
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static EntityType<EchoOrb> ORB;
     public static EntityType<EchoPlatform> PLATFORM;
+    public static Block ALTAR;
+    public static StructureType<EchoArenaStructure> ARENA_TYPE;
+    public static StructurePieceType ARENA_PIECE;
     public static Block RESONATOR;
     public static Block SPIKES;
     public static Item CUIRASS;
@@ -44,6 +52,9 @@ public class EchoesMod {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, ID);
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
     private static final DeferredRegister<ArmorMaterial> MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, ID);
+
+    private static final DeferredRegister<StructureType<?>> STRUCTURES = DeferredRegister.create(Registries.STRUCTURE_TYPE, ID);
+    private static final DeferredRegister<StructurePieceType> PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE, ID);
 
     private static final DeferredHolder<EntityType<?>, EntityType<CorruptedEchoEntity>> ECHO_HOLDER =
             ENTITIES.register("corrupted_echo", () -> ECHO = EntityType.Builder
@@ -64,12 +75,18 @@ public class EchoesMod {
                     () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(id("void_echo"))), 4.0f, 0.15f));
 
     static {
+        BLOCKS.register("rift_altar", () -> ALTAR = new RiftAltarBlock(BlockBehaviour.Properties.of()
+                .strength(-1.0f, 3600000.0f).noLootTable().noOcclusion().lightLevel(state -> 12).sound(SoundType.AMETHYST)));
+        STRUCTURES.register("echo_arena", () -> ARENA_TYPE = () -> EchoArenaStructure.CODEC);
+        PIECES.register("echo_arena", () -> ARENA_PIECE = (StructurePieceType.ContextlessType) EchoArenaPiece::new);
         BLOCKS.register("resonator", () -> RESONATOR = new ResonatorBlock(BlockBehaviour.Properties.of()
                 .strength(1.5f).noOcclusion().lightLevel(state -> 15).sound(SoundType.AMETHYST)));
         BLOCKS.register("echo_spikes", () -> SPIKES = new EchoSpikesBlock(BlockBehaviour.Properties.of()
                 .noCollission().noOcclusion().strength(1.0f).lightLevel(state -> 9).sound(SoundType.AMETHYST_CLUSTER)));
     }
 
+    private static final Supplier<Item> ALTAR_ITEM = ITEMS.register("rift_altar",
+            () -> new BlockItem(ALTAR, new Item.Properties().rarity(Rarity.EPIC)));
     private static final Supplier<Item> SHARD = ITEMS.register("rift_shard",
             () -> new RiftShardItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));
     private static final Supplier<Item> SWORD = ITEMS.register("echo_sword",
@@ -90,6 +107,8 @@ public class EchoesMod {
     public EchoesMod(IEventBus bus) {
         BLOCKS.register(bus);
         ENTITIES.register(bus);
+        STRUCTURES.register(bus);
+        PIECES.register(bus);
         MATERIALS.register(bus);
         ITEMS.register(bus);
         bus.addListener((EntityAttributeCreationEvent event) ->
@@ -106,6 +125,7 @@ public class EchoesMod {
     private static void fillTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
             event.accept(SHARD.get());
+            event.accept(ALTAR_ITEM.get());
             event.accept(EGG.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SWORD.get());
