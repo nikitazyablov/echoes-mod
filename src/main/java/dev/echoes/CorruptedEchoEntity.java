@@ -34,6 +34,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.LivingEntity;
@@ -109,6 +110,11 @@ public class CorruptedEchoEntity extends Monster {
     private Vec3 dashStart = Vec3.ZERO;
     private Vec3 dashEnd = Vec3.ZERO;
     private int liftHeight;
+    private final Map<BlockPos, BlockState> islandOld = new HashMap<>(); // что вырвали из арены
+    private final Map<BlockPos, BlockState> islandNew = new HashMap<>(); // из чего сложен остров
+    private final Set<UUID> onIsland = new HashSet<>();
+    private final Set<UUID> participants = new HashSet<>();
+    private int emptyTicks;
 
     private record Sample(Vec3 pos, boolean swing, boolean shot) {
     }
@@ -227,7 +233,7 @@ public class CorruptedEchoEntity extends Monster {
         noPhysics = false;
         tickSingularity(world);
         if (getAttackState() != CINEMATIC) tickResonators(world);
-        if (lifted) catchFallen(world);
+        if (lifted && getAttackState() != CINEMATIC && tickIsland(world)) return;
 
         int newPhase = getHealth() > 500 ? 1 : getHealth() > 250 ? 2 : 3;
         int busy = getAttackState();
@@ -589,6 +595,8 @@ public class CorruptedEchoEntity extends Monster {
     }
 
     private void planDash(LivingEntity target) {
+        List<Player> players = fighters((ServerLevel) level());
+        if (!players.isEmpty()) target = players.get(random.nextInt(players.size()));
         double a = random.nextDouble() * Math.PI * 2;
         Vec3 dir = new Vec3(Math.cos(a), 0, Math.sin(a));
         Vec3 through = new Vec3(target.getX(), home.getY(), target.getZ());
@@ -855,6 +863,15 @@ public class CorruptedEchoEntity extends Monster {
 
         List<Player> riders = world.getEntitiesOfClass(Player.class, AABB.ofSize(floorCenter(), 52, 30, 52),
                 p -> p.isAlive() && !p.isSpectator());
+        islandOld.clear();
+        islandNew.clear();
+        for (BlockPos pos : remove) {
+            BlockState state = world.getBlockState(pos);
+            if (!state.is(EchoesMod.RESONATOR)) islandOld.put(pos, state); // резонаторы ставятся заново
+        }
+        for (EchoPlatform.Piece piece : pieces) {
+            islandNew.put(floor.offset(piece.x(), piece.y() + liftHeight, piece.z()), piece.state());
+        }
         for (BlockPos pos : remove) {
             world.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
@@ -873,19 +890,117 @@ public class CorruptedEchoEntity extends Monster {
         lifted = true;
     }
 
-    // упал с летающей арены: возвращает обратно, но больно
-    private void catchFallen(ServerLevel world) {
-        if (getAttackState() == CINEMATIC) return;
+    private boolean isOnIsland(Player p) {
+        return p.isAlive() && !p.isSpectator() && p.getY() > home.getY() - 12 && p.getY() < home.getY() + 40
+                && Math.hypot(p.getX() - home.getX(), p.getZ() - home.getZ()) < 48;
+    }
+
+    /**
+     * Следит за теми, кто дерётся на острове. Упавших возвращает (с уроном), вернувшихся после смерти
+     * поднимает к союзникам, а если наверху не осталось никого живого, сбрасывает бой.
+     */
+    private boolean tickIsland(ServerLevel world) {
         Vec3 center = floorCenter();
+        boolean occupied = world.players().stream().anyMatch(this::isOnIsland);
         for (ServerPlayer p : world.players()) {
-            if (p.isAlive() && !p.isCreative() && !p.isSpectator() && p.getY() < home.getY() - 12
+            UUID id = p.getUUID();
+            if (!p.isAlive()) {
+                if (onIsland.remove(id) && occupied) {
+                    p.sendSystemMessage(Component.translatable("message.echoes.rejoin"));
+                }
+                continue;
+            }
+            if (!p.isCreative() && !p.isSpectator() && p.getY() <= home.getY() - 12
                     && Math.hypot(p.getX() - center.x, p.getZ() - center.z) < 48) {
-                p.teleportTo(center.x, center.y + 1, center.z);
-                p.resetFallDistance();
-                p.hurt(damageSources().magic(), 8);
-                playSound(SoundEvents.ENDERMAN_TELEPORT, 3.0f, 0.7f);
+                boolean fell = onIsland.contains(id);
+                if (fell || occupied) {
+                    p.teleportTo(center.x, center.y + 1, center.z);
+                    p.resetFallDistance();
+                    if (fell) p.hurt(damageSources().magic(), 8);
+                    playSound(SoundEvents.ENDERMAN_TELEPORT, 3.0f, 0.7f);
+                }
+            }
+            if (isOnIsland(p)) {
+                onIsland.add(id);
+                participants.add(id);
             }
         }
+        boolean anyone = world.players().stream().anyMatch(this::isOnIsland);
+        emptyTicks = anyone ? 0 : emptyTicks + 1;
+        // tickCount: после загрузки мира даём игрокам время появиться
+        if (emptyTicks > 10 && tickCount > 100 && !islandNew.isEmpty()) {
+            resetFight(world);
+            return true;
+        }
+        return false;
+    }
+
+    // все погибли на 3 фазе: арена на место, дракон снова во 2 фазе
+    private void resetFight(ServerLevel world) {
+        broken.forEach((pos, change) -> restore(world, pos, change));
+        broken.clear();
+        clearAttacks();
+        history.clear();
+        for (Entity e : world.getEntitiesOfClass(EchoOrb.class, getBoundingBox().inflate(96))) e.discard();
+        for (BlockPos pos : resonators) {
+            if (world.getBlockState(pos).is(EchoesMod.RESONATOR)) world.removeBlock(pos, false);
+        }
+        resonators.clear();
+
+        int ground = home.getY() - liftHeight;
+        // вещи и опыт погибших переезжают вниз вместе с ареной
+        AABB area = new AABB(home.getX() - 28, ground - 4, home.getZ() - 28,
+                home.getX() + 29, home.getY() + 20, home.getZ() + 29);
+        for (ItemEntity item : world.getEntitiesOfClass(ItemEntity.class, area)) {
+            item.teleportTo(item.getX(), ground + 0.5, item.getZ());
+            item.setDeltaMovement(Vec3.ZERO);
+            item.setExtendedLifetime();
+        }
+        for (ExperienceOrb xp : world.getEntitiesOfClass(ExperienceOrb.class, area)) {
+            xp.teleportTo(xp.getX(), ground + 0.5, xp.getZ());
+        }
+
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        islandNew.forEach((pos, state) -> {
+            // то, что игроки поставили сами, не трогаем
+            if (world.getBlockState(pos).is(state.getBlock())) world.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
+        });
+        islandOld.forEach((pos, state) -> {
+            if (world.getBlockState(pos).canBeReplaced()) world.setBlock(pos, state, flags);
+        });
+        islandNew.clear();
+        islandOld.clear();
+        onIsland.clear();
+        home = home.below(liftHeight);
+        lifted = false;
+        emptyTicks = 0;
+
+        Vec3 center = floorCenter();
+        // кто стоял в кратере, не должен застрять в вернувшемся полу
+        for (ServerPlayer p : world.players()) {
+            if (!p.isSpectator() && p.getY() >= ground - 3 && p.getY() < ground
+                    && Math.hypot(p.getX() - center.x, p.getZ() - center.z) < PLATFORM_RADIUS + 1) {
+                p.teleportTo(p.getX(), ground + 0.1, p.getZ());
+            }
+        }
+
+        phase = 2;
+        setHealth(500);
+        finaleDone = false;
+        rageCooldown = 600;
+        echoCooldown = 200;
+        tailCooldown = 0;
+        setTarget(null);
+        setPos(center.add(0, 4, 0));
+        setDeltaMovement(Vec3.ZERO);
+        setState(IDLE, 60);
+        placeResonators(world);
+        for (UUID id : participants) {
+            ServerPlayer p = world.getServer().getPlayerList().getPlayer(id);
+            if (p != null) p.sendSystemMessage(Component.translatable("message.echoes.wipe"));
+        }
+        participants.clear();
+        playSound(SoundEvents.ENDER_DRAGON_GROWL, 4.0f, 0.5f);
     }
 
     @Override
@@ -1305,12 +1420,30 @@ public class CorruptedEchoEntity extends Monster {
         super.remove(reason);
     }
 
+    private static void saveBlocks(CompoundTag nbt, String key, Map<BlockPos, BlockState> blocks) {
+        List<Map.Entry<BlockPos, BlockState>> list = new ArrayList<>(blocks.entrySet());
+        nbt.putLongArray(key + "Pos", list.stream().mapToLong(e -> e.getKey().asLong()).toArray());
+        nbt.putIntArray(key + "State", list.stream().mapToInt(e -> Block.getId(e.getValue())).toArray());
+    }
+
+    private static void loadBlocks(CompoundTag nbt, String key, Map<BlockPos, BlockState> blocks) {
+        long[] positions = nbt.getLongArray(key + "Pos");
+        int[] states = nbt.getIntArray(key + "State");
+        blocks.clear();
+        for (int i = 0; i < Math.min(positions.length, states.length); i++) {
+            blocks.put(BlockPos.of(positions[i]), Block.stateById(states[i]));
+        }
+    }
+
     @Override
     public void addAdditionalSaveData(CompoundTag nbt) {
         super.addAdditionalSaveData(nbt);
         nbt.putInt("Phase", phase);
         nbt.putBoolean("Arena", arena);
         nbt.putBoolean("Lifted", lifted);
+        nbt.putInt("LiftHeight", liftHeight);
+        saveBlocks(nbt, "IslandOld", islandOld);
+        saveBlocks(nbt, "IslandNew", islandNew);
         nbt.putBoolean("OpeningDone", openingDone);
         nbt.putBoolean("FinaleDone", finaleDone);
         nbt.putLongArray("BrokenPos", broken.keySet().stream().mapToLong(BlockPos::asLong).toArray());
@@ -1327,6 +1460,9 @@ public class CorruptedEchoEntity extends Monster {
         if (nbt.contains("Home")) home = BlockPos.of(nbt.getLong("Home"));
         arena = nbt.getBoolean("Arena");
         lifted = nbt.getBoolean("Lifted");
+        liftHeight = nbt.getInt("LiftHeight");
+        loadBlocks(nbt, "IslandOld", islandOld);
+        loadBlocks(nbt, "IslandNew", islandNew);
         openingDone = nbt.getBoolean("OpeningDone");
         finaleDone = nbt.getBoolean("FinaleDone");
         long[] positions = nbt.getLongArray("BrokenPos");

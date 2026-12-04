@@ -23,5 +23,7 @@
   "message.echoes.finale": "The final storm! Hold on!",
   "message.echoes.lift": "The Echo tears the arena apart...",
   "entity.echoes.echo_orb": "Echo Orb",
-  "entity.echoes.echo_platform": "Torn Island"
+  "entity.echoes.echo_platform": "Torn Island",
+  "message.echoes.wipe": "Everyone has fallen... The Echo restores the arena and regains strength.",
+  "message.echoes.rejoin": "Your allies still fight! Return to the crater to be lifted back up."
 }

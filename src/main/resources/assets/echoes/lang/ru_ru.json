@@ -23,5 +23,7 @@
   "message.echoes.finale": "Последняя буря! Держись!",
   "message.echoes.lift": "Эхо вырывает кусок арены...",
   "entity.echoes.echo_orb": "Снаряд Эха",
-  "entity.echoes.echo_platform": "Летающий остров"
+  "entity.echoes.echo_platform": "Летающий остров",
+  "message.echoes.wipe": "Все пали... Эхо вернуло арену на место и набирается сил.",
+  "message.echoes.rejoin": "Союзники ещё дерутся! Вернись к кратеру, и тебя поднимет наверх."
 }
