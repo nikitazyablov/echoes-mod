@@ -380,7 +380,7 @@ public class EchoModel extends HierarchicalModel<CorruptedEchoEntity> {
     }
 
     @Override
-    public void setAngles(CorruptedEchoEntity e, float limbAngle, float limbDistance,
+    public void setupAnim(CorruptedEchoEntity e, float limbAngle, float limbDistance,
                           float time, float headYaw, float headPitch) {
         root.getAllParts().forEach(ModelPart::resetPose);
         float dt = Mth.clamp(time - e.tickCount, 0, 1);

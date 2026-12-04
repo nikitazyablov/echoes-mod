@@ -24,12 +24,12 @@ public class EchoRenderer extends MobRenderer<CorruptedEchoEntity, EchoModel> {
     }
 
     @Override
-    public ResourceLocation getTexture(CorruptedEchoEntity entity) {
+    public ResourceLocation getTextureLocation(CorruptedEchoEntity entity) {
         return TEXTURE;
     }
 
     @Override
-    protected float getLyingAngle(CorruptedEchoEntity entity) {
+    protected float getFlipDegrees(CorruptedEchoEntity entity) {
         return 0; // своя анимация смерти, на бок не заваливается
     }
 
