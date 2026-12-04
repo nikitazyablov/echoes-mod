@@ -53,6 +53,10 @@ public class EchoOrb extends Entity {
         level.addFreshEntity(orb);
     }
 
+    public Vec3 velocity() {
+        return velocity != null ? velocity : new Vec3(entityData.get(VELOCITY));
+    }
+
     public int kind() {
         return entityData.get(KIND);
     }

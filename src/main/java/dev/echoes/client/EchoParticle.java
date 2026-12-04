@@ -56,12 +56,14 @@ public class EchoParticle extends TextureSheetParticle {
             }
             case MARK -> {
                 lifetime = 6;
-                quadSize = 0.42f;
+                quadSize = 0.55f;
                 xd = yd = zd = 0;
+                // поворот зависит от места, чтобы трещины не повторялись и не мигали
+                roll = oRoll = (((int) Math.floor(x * 3) * 7 + (int) Math.floor(z * 3) * 13) & 7) * Mth.HALF_PI / 2;
             }
         }
-        if (style == Style.RUNE || style == Style.SHARD) {
-            pickSprite(sprites);   // знак или осколок выбирается один раз
+        if (style == Style.SHARD) {
+            pickSprite(sprites);   // форма осколка выбирается один раз
         } else {
             setSpriteFromAge(sprites);
         }
@@ -71,7 +73,7 @@ public class EchoParticle extends TextureSheetParticle {
     public void tick() {
         super.tick();
         if (removed) return;
-        if (style == Style.SPARK || style == Style.FLAME || style == Style.MARK) setSpriteFromAge(sprites);
+        if (style != Style.SHARD) setSpriteFromAge(sprites);
         if (style == Style.SHARD) {
             oRoll = roll;
             if (!onGround) roll += 0.35f;
@@ -92,7 +94,8 @@ public class EchoParticle extends TextureSheetParticle {
 
     @Override
     public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
+        return style == Style.RUNE || style == Style.MARK
+                ? ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT : ParticleRenderType.PARTICLE_SHEET_OPAQUE;
     }
 
     public static ParticleProvider<SimpleParticleType> provider(SpriteSet sprites, Style style) {
