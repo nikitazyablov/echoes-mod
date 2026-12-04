@@ -844,7 +844,7 @@ public class CorruptedEchoEntity extends HostileEntity {
                 continue;
             }
             if (age % 3 != 0) continue;
-            Vec3d from = Vec3d.ofCenter(pos);
+            Vec3d from = Vec3d.ofCenter(pos).add(0, 0.9, 0); // из парящего кристалла
             Vec3d line = getPos().add(0, 3, 0).subtract(from);
             for (double t = 0; t < 1; t += 1 / Math.max(1, line.length())) {
                 Vec3d p = from.add(line.multiply(t));

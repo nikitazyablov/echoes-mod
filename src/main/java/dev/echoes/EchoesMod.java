@@ -45,7 +45,7 @@ public class EchoesMod implements ModInitializer {
         FabricDefaultAttributeRegistry.register(ECHO, CorruptedEchoEntity.createAttributes());
 
         RESONATOR = Registry.register(Registries.BLOCK, id("resonator"),
-                new Block(AbstractBlock.Settings.create().strength(1.5f)
+                new ResonatorBlock(AbstractBlock.Settings.create().strength(1.5f).nonOpaque()
                         .luminance(state -> 15).sounds(BlockSoundGroup.AMETHYST_BLOCK)));
         SPIKES = Registry.register(Registries.BLOCK, id("echo_spikes"),
                 new EchoSpikesBlock(AbstractBlock.Settings.create().noCollision().nonOpaque().strength(1.0f)
