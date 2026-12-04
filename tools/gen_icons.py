@@ -5,7 +5,10 @@ from PIL import Image
 K = {'o':(20,14,30),'d':(44,33,62),'m':(63,48,86),'l':(92,72,118),'h':(128,100,158),
      'W':(232,224,206),'w':(188,176,162),'v':(128,114,112),
      'k':(120,36,150),'c':(200,64,214),'p':(240,130,240),'C':(255,222,255),
-     'A':(222,255,252),'t':(92,206,222),'u':(100,92,186),'z':(52,40,70),'r':(34,26,48)}
+     'A':(222,255,252),'B':(148,240,238),'s':(52,132,190),'n':(42,38,92),
+     '1':(58,8,80),'2':(108,20,136),'3':(160,36,186),'4':(210,70,220),'5':(244,138,240),'6':(255,226,255),
+     'a':(28,20,38),'b':(52,40,70),'e':(86,68,110),'f':(130,106,156),'x':(112,90,92),'y':(176,154,140),
+     't':(92,206,222),'u':(100,92,186),'z':(236,224,200),'r':(34,26,48)}
 
 def mirror(half):
     return [r + r[::-1] for r in half]
@@ -15,15 +18,39 @@ ICONS = {
     "........", ".W......", ".wW.....", "..vWoo..", ".ohhhloW", "ohlmCmlw", "olmmmmvo", "oddddovk",
     "oWoWolWc", ".o.oohkC", "....olkp", "....odWc", "....olvk", "....omlv", "....oWwo", ".....ooo"]),
  'echo_heart': [
-    "................", "...oo......oo...", "..oppo....occo..", ".opCCpo..occcko.",
-    "opCCppcoocccckko", "opCpccccccccckko", "WpcccccttccckkkW", "oWcccctAAtcckkWo",
-    ".ocWctAAAAtkWko.", ".okccctAAtckkko.", "..okcccttckkko..", "...okcccckkko...",
-    "....okcckkko....", ".....okkkko.....", "......okko......", ".......oo......."],
+    ".o............o.",
+    "ozo..........ozo",
+    "oyzo.oo..oo.ozyo",
+    "oxyzoffooeeozyxo",
+    ".oxyf65feeebyxo.",
+    "ofxf6554e433bxbo",
+    "ofe55444t3332ebo",
+    "ofe5444tAt3322bo",
+    "oee4443tAt3221bo",
+    ".obe44tAt3221eo.",
+    ".oabe33t1221eao.",
+    "..oabe3221ebao..",
+    "...oabe21ebao...",
+    "....oabeebao....",
+    ".....oatAao.....",
+    "......osso......"],
  'rift_crystal': [
-    ".......o........", "......oAo.......", "......oAto......", ".....oAAtto.....",
-    ".....oAttto..o..", "..o..oAtptu.oAo.", ".oAo.oApttu.oAuo", ".oAtooAtptuoAtuo",
-    ".oAtuoAttpuoAuo.", "..otuoAtptuotuo.", "..otuuApttuotuo.", "...ouuAttuuuuo..",
-    "..ozzouttuuozzo.", ".ozzrzzoozzzrzzo", "..oorzzzzzzroo..", "....oooooooo...."],
+    "..........oo....",
+    "....p....oAAo...",
+    "........oABtso..",
+    "...oo...oABtso..",
+    "..oABo.oABBtsuo.",
+    "..oBtsooABptsuo.",
+    "..oBtsuoABkptuo.",
+    "...otsuoABtksuop",
+    "...otsuoABptsuo.",
+    ".o..otuoBtktsno.",
+    "ozo.ootoBtsuuozo",
+    "ozyoffeoooooeyzo",
+    "oyxefbbepcebfxyo",
+    ".oebbaakcaaebbo.",
+    "..oaabbaabbaao..",
+    "....oooooooo...."],
 }
 
 sheet = Image.new('RGBA', (len(ICONS)*144, 144), (139,139,139,255))
