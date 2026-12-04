@@ -1,8 +1,11 @@
-"""Генерирует EchoModel.java и текстуры босса. Запуск из корня: python3 tools/gen_model.py [preview.png]"""
+"""Модель и текстуры дракона. Запуск из корня:
+    python3 tools/gen_model.py preview.png     только рендер, мод не меняется
+    python3 tools/gen_model.py --apply         записать текстуры и геометрию в мод
+Анимации живут в EchoModel.setupAnim и не перезаписываются: имена и опорные точки костей должны сохраняться."""
 import math, random, sys
 from PIL import Image, ImageDraw
 random.seed(11)
-TW = TH = 512
+TW = TH = 256
 PARTS = []   # (name, parent, pivot, rot(pitch,yaw,roll), cubes)
 
 def part(name, parent, pivot, rot=(0,0,0), cubes=()):
@@ -12,100 +15,166 @@ def c(mat, x, y, z, w, h, d, side=1):
     return (mat, x, y, z, w, h, d, side)
 
 # ---------- туловище (y вниз, перёд = -z, земля y=24) ----------
-body = [c('dark',-6,-6,-11,12,12,10), c('dark',-4,-4,-1,8,8,9), c('dark',-6,-5,8,12,10,7),
-        c('mouth',-2,-2,-12,4,4,1), c('armor',-3,5,-9,6,2,6), c('dark',-2,-7,-9,4,1,22)]
-for z in (-10,-7,-4):                      # рёбра
-    for x in (-7,6): body.append(c('rib',x,-3,z,1,10,1))
-    body.append(c('rib',-6,6,z,12,1,1))
-for x in (-9,5): body += [c('armor',x,-8,-11,4,5,6), c('armor',x,-6,8,4,6,6)]
+body = [c('hide',-7,-6,-11,14,13,11),               # грудь
+        c('hide',-5,-4,0,10,9,8),                   # талия
+        c('hide',-6,-5,8,12,11,8),                  # таз
+        c('plate',-8,-8,-12,16,4,10),               # спинной щит
+        c('plate',-5,-8,-2,10,4,8), c('plate',-7,-7,7,14,4,9),
+        c('belly',-5,7,-10,10,2,9), c('belly',-4,5,0,8,2,8), c('belly',-5,6,8,10,2,7),
+        c('frame',-4,-2,-13,8,9,2), c('core',-2,0,-14,4,4,1), c('core',-1,-1,-14,2,1,1), c('core',-1,4,-14,2,1,1),
+        c('bone',-5,-2,-13.5,2,2,1), c('bone',3,-2,-13.5,2,2,1), c('bone',-5,4,-13.5,2,2,1), c('bone',3,4,-13.5,2,2,1)]
+for x in (-12,5):                                   # наплечники и набедренники
+    body += [c('plate',x,-9,-11,7,6,10), c('trim',x-0.5,-4,-11.5,8,2,11)]
+for x in (-9,5):
+    body += [c('plate',x,-5,8,4,7,8), c('trim',x-0.5,1,7.5,5,2,9)]
 part('body','root',(0,2,0),(0,0,0),body)
-# кристаллы на спине и плечах
-for i,(x,z,h,roll,mat) in enumerate([(0,-7,15,0,'lilac'),(-3,-3,11,-0.35,'cyan'),(3,-3,12,0.35,'cyan'),(0,2,10,0,'lilac'),(0,9,7,0,'cyan'),(-8,-8,11,-0.6,'lilac'),(8,-8,11,0.6,'lilac')]):
-    y = -7 if abs(x) > 5 else -5
-    part(f'crystal{i}','body',(x,y,z),(-0.35,0,roll),[c(mat,-1.5,-h,-1.5,3,h,3), c(mat,1.5,-h*0.6,-1,2,int(h*0.6),2), c(mat,-3.5,-h*0.4,0,2,int(h*0.4),2)])
+for i,(s,) in enumerate([(-1,),(1,)]):              # рога на плечах
+    part(f'spike_{i}','body',(9*s,-9,-7),(-0.25,0,0.55*s),[c('plate',-2,-4,-2,4,4,4), c('bone',-1.5,-8,-1.5,3,4,3), c('bone',-1,-11,-0.5,2,3,2)])
+for i,(z,h) in enumerate([(-8,8),(-1,6),(5,5),(11,4)]):   # гребень из пластин с кристаллом внутри
+    part(f'fin{i}','body',(0,-7,z),(-0.55,0,0),[c('plate',-1.5,-h,-2,3,h,5), c('bone',-0.5,-h-2,0,1,2,2), c('crystal',-0.5,-h+1,-3,1,h-1,1)])
 # ---------- шея и голова ----------
-part('neck','body',(0,-2,-10),(-0.55,0,0),[c('dark',-3,-3,-8,6,6,9), c('rib',-3.5,-3.5,-5,7,7,1), c('cyan',-1,-5,-7,2,2,3)])
-part('neck2','neck',(0,0,-8),(0.25,0,0),[c('dark',-2.5,-2.5,-6,5,5,7), c('rib',-3,-3,-3,6,6,1), c('lilac',-1,-5,-5,2,3,2)])
-head = [c('dark',-5,-5,-8,10,8,9), c('armor',-4,-3,-16,8,5,8), c('armor',-5.5,-6,-8,11,2,4),
-        c('horn',-1,-6,-16,2,3,3), c('eye',-5.5,-3,-7,1,3,3), c('eye',4.5,-3,-7,1,3,3),
-        c('eye',-4,-3,-8.5,2,2,1), c('eye',2,-3,-8.5,2,2,1), c('eye',-1,-6,-8.5,2,2,1), c('mouth',-3,2.2,-15,6,1,12)]
-for z in (-15.5,-13,-10.5):
-    for x in (-4,3): head.append(c('tooth',x,2,z,1,3,1))
-head += [c('tooth',-2,2,-16,1,2,1), c('tooth',1,2,-16,1,2,1)]
+part('neck','body',(0,-2,-10),(-0.55,0,0),[c('hide',-4,-3.5,-9,8,8,10), c('plate',-4.5,-5,-7,9,3,6), c('belly',-3,4,-8,6,1.5,8), c('bone',-0.5,-6.5,-5,1,2,2)])
+part('neck2','neck',(0,0,-8),(0.25,0,0),[c('hide',-3.5,-3,-7,7,7,8), c('plate',-4,-4.5,-6,8,3,5), c('belly',-2.5,3.5,-6,5,1.5,6), c('bone',-0.5,-6,-4,1,2,2)])
+head = [c('hide',-6,-5,-9,12,8,10),                 # череп
+        c('plate',-6.5,-7,-9,13,3,9),               # лоб
+        c('plate',-7,-6,-10,5,2,4), c('plate',2,-6,-10,5,2,4),    # надбровья
+        c('hide',-4,-3,-16,8,5,7),                  # морда
+        c('plate',-3,-4,-15,6,2,7), c('plate',-4.5,-3.5,-17,9,3,3),
+        c('bone',-1,-6,-16,2,3,2), c('bone',-1,-5,-12,2,2,2),
+        c('eye',-6.5,-4,-8,1,2,3), c('eye',5.5,-4,-8,1,2,3), c('eye',-5,-4,-9.5,2,2,1), c('eye',3,-4,-9.5,2,2,1),
+        c('core',-1,-8,-7,2,1,2),
+        c('mouth',-3,2,-15,6,1,11)]
+for x in (-4,3):
+    for z in (-16,-13,-10): head.append(c('bone',x,2,z,1,2,1))
+head += [c('bone',-2,2,-17,1,3,1), c('bone',1,2,-17,1,3,1)]
+for x in (-8,6): head += [c('plate',x,-2,-6,2,5,6), c('trim',x,3,-5,2,1,4)]     # щёки
 part('head','neck2',(0,0,-6),(0.35,0,0),head)
-for s,n in ((1,'l'),(-1,'r')):
-    part(f'horn_{n}','head',(4*s,-4,-2),(0.55,0.35*s,0),[c('horn',-1.5,-1.5,0,3,3,9)])
-    part(f'horn_{n}2',f'horn_{n}',(0,0,8),(0.55,0,0),[c('horn',-1,-1,0,2,2,8)])
-    part(f'tusk_{n}','head',(5*s,1,-5),(0.5,-0.15*s,0),[c('tooth',-1,-1,-7,2,2,7)])
-jaw = [c('dark',-4,0,-13,8,3,13), c('mouth',-3,-0.8,-12,6,1,10)]
-for z in (-12.5,-9.5,-6.5):
-    for x in (-4,3): jaw.append(c('tooth',x,-2,z,1,2,1))
+for s,n in ((1,'l'),(-1,'r')):                      # бараньи рога из трёх колен
+    part(f'horn_{n}','head',(5*s,-5,-3),(0.45,0.5*s,0),[c('plate',-2.5,-2.5,-1,5,5,4), c('bone',-2,-2,3,4,4,7)])
+    part(f'horn_{n}2',f'horn_{n}',(0,0,9),(0.5,-0.15*s,0),[c('bone',-1.5,-1.5,0,3,3,7)])
+    part(f'horn_{n}3',f'horn_{n}2',(0,0,6),(0.65,-0.2*s,0),[c('horntip',-1,-1,0,2,2,6)])
+    part(f'brow_{n}','head',(3*s,-7,-4),(0.9,0.15*s,0),[c('bone',-1,-1,0,2,2,6)])
+    part(f'tusk_{n}','head',(7*s,2,-4),(0.35,0.35*s,0),[c('bone',-1,-1,-6,2,2,6), c('horntip',-0.5,-0.5,-9,1,1,3)])
+jaw = [c('hide',-4.5,0,-12,9,3,12), c('plate',-5,1,-8,10,3,7), c('plate',-3.5,1,-15,7,3,4), c('mouth',-3,-0.8,-11,6,1,10),
+       c('bone',-1,4,-14,2,3,2), c('bone',-1,4,-9,2,2,2)]
+for x in (-4,3):
+    for z in (-12,-9,-6): jaw.append(c('bone',x,-2,z,1,2,1))
+jaw += [c('bone',-3,-3,-15,1,4,1), c('bone',2,-3,-15,1,4,1)]
 part('jaw','head',(0,3,-1),(0.45,0,0),jaw)
 # ---------- крылья ----------
 for s,n in ((1,'left'),(-1,'right')):
     def m(mat,x,y,z,w,h,d,s=s): return c(mat, x if s>0 else -x-w, y,z,w,h,d,s)
-    part(f'{n}_wing','body',(5*s,-6,-4),(0,-0.25*s,-0.5*s),[m('bone',0,-1.5,-1.5,26,3,3), m('membrane0',1,1,0,25,24,0), m('bone',12,1,-0.5,1,18,1)])
+    part(f'{n}_wing','body',(5*s,-6,-4),(0,-0.25*s,-0.5*s),
+         [m('hide',0,-2.5,-2.5,13,5,5), m('plate',2,-4,-3,9,3,6), m('hide',13,-2,-2,13,4,4), m('membrane0',1,1,0,25,24,0)])
     part(f'{n}_wingtip',f'{n}_wing',(26*s,0,0),(0,-0.15*s,0.62*s),
-         [m('bone',0,-1,-1,30,2,2), m('eye',-2.5,-2.5,-2.5,5,5,5), m('membrane1',0,1,0.8,32,27,0), m('claw',29,-1,-1,6,2,2)])
+         [m('plate',-3,-3,-3,6,6,6), m('core',-1,-1,-3.5,2,2,1), m('hide',3,-1.5,-1.5,14,3,3), m('hide',17,-1,-1,13,2,2),
+          m('membrane1',0,1,0.8,32,27,0), m('bone',-1,-7,-1,2,4,2), m('bone',30,-1,-1,4,2,2), m('horntip',34,-0.5,-0.5,3,1,1)])
     for k,(x,ang,ln) in enumerate([(2,1.25,24),(4,0.85,28),(6,0.45,30)]):
-        part(f'{n}_finger{k}',f'{n}_wingtip',(x*s,0,-0.6),(0,0,ang*s),[m('bone',0,-0.5,-0.5,ln,1,1)])
+        part(f'{n}_finger{k}',f'{n}_wingtip',(x*s,0,-0.6),(0,0,ang*s),[m('hide',0,-1,-0.5,ln//2,2,1), m('hide',ln//2,-0.5,-0.5,ln-ln//2,1,1), m('bone',ln,-0.5,-0.5,3,1,1)])
 # ---------- передние лапы ----------
-    part(f'{n}_arm','body',(7*s,1,-8),(0.25,0,-0.45*s),[c('dark',-2,0,-2.5,4,9,5), c('armor',-2.5,1,-3,5,4,6)])
-    part(f'{n}_forearm',f'{n}_arm',(0,8,0),(-1.0,0,0.2*s),[c('dark',-2,0,-2,4,9,4), c('armor',-2.5,3,-2.5,5,4,5)]+[c('lilac',2*s-1,0,0,2,7,2), c('cyan',3*s-1,3,-2,2,6,2)])
-    part(f'{n}_hand',f'{n}_forearm',(0,9,0),(0.2,0,0),[c('cyan',-3,0,-3,6,3,5)])
+    part(f'{n}_arm','body',(7*s,1,-8),(0.25,0,-0.45*s),[c('hide',-2.5,0,-3,5,9,6), c('plate',-3.5,-1,-4,7,5,8)])
+    part(f'{n}_forearm',f'{n}_arm',(0,8,0),(-1.0,0,0.2*s),[c('hide',-2,0,-2.5,4,9,5), c('plate',-3,2,-3.5,6,6,7), c('trim',-3.5,7,-4,7,2,8), c('bone',-1,0,3,2,3,3)]+[c('crystal',2.5*s-0.5,3,-1,1,4,2)])
+    part(f'{n}_hand',f'{n}_forearm',(0,9,0),(0.2,0,0),[c('plate',-3.5,0,-3.5,7,3,6)])
     for k,x in enumerate((-2.5,0,2.5)):
-        part(f'{n}_claw{k}',f'{n}_hand',(x,2,-2),(-0.5,0,-x*0.1),[c('claw',-0.5,0,-1,1,5,2)])
-        part(f'{n}_claw{k}b',f'{n}_claw{k}',(0,5,0),(-0.6,0,0),[c('claw',-0.5,0,-0.5,1,3,1)])
+        part(f'{n}_claw{k}',f'{n}_hand',(x,2,-2),(-0.5,0,-x*0.1),[c('bone',-1,0,-1.5,2,4,2)])
+        part(f'{n}_claw{k}b',f'{n}_claw{k}',(0,4,0),(-0.6,0,0),[c('horntip',-0.5,0,-1,1,3,1)])
 # ---------- задние лапы ----------
-    part(f'{n}_leg','body',(6*s,2,11),(-0.45,0,-0.15*s),[c('dark',-2.5,0,-3,5,10,6), c('armor',-3,1,-3.5,6,5,7)])
-    part(f'{n}_shin',f'{n}_leg',(0,9,0),(1.05,0,0),[c('dark',-1.5,0,-2,3,9,4), c('armor',-2,4,-2.5,4,3,5)])
-    part(f'{n}_foot',f'{n}_shin',(0,9,0),(-0.5,0,0),[c('dark',-2.5,0,-4,5,3,6)]+[c('claw',x,1,-7,1,2,3) for x in (-2.5,-0.5,1.5)])
+    part(f'{n}_leg','body',(6*s,2,11),(-0.45,0,-0.15*s),[c('hide',-3,0,-3.5,6,10,7), c('plate',-3.5,0,-4.5,7,6,9)])
+    part(f'{n}_shin',f'{n}_leg',(0,9,0),(1.05,0,0),[c('hide',-2,0,-2,4,9,4), c('plate',-2.5,3,-3,5,5,5), c('bone',-1,1,2,2,2,3)])
+    part(f'{n}_foot',f'{n}_shin',(0,9,0),(-0.5,0,0),[c('plate',-3,0,-4,6,3,7)]+[c('bone',x,1,-7,1,2,3) for x in (-3,-0.5,2)])
 # ---------- хвост ----------
 parent, piv = 'body', (0,-1,15)
-for i,(w,rx) in enumerate([(6,-0.35),(5,0.05),(4,0.2),(3,0.3),(2,0.3)]):
-    part(f'tail{i+1}',parent,piv,(rx,0,0),[c('dark',-w/2,-w/2,0,w,w,10), c('rib',-w/2-0.5,-w/2-0.5,4,w+1,w+1,1), c('lilac' if i%2 else 'cyan',-1,-w/2-3,5,2,3,2)])
+for i,(w,rx) in enumerate([(7,-0.35),(6,0.05),(5,0.2),(4,0.3),(3,0.3)]):
+    part(f'tail{i+1}',parent,piv,(rx,0,0),[c('hide',-w/2,-w/2,0,w,w,10), c('plate',-w/2-0.5,-w/2-1.5,1,w+1,3,6),
+        c('belly',-w/2+1,w/2,1,w-2,1,8), c('bone',-0.5,-w/2-3,3,1,2,2)])
     parent, piv = f'tail{i+1}', (0,0,9)
-part('tail_gem','tail5',(0,0,9),(0,0,0),[c('lilac',-2.5,-2.5,0,5,5,6), c('cyan',-1,-7,2,2,12,2), c('cyan',-6,-1,2,12,2,2)])
+part('tail_gem','tail5',(0,0,9),(0,0,0),[c('plate',-2.5,-2.5,0,5,5,5), c('crystal',-1.5,-1.5,5,3,3,6), c('crystal',-0.5,-0.5,11,1,1,3),
+    c('bone',-6,-1,1,4,2,3), c('bone',2,-1,1,4,2,3), c('bone',-1,-6,1,2,4,3), c('bone',-1,2,1,2,4,3)])
 
-# ---------- текстуры ----------
+# ---------- текстуры: крупные пиксели, свет сверху слева ----------
 tex = Image.new('RGBA',(TW,TH)); glow = Image.new('RGBA',(TW,TH))
-def mix(a,b,t): return tuple(int(x+(y-x)*max(0,min(1,t))) for x,y in zip(a,b))
-def jit(col,n=6):
-    d = random.randint(-n,n); return tuple(max(0,min(255,v+d)) for v in col)
+RAMP = {   # от тени к свету
+    'hide':   [(18,13,28),(28,20,42),(40,29,60),(56,42,80)],
+    'plate':  [(30,22,44),(54,40,76),(76,58,104),(112,90,142)],
+    'trim':   [(66,30,84),(104,52,128),(142,82,170),(196,136,214)],
+    'belly':  [(56,42,66),(92,72,98),(122,100,122),(156,134,150)],
+    'bone':   [(104,86,92),(160,142,134),(204,190,170),(236,228,206)],
+    'horntip':[(34,24,46),(58,40,72),(92,66,108),(140,110,152)],
+    'frame':  [(20,14,30),(44,32,62),(70,54,96),(104,84,132)],
+    'core':   [(120,34,150),(200,64,214),(242,132,240),(255,228,255)],
+    'eye':    [(150,40,190),(226,82,232),(255,170,250),(255,240,255)],
+    'crystal':[(42,100,148),(60,176,204),(130,230,234),(230,255,255)],
+    'mouth':  [(86,16,76),(150,28,118),(214,54,160),(255,128,208)],
+}
+GLOWING = {'core','eye','crystal','mouth'}
+def clamp4(i): return max(0,min(3,i))
 def paint(mat,x,y,w,h):
-    """цвет пикселя грани и светится ли он"""
-    edge = x in (0,w-1) or y in (0,h-1)
-    if mat=='dark':  return jit((22,15,34) if not edge else (44,30,66)), False
-    if mat=='bone':  return jit((20,18,36) if (x%6) else (62,48,96)), False
-    if mat=='armor':
-        if min(w,h)>=4 and abs(x-(w-1)/2)<1 and abs(y-(h-1)/2)<1: return (240,90,255), True
-        return jit((78,56,118) if edge else (38,27,60)), False
-    if mat=='rib':   return (jit((150,60,230)), True) if (x+y)%7<2 else (jit((70,58,104)), False)
-    if mat=='cyan':  return jit(mix((205,255,255),(20,150,190),y/max(1,h-1)) if x%3 else (150,240,245),10), True
-    if mat=='lilac': return jit(mix((255,215,255),(140,50,210),y/max(1,h-1)) if x%3 else (225,150,255),10), True
-    if mat=='eye':   return ((255,225,255) if not edge else (225,60,255)), True
-    if mat=='mouth': return jit((255,60,205),20), True
-    if mat=='tooth': return jit((232,222,214)), False
-    if mat=='horn':  return jit((188,170,186) if x%4 else (130,108,138)), False
-    if mat=='claw':  return jit(mix((90,60,80),(225,205,205),y/max(1,h-1))), False
-    raise ValueError(mat)
+    r = random.random()
+    if mat=='hide':                       # чешуя внахлёст
+        row = y//3; xx = (x + (2 if row%2 else 0))%4
+        i = ((2,2,1,0),(2,1,1,0),(0,1,1,0))[y%3][xx] if (w>2 and h>2) else 1
+        if r<0.04: i += 1
+    elif mat in ('plate','trim','frame'):  # пластина с фаской и сколами
+        i = 1
+        if x==0 or y==0: i = 2
+        if y==0 and x<w-1 and w>3: i = 3 if r<0.5 else 2
+        if x==w-1 or y==h-1: i = 0
+        if w>4 and h>4 and (x==2 or y==2) and 2<=x<w-2 and 2<=y<h-2: i = 0   # желобок
+        elif 0<x<w-1 and 0<y<h-1:
+            if r<0.10: i = 2
+            elif r<0.15: i = 0
+    elif mat=='belly':
+        i = 0 if y%3==2 else (2 if y%3==0 else 1)
+        if x in (0,w-1): i = clamp4(i-1)
+    elif mat in ('bone','horntip'):        # кольца роста вдоль длинной стороны
+        along = x if w>=h else y; across = y if w>=h else x
+        i = 2 if across==0 else 1
+        if along%3==2: i -= 1
+        if across==0 and along%3==0: i = 3
+        if r<0.06: i -= 1
+    elif mat in ('core','eye'):
+        cx, cy = (w-1)/2, (h-1)/2
+        d = (abs(x-cx)/max(1,w/2) + abs(y-cy)/max(1,h/2))
+        i = 2 if d<1.0 else 1
+        if x==int(cx) and y==int(cy): i = 3
+        if (x,y)==(w-1,h-1) and w>1: i = 0
+    elif mat=='crystal':
+        i = 2 if (x+y//2)%3 else 3
+        if y>h*0.65: i -= 1
+        if x==w-1 and w>1: i -= 1
+    elif mat=='mouth':
+        i = 1 + (r<0.25) + (r<0.05) - (r>0.85)
+    else: raise ValueError(mat)
+    return RAMP[mat][clamp4(int(i))], mat in GLOWING
 
 def membrane(kind,w,h,side):
-    """рваная перепонка: розовая у основания, бирюзовая к краю"""
+    """плотная тёмная перепонка с жилами и рваным краем"""
     img = {}
-    holes = [(random.randint(3,w-4), random.randint(8,h-6), random.uniform(1,2.6)) for _ in range(7)]
-    jag = [random.randint(0,3) for _ in range(w)]
-    for x in range(w):
-        reach = h-1-jag[x]-int(7*abs(math.sin(x*math.pi/(w/3))))   # зубчатый край
-        if kind==1: reach = int(reach*(1-0.65*(x/w)**2))
-        for y in range(h):
+    ramp = [(28,14,42),(50,24,68),(70,34,92),(104,52,128)]
+    scallop = [h-1-int(9*abs(math.sin((x+3)*math.pi/(w/3))))-random.randint(0,1) for x in range(w)]
+    if kind==1: scallop = [int(v*(1-0.65*(x/w)**2)) for x,v in enumerate(scallop)]
+    holes = [(random.randint(4,w-5), random.randint(10,max(11,h-9)), random.uniform(1,1.8)) for _ in range(3)]
+    veins = [math.atan2(h, w*f) for f in (0.15,0.6,1.5,4.0)]
+    def inside(x,y):
+        if not (0<=x<w and 0<=y<=scallop[x]): return False
+        if kind==1:
             lx = 26 + math.cos(0.62)*x - math.sin(0.62)*(y+1); ly = math.sin(0.62)*x + math.cos(0.62)*(y+1)
-            if kind==1 and lx<25 and 1<=ly<=25: continue           # эту часть уже закрывает внутреннее крыло
-            if y>reach or any((x-a)**2+(y-b)**2<r*r for a,b,r in holes): continue
-            t = (x/w*0.5 + kind*0.35) + y/h*0.55
-            col = mix((215,35,170),(110,40,170),t*2) if t<0.5 else mix((110,40,170),(35,225,225),(t-0.5)*2)
-            vein = (x+y//3)%9==0 or y>reach-3
-            img[(x if side>0 else w-1-x, y)] = (jit((255,150,240) if t<0.6 else (150,255,250),8) if vein else jit(col,12), vein)
+            if lx<25 and 1<=ly<=25: return False             # эту часть уже закрывает внутреннее крыло
+        return not any((x-a)**2+(y-b)**2<r*r for a,b,r in holes)
+    for x in range(w):
+        for y in range(h):
+            if not inside(x,y): continue
+            t = y/h
+            i = 2 if t<0.3 else 1
+            if ((x//2 + y//3)%5)==0: i -= 1
+            ang = math.atan2(y+1, x+1); dist = math.hypot(x,y)
+            vein = any(abs(ang-v)*dist < 0.55 for v in veins) and dist>3
+            if vein: i = 3
+            if not inside(x,y+1) or not inside(x,y+2): i = 3
+            col = ramp[clamp4(i)]
+            lit = not inside(x,y+1) and (x%3==0)
+            if lit: col = (206,70,200)
+            img[(x if side>0 else w-1-x, y)] = (col, lit)
     return img
 
 cubes = [(pi,ci,cu) for pi,p in enumerate(PARTS) for ci,cu in enumerate(p[4])]
@@ -134,199 +203,32 @@ for pi,ci,cu in cubes:
                 col,g = paint(mat,x,y,fw,fh)
                 tex.putpixel((fx+x,fy+y),col+(255,))
                 if g: glow.putpixel((fx+x,fy+y),col+(255,))
-tex.save('src/main/resources/assets/echoes/textures/entity/echo.png')
-glow.save('src/main/resources/assets/echoes/textures/entity/echo_glow.png')
+APPLY = '--apply' in sys.argv
+if APPLY:
+    tex.save('src/main/resources/assets/echoes/textures/entity/echo.png')
+    glow.save('src/main/resources/assets/echoes/textures/entity/echo_glow.png')
+print('texture used rows', sy+row, 'of', TH, '| boxes', len(cubes))
 
-# ---------- Java ----------
+# ---------- Java: меняется только геометрия, анимации остаются как есть ----------
 def camel(n):
     a = n.split('_'); return a[0]+''.join(b[:1].upper()+b[1:] for b in a[1:])
 def f(v): return f'{v:g}f'
-ANIM = ['body','neck','neck2','head','jaw','tail1','tail2','tail3','tail4','tail5','tail_gem']+[
-    f'{side}_{x}' for side in ('left','right') for x in ('wing','wingtip','finger0','finger1','finger2','arm','forearm','hand','leg','shin','foot')]
-parents = {p[0]:p[1] for p in PARTS}
-def path(n): return 'root' if n=='root' else path(parents[n])+f'.getChild("{n}")'
 build = []
 for pi,(n,par,piv,rot,cs) in enumerate(PARTS):
-    s = f'        ModelPartData {camel(n)} = {"root" if par=="root" else camel(par)}.addChild("{n}", ModelPartBuilder.create()'
+    s = f'        PartDefinition {camel(n)} = {"root" if par=="root" else camel(par)}.addOrReplaceChild("{n}", CubeListBuilder.create()'
     for ci,cu in enumerate(cs):
         u,v = UV[pi,ci]; w,h,d = size(cu)
-        s += f'\n                        .uv({u}, {v}).cuboid({f(cu[1])}, {f(cu[2])}, {f(cu[3])}, {f(w)}, {f(h)}, {f(d)})'
-    s += f',\n                ModelTransform.of({", ".join(map(f,piv+rot))}));'
+        s += f'\n                        .texOffs({u}, {v}).addBox({f(cu[1])}, {f(cu[2])}, {f(cu[3])}, {f(w)}, {f(h)}, {f(d)})'
+    s += f',\n                PartPose.offsetAndRotation({", ".join(map(f,piv+rot))}));'
     build.append(s)
-java = '''// Сгенерировано tools/gen_model.py
-package dev.echoes.client;
-
-import dev.echoes.CorruptedEchoEntity;
-import dev.echoes.EchoesMod;
-import net.minecraft.client.model.*;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.render.entity.model.SinglePartEntityModel;
-import net.minecraft.util.math.MathHelper;
-
-public class EchoModel extends SinglePartEntityModel<CorruptedEchoEntity> {
-    public static final EntityModelLayer LAYER = new EntityModelLayer(EchoesMod.id("corrupted_echo"), "main");
-
-    private final ModelPart root;
-''' + ''.join(f'    private final ModelPart {camel(n)};\n' for n in ANIM) + '''
-    public EchoModel(ModelPart root) {
-        this.root = root;
-''' + ''.join(f'        {camel(n)} = {path(n)};\n' for n in ANIM) + '''    }
-
-    public static TexturedModelData getTexturedModelData() {
-        ModelData modelData = new ModelData();
-        ModelPartData root = modelData.getRoot();
-''' + '\n'.join(build) + f'''
-        return TexturedModelData.of(modelData, {TW}, {TH});
-    }}
-''' + '''
-    @Override
-    public ModelPart getPart() {
-        return root;
-    }
-
-    private static void fix(ModelPart part, float weight, float pitch) {
-        part.pitch = MathHelper.lerp(weight, part.pitch, pitch);
-        part.yaw = MathHelper.lerp(weight, part.yaw, 0);
-        part.roll = MathHelper.lerp(weight, part.roll, 0);
-    }
-
-    @Override
-    public void setAngles(CorruptedEchoEntity e, float limbAngle, float limbDistance,
-                          float time, float headYaw, float headPitch) {
-        root.traverse().forEach(ModelPart::resetTransform);
-        float dt = MathHelper.clamp(time - e.age, 0, 1);
-        float age = e.poseAge(dt);
-
-        float beam = e.pose(CorruptedEchoEntity.BEAM, dt);
-        float slam = e.pose(CorruptedEchoEntity.SLAM, dt);
-        float volley = e.pose(CorruptedEchoEntity.VOLLEY, dt);
-        float stun = e.pose(CorruptedEchoEntity.STUNNED, dt);
-        float tailHit = e.pose(CorruptedEchoEntity.TAIL, dt);
-        float dive = e.pose(CorruptedEchoEntity.DIVE, dt);
-        float roar = e.pose(CorruptedEchoEntity.ROAR, dt);
-        float rain = e.pose(CorruptedEchoEntity.RAIN, dt);
-        float vortex = e.pose(CorruptedEchoEntity.VORTEX, dt);
-        float wBeam = e.pose(11 + CorruptedEchoEntity.BEAM, dt);
-        float wSlam = e.pose(11 + CorruptedEchoEntity.SLAM, dt);
-        float wVolley = e.pose(11 + CorruptedEchoEntity.VOLLEY, dt);
-        float wTail = e.pose(11 + CorruptedEchoEntity.TAIL, dt);
-        float wDive = e.pose(11 + CorruptedEchoEntity.DIVE, dt);
-        float wRoar = e.pose(11 + CorruptedEchoEntity.ROAR, dt);
-        float wRain = e.pose(11 + CorruptedEchoEntity.RAIN, dt);
-        float wVortex = e.pose(11 + CorruptedEchoEntity.VORTEX, dt);
-
-        // в луче свободные движения гаснут, чтобы пасть совпадала с лучом
-        float free = (1 - beam) * (1 - stun * 0.7f);
-
-        // взмах: вниз быстрее, чем вверх; кончики и пальцы запаздывают
-        float t = time * 0.13f;
-        float power = (1 - dive) * (1 - stun * 0.8f);
-        float flap = MathHelper.sin(t + 0.5f * MathHelper.sin(t)) * power;
-        float lag = MathHelper.sin(t - 0.9f + 0.5f * MathHelper.sin(t - 0.9f)) * power;
-        ModelPart[][] wings = {{leftWing, leftWingtip, leftFinger0, leftFinger1, leftFinger2},
-                {rightWing, rightWingtip, rightFinger0, rightFinger1, rightFinger2}};
-        for (int i = 0; i < 2; i++) {
-            float s = i == 0 ? 1 : -1;
-            ModelPart[] w = wings[i];
-            float raise = wBeam * 0.4f + wSlam * 0.5f + wVolley * 0.7f + wRoar * 0.8f + wRain * 0.9f
-                    + roar * 0.6f + rain * 0.7f - slam * 0.5f - stun * 0.9f;
-            w[0].roll += s * (flap * 0.5f - raise);
-            w[0].yaw += s * (MathHelper.cos(t) * 0.14f * power - dive * 1.0f - wDive * 0.4f + volley * 0.4f);
-            w[0].pitch += MathHelper.cos(t) * 0.12f * power;
-            w[1].roll += s * (lag * 0.3f + wDive * 0.6f - roar * 0.3f);
-            w[1].yaw -= s * (dive * 0.7f + Math.max(0, -MathHelper.cos(t)) * 0.2f * power);
-            for (int k = 2; k < 5; k++) {
-                w[k].roll += s * MathHelper.sin(t - 1.4f - k * 0.2f) * 0.07f * power;
-                w[k].roll -= s * dive * (k - 1) * 0.12f;
-            }
-        }
-
-        // корпус реагирует на взмах и наклоняется при движении
-        float speed = (float) Math.min(1, e.getVelocity().horizontalLength() * 4);
-        body.pivotY += (-lag * 2.2f + MathHelper.sin(time * 0.05f)) * free + stun * 6 - wSlam * 3 + slam * 4;
-        body.pitch += (lag * 0.05f + speed * 0.15f) * free
-                - wBeam * 0.2f - wSlam * 0.4f + slam * 0.5f - wDive * 0.45f + dive * 0.4f
-                - wRoar * 0.35f + roar * 0.15f - wVolley * 0.25f + volley * 0.25f - wRain * 0.2f
-                - rain * 0.3f - wVortex * 0.2f;
-        body.roll += MathHelper.sin(time * 0.047f) * 0.04f * free;
-        body.pivotZ += wDive * 4 - dive * 4;
-
-        // шея и голова: волна плюс взгляд на цель
-        float yaw = MathHelper.clamp(headYaw, -50, 50) * MathHelper.RADIANS_PER_DEGREE * free;
-        float pitch = MathHelper.clamp(headPitch, -40, 40) * MathHelper.RADIANS_PER_DEGREE * free;
-        neck.yaw += yaw * 0.35f + MathHelper.sin(time * 0.06f) * 0.08f * free;
-        neck2.yaw += yaw * 0.3f + MathHelper.sin(time * 0.06f - 0.8f) * 0.1f * free;
-        head.yaw += yaw * 0.3f;
-        head.pitch += pitch * 0.5f;
-        neck.pitch += lag * 0.07f * free + beam * 0.35f - wBeam * 0.4f - wRoar * 0.5f - roar * 0.3f
-                - wRain * 0.4f - rain * 0.7f + dive * 0.5f + wDive * 0.3f + stun * 0.8f + slam * 0.3f;
-        neck2.pitch += MathHelper.sin(t - 1.6f) * 0.08f * free - wBeam * 0.3f + wRoar * 0.2f
-                - roar * 0.3f + stun * 0.4f;
-        head.pitch += wBeam * 0.5f - roar * 0.2f + stun * 0.3f + wTail * 0.2f;
-        head.roll += MathHelper.sin(time * 0.9f) * 0.07f * (roar + beam * 0.3f);
-        float breathe = 0.08f + MathHelper.sin(time * 0.09f) * 0.07f;
-        jaw.pitch += breathe * free + wBeam * 0.2f + beam * 0.35f + wRoar * 0.15f
-                + roar * (0.6f + MathHelper.sin(time * 1.3f) * 0.1f) + dive * 0.3f + stun * 0.25f;
-
-        // хвост: замах в одну сторону, затем хлёсткий удар по очереди сегментов
-        ModelPart[] tail = {tail1, tail2, tail3, tail4, tail5};
-        for (int i = 0; i < tail.length; i++) {
-            float progress = MathHelper.clamp((age - i) / 10f, 0, 1);
-            float whip = MathHelper.cos(progress * MathHelper.PI);
-            tail[i].yaw += MathHelper.sin(time * 0.08f - i * 0.75f) * (0.12f + i * 0.04f) * free
-                    + wTail * 0.45f - tailHit * whip * 0.6f;
-            tail[i].pitch += MathHelper.sin(t - 1.2f - i * 0.6f) * 0.09f * free - dive * 0.04f
-                    + stun * 0.08f - wSlam * 0.1f;
-        }
-        body.yaw += wTail * 0.35f - tailHit * MathHelper.cos(MathHelper.clamp(age / 10f, 0, 1) * MathHelper.PI) * 0.6f;
-        tailGem.roll += time * 0.05f;
-
-        // вздрагивает от удара
-        float hurt = MathHelper.clamp((e.hurtTime - dt) / 10f, 0, 1) * free;
-        body.pitch -= hurt * 0.2f;
-        body.roll += MathHelper.sin(hurt * 9) * hurt * 0.12f;
-        neck.pitch -= hurt * 0.25f;
-        jaw.pitch += hurt * 0.4f;
-
-        // раз в 12 секунд в покое встряхивает головой и распахивает крылья
-        float cycle = (time % 240) / 40f;
-        float idle = e.pose(CorruptedEchoEntity.IDLE, dt);
-        float taunt = cycle < 1 ? MathHelper.sin(cycle * MathHelper.PI) * idle : 0;
-        neck.pitch -= taunt * 0.35f;
-        jaw.pitch += taunt * 0.55f;
-        head.roll += MathHelper.sin(time * 0.8f) * taunt * 0.2f;
-        leftWing.roll -= taunt * 0.45f;
-        rightWing.roll += taunt * 0.45f;
-        tail1.pitch += taunt * 0.2f;
-
-        // лапы: замах, удар, поджатие
-        ModelPart[][] limbs = {{leftArm, leftForearm, leftHand, leftLeg, leftShin, leftFoot},
-                {rightArm, rightForearm, rightHand, rightLeg, rightShin, rightFoot}};
-        for (int i = 0; i < 2; i++) {
-            float s = i == 0 ? 1 : -1;
-            ModelPart[] l = limbs[i];
-            float sway = MathHelper.sin(t - 1.5f + i * 0.9f) * free;
-            l[0].pitch += sway * 0.14f - wSlam * 2.0f + slam * 0.2f - wVortex * 0.8f - vortex * 1.3f
-                    - dive * 0.9f + wDive * 0.5f + stun * 0.3f - roar * 0.4f;
-            l[0].roll -= s * (wVolley * 0.4f + volley * 0.9f + roar * 0.6f + rain * 0.5f - vortex * 0.4f);
-            l[1].pitch += sway * 0.18f - wSlam * 0.3f + slam * 0.7f - dive * 0.4f + stun * 0.6f;
-            l[2].pitch += MathHelper.sin(t - 2.3f + i) * 0.2f * free - wSlam * 0.5f + slam * 0.5f
-                    - vortex * 0.5f - dive * 0.4f;
-            l[3].pitch += sway * 0.09f + dive * 0.9f + speed * 0.2f * free - wDive * 0.4f;
-            l[4].pitch += MathHelper.sin(t - 2.1f + i) * 0.12f * free + dive * 0.3f - stun * 0.4f;
-            l[5].pitch += MathHelper.sin(t - 2.7f + i) * 0.1f * free + dive * 0.4f;
-        }
-
-        body.pivotY = MathHelper.lerp(beam, body.pivotY, 2);
-        body.pivotZ = MathHelper.lerp(beam, body.pivotZ, 0);
-        fix(body, beam, 0);
-        fix(neck, beam, -0.2f);
-        fix(neck2, beam, 0.25f);
-        fix(head, beam, 0.35f + e.beamPitch());
-    }
-}
-'''
-open('src/main/java/dev/echoes/client/EchoModel.java','w').write(java)
+if APPLY:
+    path = 'src/main/java/dev/echoes/client/EchoModel.java'
+    src = open(path).read()
+    a = src.index('        PartDefinition body = root.addOrReplaceChild')
+    b = src.index('        return LayerDefinition.create(')
+    end = src.index(';', b) + 1
+    src = src[:a] + '\n'.join(build) + f'\n        return LayerDefinition.create(modelData, {TW}, {TH});' + src[end:]
+    open(path,'w').write(src)
 
 # ---------- превью ----------
 def mat4(piv,rot):
@@ -365,11 +267,14 @@ def render(yaw,elev,W,H,k):
     im = Image.new('RGB',(W,H),(52,48,74)); dr = ImageDraw.Draw(im)
     for _,pts,col in sorted(out,key=lambda e:-e[0]): dr.polygon(pts,fill=col)
     return im
-if len(sys.argv)>1:
-    sheet = Image.new('RGB',(2000,800))
-    sheet.paste(render(0,0.1,1000,800,6.4),(0,0)); sheet.paste(render(math.radians(55),0.2,1000,800,6.4),(1000,0))
-    sheet.save(sys.argv[1])
+shots = [a for a in sys.argv[1:] if not a.startswith('--')]
+if shots:
+    sheet = Image.new('RGB',(2200,1200),(52,48,74))
+    sheet.paste(render(math.radians(35),0.22,1100,600,9.0),(0,0))
+    sheet.paste(render(0,0.08,1100,600,7.2),(1100,0))
+    sheet.paste(render(math.radians(90),0.05,1100,600,8.6),(0,600))
+    sheet.paste(render(math.radians(145),0.5,1100,600,7.4),(1100,600))
+    sheet.save(shots[0])
 p = info['neck']; info['neck'] = (p[0],p[1],p[2],(p[3][0]+0.35,p[3][1],p[3][2]),p[4])   # поза луча
 mouth = apply(chain('head'),[0,4,-14])
-print('mouth world: forward', round(-mouth[2]/16*2.4,2), 'up', round((1.501-mouth[1]/16)*2.4,2))
 print('mouth model coords', [round(v,1) for v in mouth])
