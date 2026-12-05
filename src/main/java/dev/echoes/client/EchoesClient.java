@@ -1,13 +1,19 @@
 package dev.echoes.client;
 
 import dev.echoes.EchoesMod;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = EchoesMod.ID, dist = Dist.CLIENT)
@@ -28,6 +34,19 @@ public class EchoesClient {
             event.registerSpriteSet(EchoesMod.SHARD_BIT, s -> EchoParticle.provider(s, EchoParticle.Style.SHARD));
             event.registerSpriteSet(EchoesMod.MARK, s -> EchoParticle.provider(s, EchoParticle.Style.MARK));
         });
+        bus.addListener((ModelEvent.RegisterAdditional event) -> {
+            event.register(EchoSwordRenderer.BODY);
+            for (var shard : EchoSwordRenderer.SHARDS) event.register(shard);
+        });
+        bus.addListener((RegisterClientExtensionsEvent event) -> event.registerItem(new IClientItemExtensions() {
+            private EchoSwordRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) renderer = new EchoSwordRenderer();
+                return renderer;
+            }
+        }, BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(EchoesMod.ID, "echo_sword"))));
         NeoForge.EVENT_BUS.addListener(CinematicCamera::tick);
         NeoForge.EVENT_BUS.addListener(CinematicCamera::hideHand);
         bus.addListener((EntityRenderersEvent.AddLayers event) -> {

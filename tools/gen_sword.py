@@ -43,7 +43,8 @@ pair('bone', 3.75, 17, 5.5, 18.25, 1.0, 22.5, (5.5, 17.6))
 box('plate', 6, 21.75, 10, 25.75, 1.4, 45, (8, 23.75))         # остриё
 box('rift', 7.4, 22.5, 8.6, 25, 1.7, glow=True)
 box('edge', 7.25, 26, 8.75, 27.5, 0.6, 45, (8, 26.75))
-# парящие осколки: «эхо» лезвия
+# парящие осколки: «эхо» лезвия (всегда последние в списке)
+FIRST_SHARD = len(BOXES)
 box('crystal', 1.75, 18, 3.0, 21.5, 0.8, -22.5, (2.4, 19.75), True)
 box('crystal', 13.0, 21, 14.25, 24.5, 0.8, -22.5, (13.6, 22.75), True)
 box('crystal', 2.75, 23.5, 3.75, 25.0, 0.7, 45, (3.25, 24.25), True)
@@ -59,9 +60,9 @@ RAMP = {'plate':[(30,22,44),(54,40,76),(76,58,104),(112,90,142)],
         'core':[(120,34,150),(200,64,214),(242,132,240),(255,228,255)],
         'crystal':[(42,100,148),(60,176,204),(130,230,234),(230,255,255)],
         'rift':[(40,130,180),(80,206,224),(160,244,244),(240,255,255)]}
-TW = TH = 128; PX = 2            # 2 текселя на единицу модели
+TW = TH = 128; PX = 2; FRAMES = 24     # кадр 128x128, кадры друг под другом
 tex = Image.new('RGBA', (TW, TH))
-def paint(mat, x, y, w, h):
+def base(mat, x, y, w, h):
     if mat in ('plate','trim'):
         i = 1
         if x == 0 or y == 0: i = 2
@@ -73,12 +74,28 @@ def paint(mat, x, y, w, h):
         i = 2 if x == 0 else 1
         if y % 4 == 3: i -= 1
         if x == 0 and y % 4 == 0: i = 3
-    elif mat == 'edge': i = 3 if x == 0 else 2 if (y % 5) else 1
+    elif mat == 'edge': i = 2
     elif mat == 'wrap': i = [3,2,1,0][(x + y) % 4]
-    elif mat == 'rift': i = (2, 3, 2, 1, 1, 2)[(y + (x % 2)*2) % 6]
-    else:                                      # ядро и кристаллы
+    else: i = 1
+    return i
+
+def anim(mat, x, y, w, h, top, t, i):
+    """top — высота верхней строки грани в текселях модели, t — фаза 0..1"""
+    height = top - y                     # растёт вверх по клинку
+    if mat == 'rift':                    # импульсы энергии бегут от гарды к острию
+        p = (height / 12 - t * 2) % 1
+        i = 3 if p > 0.82 else 2 if p > 0.62 else 1 if p > 0.3 else 0
+        if (x + y) % 7 == 0 and i < 3: i += 1
+    elif mat == 'edge':                  # редкий блик по кромке
+        d = (height - t * 80) % 80
+        i = 3 if d < 4 else 1 if height % 5 == 0 else 2
+    elif mat in ('core', 'crystal'):     # ядро бьётся как сердце, кристаллы мерцают
         d = (x + y) / max(1, w + h - 2)
         i = 3 if (x, y) == (min(1,w-1), min(1,h-1)) else 2 if d < 0.45 else 1 if d < 0.8 else 0
+        if mat == 'core':
+            beat = max(math.exp(-((t - c) * 14) ** 2) for c in (0.15, 0.4, 1.15))
+            if beat > 0.5: i += 1
+        elif abs(d - (t * 3 % 3)) < 0.18: i = 3
     return RAMP[mat][max(0, min(3, i))]
 
 sx = sy = row = 0
@@ -88,15 +105,15 @@ def alloc(w, h):
     assert sy + h <= TH, 'атлас переполнен'
     pos = (sx, sy); sx += w; row = max(row, h); return pos
 
-elements, FACES = [], []
+elements, patches = [], []
 for mat, f, t, rot, glow in BOXES:
     dx, dy, dz = (t[i] - f[i] for i in range(3))
     faces = {}
     for name, (a, b) in {'north':(dx,dy), 'south':(dx,dy), 'east':(dz,dy), 'west':(dz,dy), 'up':(dx,dz), 'down':(dx,dz)}.items():
         w, h = max(1, round(a*PX)), max(1, round(b*PX))
         u, v = alloc(w, h)
-        for x in range(w):
-            for y in range(h): tex.putpixel((u+x, v+y), paint(mat, x, y, w, h) + (255,))
+        top = round((f[1] if name == 'down' else t[1]) * PX)
+        patches.append((mat, u, v, w, h, top, [[base(mat, x, y, w, h) for y in range(h)] for x in range(w)]))
         faces[name] = {'uv': [u*16/TW, v*16/TH, (u+w)*16/TW, (v+h)*16/TH], 'texture': '#all'}
     e = {'from': [round(v, 3) for v in f], 'to': [round(v, 3) for v in t], 'faces': faces}
     if rot: e['rotation'] = {'angle': rot[0], 'axis': 'z', 'origin': [rot[1][0], rot[1][1], 8]}
@@ -104,23 +121,37 @@ for mat, f, t, rot, glow in BOXES:
     elements.append(e)
     assert all(-16 <= v <= 32 for v in e['from'] + e['to']), (mat, e)
 
+sheet_tex = Image.new('RGBA', (TW, TH * FRAMES))
+for n in range(FRAMES):
+    frame = Image.new('RGBA', (TW, TH))
+    for mat, u, v, w, h, top, idx in patches:
+        for x in range(w):
+            for y in range(h):
+                col = anim(mat, x, y, w, h, top, n / FRAMES, idx[x][y]) if mat in ('rift','edge','core','crystal') else RAMP[mat][max(0, min(3, idx[x][y]))]
+                frame.putpixel((u+x, v+y), col + (255,))
+    sheet_tex.paste(frame, (0, n * TH))
+    if n == 0: tex = frame
+
 def tr(rot, move, scale): return {'rotation': rot, 'translation': move, 'scale': [scale]*3}
-model = {
-    'textures': {'all': 'echoes:item/echo_sword_3d', 'particle': 'echoes:item/echo_sword_3d'},
-    'gui_light': 'front',
-    'elements': elements,
-    'display': {   # как у ванильного меча, только модель стоит вертикально, а не по диагонали
-        'thirdperson_righthand': tr([0,-90,10], [0,4,0.5], 0.7),
-        'thirdperson_lefthand':  tr([0,90,-10], [0,4,0.5], 0.7),
-        'firstperson_righthand': tr([0,-90,-20], [1.13,3.2,1.13], 0.55),
-        'firstperson_lefthand':  tr([0,90,20], [1.13,3.2,1.13], 0.55),
-        'gui':    tr([0,0,-45], [-0.8,-0.8,0], 0.6),
-        'ground': tr([0,0,0], [0,3,0], 0.45),
-        'fixed':  tr([0,180,-45], [0.8,-0.8,0], 0.65),
-    },
+display = {   # как у ванильного меча, только модель стоит вертикально; хват остаётся на рукояти
+    'thirdperson_righthand': tr([0,-90,10], [0,6.3,0.1], 1.0),
+    'thirdperson_lefthand':  tr([0,90,-10], [0,6.3,0.1], 1.0),
+    'firstperson_righthand': tr([0,-90,-20], [1.13,4.5,1.6], 0.72),
+    'firstperson_lefthand':  tr([0,90,20], [1.13,4.5,1.6], 0.72),
+    'gui':    tr([0,0,-45], [-0.8,-0.8,0], 0.62),
+    'ground': tr([0,0,0], [0,5,0], 0.65),
+    'fixed':  tr([0,180,-45], [1.1,-1.1,0], 0.85),
 }
-with open(A + 'models/item/echo_sword.json', 'w') as fh: json.dump(model, fh, indent=1); fh.write('\n')
-tex.save(A + 'textures/item/echo_sword_3d.png')
+tex_ref = {'all': 'echoes:item/echo_sword_3d', 'particle': 'echoes:item/echo_sword_3d'}
+def dump(name, obj):
+    with open(A + 'models/item/' + name + '.json', 'w') as fh: json.dump(obj, fh, indent=1); fh.write('\n')
+dump('echo_sword', {'parent': 'builtin/entity', 'gui_light': 'front', 'textures': {'particle': tex_ref['particle']}, 'display': display})
+dump('echo_sword_body', {'textures': tex_ref, 'elements': elements[:FIRST_SHARD]})
+for n, e in enumerate(elements[FIRST_SHARD:]):
+    dump('echo_sword_shard%d' % n, {'textures': tex_ref, 'elements': [e]})
+assert len(elements) - FIRST_SHARD == 4
+sheet_tex.save(A + 'textures/item/echo_sword_3d.png')
+with open(A + 'textures/item/echo_sword_3d.png.mcmeta', 'w') as fh: fh.write('{"animation": {"frametime": 2}}\n')
 print('boxes', len(BOXES), 'atlas rows', sy + row)
 
 # ---------- превью ----------
@@ -158,9 +189,19 @@ if len(sys.argv) > 1:
         im = Image.new('RGB', (W,H), (52,48,74)); d = ImageDraw.Draw(im)
         for _, pts, col in sorted(quads, key=lambda q: q[0]): d.polygon(pts, fill=col)
         return im
-    sheet = Image.new('RGB', (1500, 900), (52,48,74))
-    sheet.paste(render(0, 0, 23, 500, 900), (0,0))
-    sheet.paste(render(math.radians(38), 0, 23, 500, 900), (500,0))
-    sheet.paste(render(0, math.radians(-45), 13, 500, 500), (1000,0))
-    sheet.paste(render(0, math.radians(-45), 3.1, 100, 100).resize((300,300), Image.NEAREST), (1100,540))
-    sheet.save(sys.argv[1])
+    still = elements
+    frames = []
+    for n in range(FRAMES):
+        tex = sheet_tex.crop((0, n*TH, TW, (n+1)*TH))
+        elements = [dict(e) for e in still]
+        for k in range(4):               # то же покачивание, что в EchoSwordRenderer
+            e = elements[FIRST_SHARD + k]
+            dyk = math.sin(2*math.pi*(n/FRAMES + k*0.27)) * 0.9
+            e['from'] = [e['from'][0], e['from'][1]+dyk, e['from'][2]]; e['to'] = [e['to'][0], e['to'][1]+dyk, e['to'][2]]
+            r = e['rotation']; e['rotation'] = dict(r, origin=[r['origin'][0], r['origin'][1]+dyk, 8])
+        sheet = Image.new('RGB', (900, 760), (52,48,74))
+        sheet.paste(render(math.radians(25), 0, 19, 450, 760), (0,0))
+        sheet.paste(render(0, math.radians(-45), 12, 450, 760), (450,0))
+        frames.append(sheet)
+    frames[0].save(sys.argv[1], save_all=True, append_images=frames[1:], duration=100, loop=0)
+    frames[5].save(sys.argv[1].replace('.gif', '_f.png'))

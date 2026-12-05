@@ -1,0 +1,90 @@
+{
+ "textures": {
+  "all": "echoes:item/echo_sword_3d",
+  "particle": "echoes:item/echo_sword_3d"
+ },
+ "elements": [
+  {
+   "from": [
+    13.0,
+    21,
+    7.6
+   ],
+   "to": [
+    14.25,
+    24.5,
+    8.4
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.75,
+      11.25,
+      9.0,
+      12.125
+     ],
+     "texture": "#all"
+    },
+    "south": {
+     "uv": [
+      9.0,
+      11.25,
+      9.25,
+      12.125
+     ],
+     "texture": "#all"
+    },
+    "east": {
+     "uv": [
+      9.25,
+      11.25,
+      9.5,
+      12.125
+     ],
+     "texture": "#all"
+    },
+    "west": {
+     "uv": [
+      9.5,
+      11.25,
+      9.75,
+      12.125
+     ],
+     "texture": "#all"
+    },
+    "up": {
+     "uv": [
+      9.75,
+      11.25,
+      10.0,
+      11.5
+     ],
+     "texture": "#all"
+    },
+    "down": {
+     "uv": [
+      10.0,
+      11.25,
+      10.25,
+      11.5
+     ],
+     "texture": "#all"
+    }
+   },
+   "rotation": {
+    "angle": -22.5,
+    "axis": "z",
+    "origin": [
+     13.6,
+     22.75,
+     8
+    ]
+   },
+   "shade": false,
+   "neoforge_data": {
+    "block_light": 15,
+    "sky_light": 15
+   }
+  }
+ ]
+}
