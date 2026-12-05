@@ -109,7 +109,7 @@ part('arm_chain','left_forearm',(7,0,0),(0.25,0,-0.08),chain_links(7))
 part('shoulder_chain','left_pauldron',(6,4,-11),(0.1,0,0.05),chain_links(6))
 part('shoulder_chain_r','right_pauldron',(-6,4,10),(0.2,0,0.1),chain_links(5))
 for x in (-9,7):
-    part(f'backchain{x}','torso',(x,-8,12),(0.25,0,0),chain_links(5))
+    part('backchain_l' if x > 0 else 'backchain_r','torso',(x,-8,12),(0.25,0,0),chain_links(5))
 # ---------- ноги-опоры ----------
 for s,n in ((1,'left'),(-1,'right')):
     part(f'{n}_leg','root',(11*s,-6,1),(0,0,-0.07*s),[

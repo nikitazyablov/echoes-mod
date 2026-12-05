@@ -52,8 +52,8 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
     private final ModelPart armChain;
     private final ModelPart shoulderChain;
     private final ModelPart shoulderChainR;
-    private final ModelPart backchain-9;
-    private final ModelPart backchain7;
+    private final ModelPart backchainR;
+    private final ModelPart backchainL;
     private final ModelPart leftLeg;
     private final ModelPart rightLeg;
 
@@ -94,8 +94,8 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         armChain = leftForearm.getChild("arm_chain");
         shoulderChain = leftPauldron.getChild("shoulder_chain");
         shoulderChainR = rightPauldron.getChild("shoulder_chain_r");
-        backchain-9 = torso.getChild("backchain-9");
-        backchain7 = torso.getChild("backchain7");
+        backchainR = torso.getChild("backchain_r");
+        backchainL = torso.getChild("backchain_l");
         leftLeg = root.getChild("left_leg");
         rightLeg = root.getChild("right_leg");
     }
@@ -428,7 +428,7 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
                 .texOffs(400, 245).addBox(-1f, 16f, -0.5f, 2f, 1f, 1f)
                 .texOffs(407, 245).addBox(-1f, 20f, -0.5f, 2f, 1f, 1f),
                 PartPose.offsetAndRotation(-6f, 4f, 10f, 0.2f, 0f, 0.1f));
-        PartDefinition backchain-9 = torso.addOrReplaceChild("backchain-9", CubeListBuilder.create()
+        PartDefinition backchainR = torso.addOrReplaceChild("backchain_r", CubeListBuilder.create()
                 .texOffs(110, 233).addBox(-2f, 0f, -0.5f, 1f, 5f, 1f)
                 .texOffs(115, 233).addBox(1f, 0f, -0.5f, 1f, 5f, 1f)
                 .texOffs(414, 245).addBox(-1f, 0f, -0.5f, 2f, 1f, 1f)
@@ -450,7 +450,7 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
                 .texOffs(442, 245).addBox(-1f, 16f, -0.5f, 2f, 1f, 1f)
                 .texOffs(449, 245).addBox(-1f, 20f, -0.5f, 2f, 1f, 1f),
                 PartPose.offsetAndRotation(-9f, -8f, 12f, 0.25f, 0f, 0f));
-        PartDefinition backchain7 = torso.addOrReplaceChild("backchain7", CubeListBuilder.create()
+        PartDefinition backchainL = torso.addOrReplaceChild("backchain_l", CubeListBuilder.create()
                 .texOffs(160, 233).addBox(-2f, 0f, -0.5f, 1f, 5f, 1f)
                 .texOffs(165, 233).addBox(1f, 0f, -0.5f, 1f, 5f, 1f)
                 .texOffs(456, 245).addBox(-1f, 0f, -0.5f, 2f, 1f, 1f)
