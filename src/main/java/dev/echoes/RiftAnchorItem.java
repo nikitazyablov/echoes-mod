@@ -16,6 +16,7 @@ import net.minecraft.world.level.Level;
 /** Shift + ПКМ запоминает точку, ПКМ возвращает в неё за 3 уровня опыта. */
 public class RiftAnchorItem extends Item {
     private static final int COST = 3;
+    private static final int COOLDOWN = 20 * 60;
 
     public RiftAnchorItem(Properties settings) {
         super(settings);
@@ -46,7 +47,7 @@ public class RiftAnchorItem extends Item {
         player.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         player.fallDistance = 0;
         if (!player.isCreative()) player.giveExperienceLevels(-COST);
-        player.getCooldowns().addCooldown(this, 200);
+        player.getCooldowns().addCooldown(this, COOLDOWN);
         world.playSound(null, pos, SoundEvents.ENDERMAN_TELEPORT, player.getSoundSource(), 1.0f, 0.7f);
         return InteractionResultHolder.success(stack);
     }

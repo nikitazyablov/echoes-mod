@@ -1,13 +1,18 @@
 {
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
-    {
-      "item": "minecraft:netherite_sword"
-    },
-    {
-      "item": "echoes:echo_heart"
-    }
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "BCB",
+    "OHO",
+    "OSO"
   ],
+  "key": {
+    "B": { "item": "minecraft:bone" },
+    "C": { "item": "echoes:rift_crystal" },
+    "O": { "item": "minecraft:obsidian" },
+    "H": { "item": "echoes:echo_heart" },
+    "S": { "item": "minecraft:netherite_sword" }
+  },
   "result": {
     "id": "echoes:echo_sword",
     "count": 1

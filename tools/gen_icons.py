@@ -17,6 +17,9 @@ ICONS = {
  'void_cuirass': mirror([
     "........", ".W......", ".wW.....", "..vWoo..", ".ohhhloW", "ohlmCmlw", "olmmmmvo", "oddddovk",
     "oWoWolWc", ".o.oohkC", "....olkp", "....odWc", "....olvk", "....omlv", "....oWwo", ".....ooo"]),
+ 'rift_anchor': mirror([
+    ".....ooo", "....offf", "...ofeoo", "...ofo56", "...obeo4", "....obee", ".ooooofA", "ozzyyofA",
+    ".oxxxoft", "ozo..oet", "oyzo.oet", "oxfo.oes", ".ofo.oes", "..ofooes", "...obffe", "....oooo"]),
  'echo_heart': [
     ".o............o.",
     "ozo..........ozo",
