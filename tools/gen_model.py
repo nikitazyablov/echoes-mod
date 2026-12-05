@@ -104,7 +104,7 @@ RAMP = {   # от тени к свету
     'core':   [(120,34,150),(200,64,214),(242,132,240),(255,228,255)],
     'eye':    [(150,40,190),(226,82,232),(255,170,250),(255,240,255)],
     'crystal':[(42,100,148),(60,176,204),(130,230,234),(230,255,255)],
-    'mouth':  [(86,16,76),(150,28,118),(214,54,160),(255,128,208)],
+    'mouth':  [(58,10,54),(104,18,88),(150,30,118),(255,128,208)],
 }
 GLOWING = {'core','eye','crystal','mouth'}
 def clamp4(i): return max(0,min(3,i))
@@ -142,8 +142,9 @@ def paint(mat,x,y,w,h):
         i = 2 if (x+y//2)%3 else 3
         if y>h*0.65: i -= 1
         if x==w-1 and w>1: i -= 1
-    elif mat=='mouth':
-        i = 1 + (r<0.25) + (r<0.05) - (r>0.85)
+    elif mat=='mouth':                     # гладкая глотка без крапинок
+        cx = (w-1)/2
+        i = 2 if abs(x-cx)<1 else (1 if 0<x<w-1 else 0)
     else: raise ValueError(mat)
     return RAMP[mat][clamp4(int(i))], mat in GLOWING
 
