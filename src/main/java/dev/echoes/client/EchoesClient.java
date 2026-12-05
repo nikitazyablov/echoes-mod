@@ -23,7 +23,10 @@ public class EchoesClient {
                 event.registerLayerDefinition(EchoModel.LAYER, EchoModel::getTexturedModelData));
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(EchoesMod.ECHO, EchoRenderer::new));
+        bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions event) ->
+                event.registerLayerDefinition(ArchitectModel.LAYER, ArchitectModel::createLayer));
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
+            event.registerEntityRenderer(EchoesMod.ARCHITECT, ArchitectRenderer::new);
             event.registerEntityRenderer(EchoesMod.ORB, EchoOrbRenderer::new);
             event.registerEntityRenderer(EchoesMod.PLATFORM, EchoPlatformRenderer::new);
         });

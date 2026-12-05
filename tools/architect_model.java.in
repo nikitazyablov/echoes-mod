@@ -1,0 +1,106 @@
+// Сгенерировано tools/gen_architect.py из tools/architect_model.java.in — править там
+package dev.echoes.client;
+
+import dev.echoes.AshenArchitectEntity;
+import dev.echoes.EchoesMod;
+import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.util.Mth;
+
+public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(EchoesMod.id("ashen_architect"), "main");
+
+    private final ModelPart root;
+//FIELDS
+
+    public ArchitectModel(ModelPart root) {
+        this.root = root;
+//BINDS
+    }
+
+    public static LayerDefinition createLayer() {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition root = mesh.getRoot();
+//PARTS
+        return LayerDefinition.create(mesh, TEX_SIZE);
+    }
+
+    @Override
+    public ModelPart root() {
+        return root;
+    }
+
+    @Override
+    public void setupAnim(AshenArchitectEntity entity, float limbSwing, float limbAmount,
+                          float age, float headYaw, float headPitch) {
+        root.getAllParts().forEach(ModelPart::resetPose);
+        float walk = Math.min(limbAmount, 1.0f);
+        float step = limbSwing * 0.45f;
+
+        // дыхание горнила, покачивание цепей и пластин
+        float breath = Mth.sin(age * 0.07f);
+        torso.xRot += breath * 0.018f;
+        torso.y += breath * 0.5f;
+        leftPauldron.zRot -= breath * 0.025f;
+        rightPauldron.zRot += breath * 0.025f;
+        head.yRot += headYaw * Mth.DEG_TO_RAD * 0.7f;
+        head.xRot += headPitch * Mth.DEG_TO_RAD * 0.4f;
+        float sway = Mth.sin(age * 0.09f) * 0.06f + Mth.sin(step) * 0.25f * walk;
+        armChain.xRot += sway;
+        shoulderChain.xRot += sway * 0.7f;
+        shoulderChainR.xRot -= sway * 0.7f;
+        hipchainL.xRot += sway;
+        hipchainR.xRot -= sway;
+        skirtF.xRot -= Math.abs(Mth.sin(step)) * 0.18f * walk;
+        skirtB.xRot += Math.abs(Mth.sin(step)) * 0.18f * walk;
+
+        // тяжёлый шаг: ноги поднимаются по очереди, корпус переваливается
+        leftLeg.xRot += Mth.sin(step) * 0.45f * walk;
+        rightLeg.xRot -= Mth.sin(step) * 0.45f * walk;
+        leftLeg.y -= Math.max(0, Mth.cos(step)) * 3.0f * walk;
+        rightLeg.y -= Math.max(0, -Mth.cos(step)) * 3.0f * walk;
+        hips.zRot += Mth.cos(step) * 0.06f * walk;
+        hips.y += Math.abs(Mth.sin(step)) * 1.2f * walk;
+        torso.yRot += Mth.sin(step) * 0.08f * walk;
+        leftArm.xRot -= Mth.sin(step) * 0.3f * walk;
+        rightArm.xRot += Mth.sin(step) * 0.2f * walk;
+
+        // удар молотом: долгий замах, резкий удар, медленный подъём
+        float t = entity.swingProgress(age - entity.tickCount);
+        if (t > 0) {
+            float up, down;
+            if (t < AshenArchitectEntity.IMPACT - 3) {
+                up = Mth.sin(t / (AshenArchitectEntity.IMPACT - 3) * Mth.HALF_PI);
+                down = 0;
+            } else if (t < AshenArchitectEntity.IMPACT) {
+                down = (t - (AshenArchitectEntity.IMPACT - 3)) / 3.0f;
+                up = 1 - down;
+            } else {
+                down = Math.min(1, (AshenArchitectEntity.SWING - t) / 10.0f);
+                up = 0;
+            }
+            rightArm.xRot += -2.6f * up - 0.9f * down;
+            rightArm.zRot += 0.25f * up;
+            rightForearm.xRot += -0.5f * up + 0.3f * down;
+            torso.xRot += -0.2f * up + 0.4f * down;
+            torso.yRot += 0.25f * up - 0.2f * down;
+            leftArm.xRot += 0.4f * up - 0.3f * down;
+        }
+
+        // смерть: колосс оседает
+        if (entity.deathTime > 0) {
+            float d = Math.min(1, entity.deathTime / 20.0f);
+            hips.y += 14 * d;
+            torso.xRot += 0.7f * d;
+            head.xRot += 0.5f * d;
+            leftArm.zRot -= 0.3f * d;
+            rightArm.zRot += 0.3f * d;
+        }
+    }
+}

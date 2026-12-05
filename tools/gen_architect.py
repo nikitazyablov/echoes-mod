@@ -1,5 +1,6 @@
-"""Модель и текстуры Пепельного Архитектора (пока только превью). Запуск из корня:
-    python3 tools/gen_architect.py preview.png"""
+"""Модель, текстуры и анимации Пепельного Архитектора. Запуск из корня:
+    python3 tools/gen_architect.py preview.png     только рендер
+    python3 tools/gen_architect.py --apply         записать текстуры и ArchitectModel.java"""
 import math, random, sys
 from PIL import Image, ImageDraw
 random.seed(7)
@@ -240,7 +241,39 @@ def render(yaw,elev,W,H,k):
     im = Image.new('RGB',(W,H),(46,30,32)); dr = ImageDraw.Draw(im)
     for _,pts,col in sorted(out,key=lambda e:-e[0]): dr.polygon(pts,fill=col)
     return im
-shots = sys.argv[1:]
+
+# ---------- запись в мод ----------
+if '--apply' in sys.argv:
+    tex.save('src/main/resources/assets/echoes/textures/entity/architect.png')
+    glow.save('src/main/resources/assets/echoes/textures/entity/architect_glow.png')
+    def camel(n):
+        a = n.split('_'); return a[0]+''.join(b[:1].upper()+b[1:] for b in a[1:])
+    def f(v): return f'{v:g}f'
+    build, fields, binds = [], [], []
+    for pi,(n,par,piv,rot,cs) in enumerate(PARTS):
+        owner = 'root' if par == 'root' else camel(par)
+        s = f'        PartDefinition {camel(n)} = {owner}.addOrReplaceChild("{n}", CubeListBuilder.create()'
+        for ci,cu in enumerate(cs):
+            u,v = UV[pi,ci]; w,h,d = size(cu)
+            s += f'\n                .texOffs({u}, {v}).addBox({f(cu[1])}, {f(cu[2])}, {f(cu[3])}, {f(w)}, {f(h)}, {f(d)})'
+        s += f',\n                PartPose.offsetAndRotation({", ".join(map(f,piv+rot))}));'
+        build.append(s)
+        fields.append(f'    private final ModelPart {camel(n)};')
+        binds.append(f'        {camel(n)} = {owner}.getChild("{n}");')
+    java = open('tools/architect_model.java.in').read()
+    java = java.replace('//FIELDS', '\n'.join(fields)).replace('//BINDS', '\n'.join(binds)).replace('//PARTS', '\n'.join(build))
+    java = java.replace('TEX_SIZE', f'{TW}, {TH}')
+    open('src/main/java/dev/echoes/client/ArchitectModel.java','w').write(java)
+top = 24
+for n,p_,piv,rot,cs in PARTS:
+    for cu in cs:
+        for dx in (0,1):
+            for dy in (0,1):
+                for dz in (0,1):
+                    q = apply(chain(n),[cu[1]+dx*size(cu)[0], cu[2]+dy*size(cu)[1], cu[3]+dz*size(cu)[2]])
+                    top = min(top, q[1])
+print('height in blocks at scale 1:', round((24-top)/16, 2))
+shots = [a for a in sys.argv[1:] if not a.startswith('--')]
 if shots:
     sheet = Image.new('RGB',(2200,1400),(46,30,32))
     def shot(yaw, elev, W, H, k):          # центр кадра на середине роста
