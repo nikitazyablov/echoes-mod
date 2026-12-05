@@ -69,8 +69,10 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         head.xRot += headPitch * Mth.DEG_TO_RAD * 0.4f;
 
         // ---------- тяжёлый шаг: всё на синусах, без рывков ----------
-        float walk = smooth(Math.min(limbAmount * 1.4f, 1.0f)) * (1 - busy);
-        float step = limbSwing * 0.32f;
+        // прогулка даёт limbAmount около 0.2, погоня около 0.4: шаг должен быть виден в обоих случаях
+        float walk = smooth(Math.min(limbAmount * 5.0f, 1.0f)) * (1 - busy);
+        // 0.5 подобрано под длину ноги, чтобы ступни не скользили по полу
+        float step = limbSwing * 0.5f;
         float sin = Mth.sin(step);
         float cos = Mth.cos(step);
         leftLeg.xRot += sin * 0.42f * walk;
