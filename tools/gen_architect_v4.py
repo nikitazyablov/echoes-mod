@@ -1,0 +1,225 @@
+"""Архитектор v4 (мрачный) в одном стиле с драконом: крупные блоки (масштаб 2.4), тот же художник текстур, та же кость.
+Пока только концепт-рендер, мод не меняет.   python3 tools/gen_architect_v4.py вид.png [сравнение.png]"""
+import math, random, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+random.seed(5)
+SCALE = 2.4                                   # как у дракона в EchoRenderer
+TW = TH = 512
+PARTS = []
+
+def part(name, parent, pivot, rot=(0,0,0), cubes=()):
+    PARTS.append((name, parent, pivot, rot, list(cubes)))
+
+def c(mat, x, y, z, w, h, d, side=1):
+    return (mat, x, y, z, w, h, d, side)
+
+def m(s, mat, x, y, z, w, h, d):               # зеркально для левой/правой стороны
+    return c(mat, x if s > 0 else -x-w, y, z, w, h, d)
+
+def chain(name, parent, pivot, rot, n):
+    for i in range(n):
+        cubes = ([c('chain',-2.5,0,-1,2,7,2), c('chain',0.5,0,-1,2,7,2), c('chain',-0.5,0,-1,1,2,2), c('chain',-0.5,5,-1,1,2,2)] if i % 2 == 0
+                 else [c('chain',-1,0,-2,2,7,4)])
+        part(f'{name}_{i}', parent if i == 0 else f'{name}_{i-1}', pivot if i == 0 else (0,5,0), rot if i == 0 else (0,0,0), cubes)
+
+# ---------- ноги: длинные, расширяются к ступне (y вниз, перёд = -z, земля y=24) ----------
+def chain(name, parent, pivot, rot, n):
+    """открытые звенья: с просветом внутри, через одно повёрнуты"""
+    for i in range(n):
+        cubes = ([c('chain',-3.5,0,-1,2,9,2), c('chain',1.5,0,-1,2,9,2), c('chain',-1.5,0,-1,3,2,2), c('chain',-1.5,7,-1,3,2,2)] if i % 2 == 0 else
+                 [c('chain',-1,0,-3.5,2,9,2), c('chain',-1,0,1.5,2,9,2), c('chain',-1,0,-1.5,2,2,3), c('chain',-1,7,-1.5,2,2,3)])
+        part(f'{name}_{i}', parent if i == 0 else f'{name}_{i-1}', pivot if i == 0 else (0,6.5,0), rot if i == 0 else (0,0,0), cubes)
+
+def spike(name, parent, pivot, rot, w, h, tip='bone'):
+    """острый шип: ступенчато сужается"""
+    part(name, parent, pivot, rot, [c('plate',-w/2,-h*0.45,-w/2,w,h*0.45+1,w), c('horntip',-(w-2)/2,-h*0.78,-(w-2)/2,max(1,w-2),h*0.34,max(1,w-2)),
+                                    c(tip,-0.5,-h,-0.5,1,h*0.24,1)])
+
+for s, n in ((1,'left'), (-1,'right')):
+    part(f'{n}_leg','root',(10*s,-10,2),(0,-0.14*s,-0.07*s),[
+        c('hide',-4,-1,-4,8,14,8), c('plate',-5,1,-5,10,8,4), c('trim',-5,9,-5.5,10,2,11),
+        c('plate',-5,13,-6,10,10,11), c('plate',-6,21,-7,12,9,14), c('trim',-6.5,27,-7.5,13,2,15),
+        c('plate',-7,29,-9,14,5,17),
+        c('horntip',-6,31,-13,3,3,4), c('horntip',-1.5,31,-14,3,3,5), c('horntip',3,31,-13,3,3,4),
+        c('mouth',-0.5,22,-7.5,1,5,1)])
+    spike(f'{n}_knee',f'{n}_leg',(0,14,-5),(0.75,0,0),4,11)
+# ---------- таз, поясница, торс ----------
+part('hips','root',(0,-12,1),(0,0,0),[
+    c('plate',-11,-3,-7,22,7,14), c('trim',-12,-4,-8,24,2,16),
+    c('hide',-5,-11,-4,10,9,9), c('core',-1,-10,-5,2,2,1), c('core',-1,-7,-5,2,2,1),
+    c('plate',-3,-2,-9,6,6,3)])
+for name, x, z, w, h, rx, rz in (('tasset_f',0,-8,7,15,-0.1,0), ('tasset_l',9,-6,6,11,-0.1,-0.18), ('tasset_r',-9,-6,6,11,-0.1,0.18), ('tasset_b',0,8,14,13,0.18,0)):
+    part(name,'hips',(x,3,z),(rx,0,rz),[c('hide',-w/2,0,-1,w,h,2), c('plate',-w/2-0.5,0,-1.5,w+1,4,3), c('trim',-w/2+1,h-1,-1.5,w-2,2,3)])
+
+torso = [c('hide',-24,-24,-5,48,7,10), c('plate',-11,-12,-9,22,8,17), c('trim',-12,-6,-10,24,2,18),
+         c('plate',-18,-25,-10,36,14,20), c('plate',-14,-31,-4,28,8,16), c('hide',-10,-34,0,20,4,12),
+         c('trim',-18.5,-13,-10.5,37,2,21),
+         # горнило: узкий раскалённый разлом
+         c('mouth',-4,-22,-11,8,16,1), c('core',-2,-17,-11.5,4,5,1),
+         c('mouth',-6,-21,-10.5,2,4,1), c('mouth',4,-12,-10.5,2,5,1), c('mouth',-1,-6,-10,2,4,1)]
+for s in (1,-1):                                            # грудные плиты по краям разлома
+    torso += [m(s,'hide',4,-24,-13,3,19,3), m(s,'plate',7,-24,-12,10,9,3), m(s,'plate',7,-14,-11.5,8,7,2), m(s,'trim',7,-15,-12.5,10,1,3)]
+part('torso','hips',(0,-8,0),(0.2,0,0),torso)
+for k, y in enumerate((-21,-16,-11)):                        # рёбра-решётка поперёк горнила, углом вниз
+    for s, n in ((1,'l'), (-1,'r')):
+        part(f'rib_{n}{k}','torso',(6*s,y,-12.5),(0,0,0.24*s),[m(s,'plate',-6,-1,-1,7,2,2), m(s,'bone',-7,-0.5,-0.5,1,1,1)])
+# ---------- трубы: обломанные, разной высоты ----------
+for name, x, z, h, rx, rz, w in (('stack_l',11,12,14,-0.65,0.35,7), ('stack_r',-11,12,9,-0.7,-0.4,7), ('stack_m',-2,14,15,-0.75,-0.05,5)):
+    part(name,'torso',(x,-30,z),(rx,0,rz),[c('hide',-w/2,-h,-w/2,w,h+2,w), c('trim',-w/2-0.5,-h*0.6,-w/2-0.5,w+1,2,w+1),
+        c('plate',-w/2-0.5,-h-3,-w/2-0.5,2,4,w+1), c('plate',w/2-1.5,-h-2,-w/2-0.5,2,3,w+1), c('plate',-w/2+1,-h-1,w/2-1,w-2,2,2),
+        c('mouth',-w/2+1.5,-h-0.5,-w/2+1,w-3,1,w-2)])
+# ---------- голова: маленькая, утоплена между плечами, щель вместо лица ----------
+part('head','torso',(0,-27,-16),(-0.12,0,0),[
+    c('plate',-5,-11,-8,10,10,10), c('hide',-5.5,-13,-6,11,3,9), c('trim',-6,-8,-9,12,2,11),
+    c('hide',-1,-8,-9,2,9,2),
+    c('plate',-6,-5,-9,2,7,6), c('plate',4,-5,-9,2,7,6),
+    c('hide',-3,-1,-8,6,4,5), c('plate',-1.5,2,-8,3,3,3),
+    c('plate',-1,-16,-8,2,6,8)])
+for s, n in ((1,'l'), (-1,'r')):
+    part(f'eye_{n}','head',(3*s,-5,-9),(0,0,-0.3*s),[c('eye',-2.5,-0.5,-0.5,5,2,1)])
+    part(f'lid_{n}','head',(3*s,-7,-9.5),(0,0,-0.3*s),[c('plate',-3,-1,-0.5,6,2,2)])
+for s, n in ((1,'l'), (-1,'r')):                              # длинные рога: в стороны, потом вверх и вперёд
+    part(f'horn_{n}','head',(5*s,-10,-2),(0,0.35*s,-0.28*s),[m(s,'plate',-1,-2.5,-3,9,5,6)])
+    part(f'horn_{n}2',f'horn_{n}',(7*s,0,0),(0,-0.1*s,-0.6*s),[m(s,'bone',-1,-2,-2,10,4,4), m(s,'trim',1,-2.5,-2.5,2,5,5)])
+    part(f'horn_{n}3',f'horn_{n}2',(8*s,0,0),(0,-0.45*s,-0.65*s),[m(s,'bone',-1,-1.5,-1.5,10,3,3)])
+    part(f'horn_{n}4',f'horn_{n}3',(8*s,0,0),(0,-0.2*s,-0.1*s),[m(s,'bone',0,-1,-1,6,2,2), m(s,'bone',6,-0.5,-0.5,3,1,1)])
+# ---------- плечи: слоёные плиты и острые шипы ----------
+for s, n in ((1,'left'), (-1,'right')):
+    pa = f'{n}_pauldron'
+    part(pa,'torso',(28*s,-23,1),(0,0,0.24*s),[
+        c('plate',-8,-7,-10,16,11,20), c('trim',-9,2,-11,18,2,22), m(s,'plate',-4,-11,-8,12,5,16), m(s,'hide',0,-14,-6,9,4,12),
+        m(s,'plate',5,-1,-9,6,8,18), m(s,'trim',5,6,-9.5,7,1,19), c('mouth',-3,-3,-10.5,6,1,1)])
+    for k, (x, y, z, rz, rx, w, h) in enumerate(((7,-11,-3,0.65,-0.15,5,17), (0,-12,4,0.2,-0.35,5,13), (10,-4,6,1.15,0.1,4,12))):
+        spike(f'{n}_spike{k}', pa, (x*s,y,z), (rx,0,rz*s), w, h)
+# ---------- правая рука: длинная, с тяжёлым молотом-наковальней ----------
+part('right_arm','right_pauldron',(-1,4,0),(-0.2,0,0.3),[c('hide',-3.5,0,-3.5,7,16,7), c('trim',-4.5,8,-4.5,9,2,9)])
+part('right_forearm','right_arm',(0,15,0),(-0.45,0,-0.08),[c('plate',-5,-2,-5,10,16,10), c('plate',-6,6,-6,12,9,12), c('trim',-6.5,12,-6.5,13,2,13), c('mouth',-6.5,7,-1,1,5,1)])
+spike('right_elbow','right_forearm',(0,0,4),(-1.9,0,0),5,13)
+part('hammer','right_forearm',(0,16,0),(0.65,0,-0.08),[
+    c('hide',-3,-2,-3,6,8,6),
+    c('plate',-10,4,-14,20,17,24), c('trim',-11,3,-10,22,19,3), c('trim',-11,3,3,22,19,3),
+    c('hide',-11,5,-19,22,15,5), c('bone',-9,6,-20,3,3,2), c('bone',6,6,-20,3,3,2), c('bone',-9,16,-20,3,3,2), c('bone',6,16,-20,3,3,2), c('core',-4,9,-20,8,7,1),
+    c('plate',-5,7,9,10,8,7), c('horntip',-3,9,16,6,5,6), c('bone',-1.5,10,22,3,3,5)])
+# ---------- левая рука: цепной крюк-захват ----------
+part('left_arm','left_pauldron',(1,4,0),(-0.1,0,-0.3),[c('hide',-3.5,0,-3.5,7,16,7), c('trim',-4.5,8,-4.5,9,2,9)])
+part('left_forearm','left_arm',(0,15,0),(-0.4,0,0.08),[c('plate',-5,-2,-5,10,16,10), c('plate',-6,7,-6,12,8,12), c('trim',-6.5,12,-6.5,13,2,13), c('mouth',5.5,8,-1,1,5,1)])
+spike('left_elbow','left_forearm',(0,0,4),(-1.9,0,0),5,13)
+part('claw_base','left_forearm',(0,15,0),(0.2,0,0),[c('hide',-6,0,-5,12,5,10), c('trim',-7,1,-6,14,2,12)])
+for k, (x, z, rx, rz) in enumerate(((-5,-4,-0.45,0.4), (5,-4,-0.45,-0.4), (0,5,0.55,0))):
+    part(f'claw{k}','claw_base',(x,3,z),(rx,0,rz),[c('plate',-2,0,-2,4,9,4)])
+    part(f'claw{k}b',f'claw{k}',(0,8,0),(-rx*1.3,0,-rz*1.2),[c('horntip',-1.5,0,-1.5,3,8,3)])
+    part(f'claw{k}c',f'claw{k}b',(0,7,0),(-rx*1.2,0,-rz),[c('bone',-0.5,0,-0.5,1,6,1)])
+chain('arm_chain','left_forearm',(7,3,0),(0.55,0,-0.12),5)
+chain('chain_l','left_pauldron',(4,4,-10),(0.15,0,-0.12),4)
+chain('hip_chain','hips',(-10,2,-9),(-0.1,0,0.2),3)
+# ---------- обломки, которые тянутся к нему ----------
+for k, (x, y, z, w, h, r) in enumerate(((-17,-52,6,3,7,(0.4,0.6,0.7)), (16,-55,8,4,6,(0.3,0.2,-0.6)), (5,-58,12,3,5,(0.8,1.0,0.4)))):
+    part(f'rubble{k}','torso',(x,y,z),r,[c('plate',-w/2,-h/2,-w/2,w,h,w), c('mouth',-w/2+0.5,h/2-0.5,-w/2+0.5,w-1,1,w-1)])
+
+F = 0.72
+def snap(v): return math.floor(v*F*2 + 0.5) / 2
+for i,(n,par,piv,rot,cs) in enumerate(PARTS):
+    piv = (piv[0]*F, 24 + (piv[1]-24)*F, piv[2]*F) if par == 'root' else tuple(v*F for v in piv)
+    PARTS[i] = (n, par, piv, rot, [(mt, snap(x), snap(y), snap(z), max(1, math.ceil(w*F-0.25)), max(1, math.ceil(h*F-0.25)), max(1, math.ceil(d*F-0.25)), side)
+                                   for mt,x,y,z,w,h,d,side in cs])
+
+# ---------- текстуры: тот же художник, что у дракона, другие цвета ----------
+tex = Image.new('RGBA', (TW,TH)); glow = Image.new('RGBA', (TW,TH))
+dragon_src = open('tools/gen_model.py').read()
+exec(dragon_src[dragon_src.index('GLOWING = {'):dragon_src.index('def membrane(')])
+RAMP = {
+    'hide':   [(16,12,15),(25,20,24),(37,29,33),(54,42,44)],
+    'plate':  [(30,27,36),(50,45,57),(74,66,80),(112,100,112)],
+    'trim':   [(38,22,22),(62,34,28),(92,50,36),(134,78,50)],          # ржавое железо вместо оранжевых полос
+    'bone':   [(80,68,70),(124,110,106),(168,154,140),(210,198,178)],  # кость как у дракона, но в копоти
+    'horntip':[(34,26,30),(54,42,44),(82,64,60),(122,98,86)],
+    'chain':  [(32,30,36),(54,50,58),(80,74,80),(116,106,108)],
+    'core':   [(120,16,6),(206,46,6),(255,108,16),(255,204,96)],
+    'eye':    [(196,48,6),(255,96,12),(255,150,36),(255,224,140)],
+    'mouth':  [(92,10,6),(168,30,6),(236,74,10),(255,160,46)],
+}
+dragon_paint = paint
+def paint(mat,x,y,w,h):
+    if mat == 'eye': return RAMP['eye'][3 if 0 < x < w-1 and y == h//2 else 2], True
+    if mat == 'chain': return RAMP[mat][3 if (x == 0 and y == 0) else 2 if x == 0 or y == 0 else 1], False
+    return dragon_paint(mat,x,y,w,h)
+
+def size(cu): return tuple(max(0,int(math.ceil(v))) for v in cu[4:7])
+cubes = [(pi,ci,cu) for pi,p in enumerate(PARTS) for ci,cu in enumerate(p[4])]
+UV = {}; sx = sy = row = 0
+for pi,ci,cu in sorted(cubes, key=lambda e:-(size(e[2])[1]+size(e[2])[2])):
+    w,h,d = size(cu); fw,fh = 2*(w+d), d+h
+    if sx+fw > TW: sx, sy, row = 0, sy+row+1, 0
+    assert sy+fh <= TH, 'текстура переполнена'
+    UV[pi,ci] = (sx,sy); sx += fw+1; row = max(row,fh)
+def faces_uv(u,v,w,h,d):
+    return {'up':(u+d,v,w,d), 'down':(u+d+w,v,w,d), 'west':(u,v+d,d,h), 'north':(u+d,v+d,w,h), 'east':(u+d+w,v+d,d,h), 'south':(u+2*d+w,v+d,w,h)}
+for pi,ci,cu in cubes:
+    w,h,d = size(cu); u,v = UV[pi,ci]
+    for fx,fy,fw,fh in faces_uv(u,v,w,h,d).values():
+        crack = set()
+        if cu[0] in ('plate','hide') and fw >= 9 and fh >= 7 and random.random() < 0.28:
+            cx, cy = random.randint(2,fw-3), fh-1
+            while cy > random.randint(0, fh//2):
+                crack.add((cx,cy)); cy -= 1
+                if random.random() < 0.5: cx = max(1,min(fw-2,cx+random.choice((-1,1)))); crack.add((cx,cy+1))
+        for x in range(fw):
+            for y in range(fh):
+                col,g = paint(cu[0],x,y,fw,fh)
+                if (x,y) in crack: col, g = RAMP['mouth'][3 if y > fh-3 else 2], True
+                tex.putpixel((fx+x,fy+y), col+(255,))
+                if g: glow.putpixel((fx+x,fy+y), col+(255,))
+print('boxes', len(cubes), '| texture rows', sy+row, 'of', TH)
+
+# ---------- рендер (из v2, плюс прозрачность перепонок) ----------
+v2 = open('tools/gen_architect_v2.py').read()
+renderer = v2[v2.index('def rot_matrix'):v2.index('low = min(')]
+renderer = renderer.replace("mask = (a >= 0) & (a <= 1) & (b >= 0) & (b <= 1) & (z < sub)",
+    "mask = (a >= 0) & (a <= 1) & (b >= 0) & (b <= 1) & (z < sub)\n        mask &= TEX[fy + np.clip((b*fh).astype(int), 0, fh-1), fx + np.clip((a*fw).astype(int), 0, fw-1), 3] > 0")
+P = {p[0]: i for i, p in enumerate(PARTS)}
+exec(renderer)
+
+def scaled(fs):                       # игровой масштаб вокруг уровня земли
+    g = np.array([0,24,0])
+    return [((o-g)*SCALE+g, du*SCALE, dv*SCALE, n, r) for o,du,dv,n,r in fs]
+faces = scaled(faces)
+mine = (faces, TEX, GLOW)
+
+def points(fs): return np.array([o + a*du + b*dv for o,du,dv,_,_ in fs for a in (0,1) for b in (0,1)])
+def frame(fs, yaw):
+    q = points(fs); sx = -q[:,0]*math.cos(yaw) - q[:,2]*math.sin(yaw)
+    return sx.min(), sx.max(), q[:,1].min(), q[:,1].max()
+def shot(model, yaw, elev, W, H, k=None, mid=None):
+    global faces, TEX, GLOW
+    faces, TEX, GLOW = model
+    a,b,lo,hi = frame(faces, yaw)
+    k = k or min((W-50)/(2*max(-a,b)), (H-90)/(hi-lo))
+    return render(yaw, elev, W, H, k, (lo+hi)/2 if mid is None else mid)
+
+a,b,lo,hi = frame(mine[0], 0.4)
+print('height', round((hi-lo)/16,1), 'blocks, width', round(points(mine[0])[:,0].ptp()/16 if hasattr(np.ndarray,'ptp') else np.ptp(points(mine[0])[:,0])/16,1))
+if len(sys.argv) > 1:
+    sheet = Image.new('RGB', (2200,1300))
+    sheet.paste(shot(mine, math.radians(26), -0.03, 1400, 1300), (0,0))
+    sheet.paste(shot(mine, 0, 0.05, 800, 650), (1400,0))
+    sheet.paste(shot(mine, math.radians(145), 0.25, 800, 650), (1400,650))
+    sheet.save(sys.argv[1])
+if len(sys.argv) > 2:
+    D = {}; real, sys.argv = sys.argv, ['x']; exec(dragon_src, D); sys.argv = real
+    keep = (PARTS[:], dict(P), cubes, UV, tex, glow)
+    PARTS[:] = D['PARTS']; P.clear(); P.update({p[0]:i for i,p in enumerate(PARTS)})
+    cubes = [(pi,ci,cu) for pi,p in enumerate(PARTS) for ci,cu in enumerate(p[4])]
+    UV, tex, glow = D['UV'], D['tex'], D['glow']
+    exec(renderer)
+    dragon = (scaled(faces), TEX, GLOW)
+    yaw = math.radians(32); W, H = 1100, 1000
+    spans = [frame(x[0], yaw) for x in (dragon, mine)]
+    k = min(min((W-40)/(2*max(-s[0], s[1])) for s in spans), (H-120)/(max(s[3] for s in spans) - min(s[2] for s in spans)))
+    mid = (min(s[2] for s in spans) + max(s[3] for s in spans))/2
+    out = Image.new('RGB', (W*2,H))
+    for n,model in enumerate((dragon, mine)): out.paste(shot(model, yaw, 0.08, W, H, k, mid), (W*n,0))
+    d = ImageDraw.Draw(out); font = ImageFont.load_default(size=40)
+    for n,text in enumerate(('Dragon (in game now)', 'Architect v4 (concept)')): d.text((W*n+30,24), text, fill=(240,230,220), font=font)
+    d.line((W,0,W,H), fill=(120,90,80), width=3)
+    out.save(sys.argv[2])
