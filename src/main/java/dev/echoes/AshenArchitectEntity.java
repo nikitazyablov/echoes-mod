@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -20,6 +21,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
@@ -32,19 +34,46 @@ import net.minecraft.world.phys.Vec3;
 /** Пепельный Архитектор, «сток»: ходит, дышит и бьёт молотом. Спецатаки и фазы появятся позже. */
 public class AshenArchitectEntity extends Monster {
     /** длина замаха и тик, на котором молот касается пола */
-    public static final int SWING = 34;
-    public static final int IMPACT = 20;
+    public static final int SWING = 40;
+    public static final int IMPACT = 22;
     private static final byte SWING_EVENT = 70;
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             Component.translatable("entity.echoes.ashen_architect"),
             BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
     private int swingTicks;
+    /** куда смотрит замах: после начала удара босс больше не крутится */
+    private float swingYaw;
 
     public AshenArchitectEntity(EntityType<? extends AshenArchitectEntity> type, Level level) {
         super(type, level);
         xpReward = 500;
         setPersistenceRequired();
+        // колосс не разворачивается мгновенно и стоит на месте, пока бьёт
+        moveControl = new MoveControl(this) {
+            @Override
+            public void tick() {
+                if (swingTicks > 0) {
+                    mob.setZza(0);
+                    mob.setXxa(0);
+                    mob.setSpeed(0);
+                    return;
+                }
+                float before = mob.getYRot();
+                super.tick();
+                mob.setYRot(Mth.approachDegrees(before, mob.getYRot(), 6));
+            }
+        };
+    }
+
+    @Override
+    public int getHeadRotSpeed() {
+        return 4;
+    }
+
+    @Override
+    public int getMaxHeadYRot() {
+        return 40;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -78,6 +107,7 @@ public class AshenArchitectEntity extends Monster {
     public boolean doHurtTarget(Entity target) {
         if (swingTicks == 0) {
             swingTicks = SWING;
+            swingYaw = yBodyRot;
             level().broadcastEntityEvent(this, SWING_EVENT);
             playSound(SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 3.0f, 0.5f);
         }
@@ -95,9 +125,23 @@ public class AshenArchitectEntity extends Monster {
         super.aiStep();
         if (swingTicks > 0 && isAlive()) {
             if (SWING - swingTicks == IMPACT && !level().isClientSide) slam();
+            if (!level().isClientSide) aimSwing();
             swingTicks--;
         }
         if (level().isClientSide && isAlive()) smoke();
+    }
+
+    /** первую половину замаха доворачивается за целью, потом направление зафиксировано */
+    private void aimSwing() {
+        getNavigation().stop();
+        LivingEntity target = getTarget();
+        if (target != null && SWING - swingTicks < IMPACT - 8) {
+            float wanted = (float) (Mth.atan2(target.getZ() - getZ(), target.getX() - getX()) * Mth.RAD_TO_DEG) - 90;
+            swingYaw = Mth.approachDegrees(swingYaw, wanted, 7);
+        }
+        setYRot(swingYaw);
+        yBodyRot = swingYaw;
+        yHeadRot = swingYaw;
     }
 
     private void slam() {

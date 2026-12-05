@@ -16,16 +16,14 @@ def c(mat, x, y, z, w, h, d, side=1):
 def mir(s, mat, x, y, z, w, h, d):
     return c(mat, x if s > 0 else -x-w, y, z, w, h, d)
 
-def chain_links(n, x=0, y=0, z=0):
-    """звенья вниз, через одно повёрнуты на 90°"""
-    out = []
+def hanging(name, parent, pivot, rot, n):
+    """цепь из отдельных костей: каждое звено висит на предыдущем, чтобы она гнулась"""
     for i in range(n):
-        yy = y + i*4
         if i % 2 == 0:
-            out += [c('chain',x-2,yy,z-0.5,1,5,1), c('chain',x+1,yy,z-0.5,1,5,1), c('chain',x-1,yy,z-0.5,2,1,1), c('chain',x-1,yy+4,z-0.5,2,1,1)]
+            cubes = [c('chain',-2,0,-0.5,1,5,1), c('chain',1,0,-0.5,1,5,1), c('chain',-1,0,-0.5,2,1,1), c('chain',-1,4,-0.5,2,1,1)]
         else:
-            out += [c('chain',x-0.5,yy,z-2,1,5,1), c('chain',x-0.5,yy,z+1,1,5,1), c('chain',x-0.5,yy,z-1,1,1,2), c('chain',x-0.5,yy+4,z-1,1,1,2)]
-    return out
+            cubes = [c('chain',-0.5,0,-2,1,5,1), c('chain',-0.5,0,1,1,5,1), c('chain',-0.5,0,-1,1,1,2), c('chain',-0.5,4,-1,1,1,2)]
+        part(f'{name}_{i}', parent if i == 0 else f'{name}_{i-1}', pivot if i == 0 else (0,4,0), rot if i == 0 else (0,0,0), cubes)
 
 # ---------- таз и торс (y вниз, перёд = -z, земля y=24; тело относительно y=-6) ----------
 part('hips','root',(0,-6,0),(0,0,0),[
@@ -35,7 +33,7 @@ for n,x,z,w,h,rx in (('skirt_f',0,-10,12,13,-0.12), ('skirt_b',0,10,20,12,0.15))
     part(n,'hips',(x,3,z),(rx,0,0),[c('stone',-w/2,0,-1,w,h,3), c('bronze',-w/2,h-2,-1.5,w,2,4), c('iron',-w/2+2,2,-1.5,2,h-5,1), c('iron',w/2-4,2,-1.5,2,h-5,1)])
 for s,n in ((1,'l'),(-1,'r')):
     part(f'skirt_{n}','hips',(15*s,2,0),(0,0,-0.2*s),[c('stone',-1.5,0,-7,3,11,14), c('bronze',-2,9,-7,4,2,14)])
-    part(f'hipchain_{n}','hips',(13*s,0,-11),(-0.1,0,-0.12*s),chain_links(4))
+    hanging(f'hipchain_{n}','hips',(13*s,0,-11),(-0.1,0,-0.12*s),4)
 
 torso = [c('stone',-17,-27,-11,34,22,22),                        # корпус
          c('basalt',-14,-5,-9,28,5,18),
@@ -43,7 +41,7 @@ torso = [c('stone',-17,-27,-11,34,22,22),                        # корпус
          c('iron',-18,-25,-12,36,3,2), c('iron',-18,-8,-12,36,3,2),
          c('iron',-18,-17,-11.5,2,2,23), c('iron',16,-17,-11.5,2,2,23)]
 # окно горнила
-torso += [c('ember',-9,-22,-12,18,15,1), c('bronze',-12,-25,-14,24,3,3), c('bronze',-12,-7,-14,24,3,3),
+torso += [c('ember',-9,-22,-12,18,14,1), c('bronze',-12,-25,-14,24,3,3), c('bronze',-12,-7,-14,24,3,3),
           c('bronze',-12,-22,-14,3,15,3), c('bronze',9,-22,-14,3,15,3)]
 for x in (-6,-1.0,4):
     torso.append(c('iron',x,-22,-13.5,2,15,2))
@@ -105,11 +103,11 @@ part('claw_base','left_forearm',(0,16,0),(0.5,0,0),[c('basalt',-6,0,-6,12,5,12),
 for k,(x,z,rx,rz) in enumerate([(-5,-4,0.25,0.4), (5,-4,0.25,-0.4), (0,5,-0.45,0)]):
     part(f'claw{k}','claw_base',(x,4,z),(-rx if z<0 else -rx,0,rz),[c('iron',-2,0,-2,4,8,4), c('bronze',-2.5,6,-2.5,5,2,5)])
     part(f'claw{k}b',f'claw{k}',(0,8,0),(0.5 if z<0 else -0.7,0,-rz*1.6),[c('iron',-1.5,0,-1.5,3,6,3), c('horntip',-1,6,-1,2,3,2)])
-part('arm_chain','left_forearm',(7,0,0),(0.25,0,-0.08),chain_links(7))
-part('shoulder_chain','left_pauldron',(6,4,-11),(0.1,0,0.05),chain_links(6))
-part('shoulder_chain_r','right_pauldron',(-6,4,10),(0.2,0,0.1),chain_links(5))
+hanging('arm_chain','left_forearm',(7,0,0),(0.25,0,-0.08),7)
+hanging('shoulder_chain','left_pauldron',(6,4,-11),(0.1,0,0.05),6)
+hanging('shoulder_chain_r','right_pauldron',(-6,4,10),(0.2,0,0.1),5)
 for x in (-9,7):
-    part('backchain_l' if x > 0 else 'backchain_r','torso',(x,-8,12),(0.25,0,0),chain_links(5))
+    hanging('backchain_l' if x > 0 else 'backchain_r','torso',(x,-8,12),(0.25,0,0),5)
 # ---------- ноги-опоры ----------
 for s,n in ((1,'left'),(-1,'right')):
     part(f'{n}_leg','root',(11*s,-6,1),(0,0,-0.07*s),[
@@ -249,13 +247,25 @@ if '--apply' in sys.argv:
     def camel(n):
         a = n.split('_'); return a[0]+''.join(b[:1].upper()+b[1:] for b in a[1:])
     def f(v): return f'{v:g}f'
+    def clash(a, b):
+        sa, sb = size(a), size(b)
+        ov = [min(a[1+k]+sa[k], b[1+k]+sb[k]) - max(a[1+k], b[1+k]) for k in range(3)]
+        return any(min(ov[j] for j in range(3) if j != k) > 0.01 and
+                   (abs(a[1+k]-b[1+k]) < 1e-3 or abs(a[1+k]+sa[k]-b[1+k]-sb[k]) < 1e-3) for k in range(3))
+    level = {}
+    for pi,(n,par,piv,rot,cs) in enumerate(PARTS):
+        for ci,cu in enumerate(cs):
+            used = {level[pi,cj] for cj in range(ci) if clash(cu, cs[cj])}
+            level[pi,ci] = min(k for k in range(len(cs)+1) if k not in used)
+    print('coplanar levels up to', max(level.values()))
     build, fields, binds = [], [], []
     for pi,(n,par,piv,rot,cs) in enumerate(PARTS):
         owner = 'root' if par == 'root' else camel(par)
         s = f'        PartDefinition {camel(n)} = {owner}.addOrReplaceChild("{n}", CubeListBuilder.create()'
         for ci,cu in enumerate(cs):
             u,v = UV[pi,ci]; w,h,d = size(cu)
-            s += f'\n                .texOffs({u}, {v}).addBox({f(cu[1])}, {f(cu[2])}, {f(cu[3])}, {f(w)}, {f(h)}, {f(d)})'
+            grow = f', new CubeDeformation({level[pi,ci]*0.02:.2f}f)' if level[pi,ci] else ''
+            s += f'\n                .texOffs({u}, {v}).addBox({f(cu[1])}, {f(cu[2])}, {f(cu[3])}, {f(w)}, {f(h)}, {f(d)}{grow})'
         s += f',\n                PartPose.offsetAndRotation({", ".join(map(f,piv+rot))}));'
         build.append(s)
         fields.append(f'    private final ModelPart {camel(n)};')
