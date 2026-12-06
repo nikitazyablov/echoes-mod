@@ -19,8 +19,10 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
 
     private final ModelPart root;
     private final ModelPart leftLeg;
+    private final ModelPart leftFoot;
     private final ModelPart leftKnee;
     private final ModelPart rightLeg;
+    private final ModelPart rightFoot;
     private final ModelPart rightKnee;
     private final ModelPart hips;
     private final ModelPart skirtF;
@@ -82,8 +84,10 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
     public ArchitectModel(ModelPart root) {
         this.root = root;
         leftLeg = root.getChild("left_leg");
+        leftFoot = leftLeg.getChild("left_foot");
         leftKnee = leftLeg.getChild("left_knee");
         rightLeg = root.getChild("right_leg");
+        rightFoot = rightLeg.getChild("right_foot");
         rightKnee = rightLeg.getChild("right_knee");
         hips = root.getChild("hips");
         skirtF = hips.getChild("skirt_f");
@@ -150,15 +154,17 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
                 .texOffs(87, 47).addBox(-3f, -0.5f, -3f, 6f, 10f, 6f)
                 .texOffs(138, 94).addBox(-3.5f, 0.5f, -3.5f, 7f, 6f, 3f)
                 .texOffs(392, 81).addBox(-3.5f, 6.5f, -4f, 7f, 2f, 8f)
-                .texOffs(385, 47).addBox(-3.5f, 9.5f, -4.5f, 7f, 7f, 8f)
-                .texOffs(240, 28).addBox(-4.5f, 15f, -5f, 9f, 7f, 10f)
-                .texOffs(328, 65).addBox(-4.5f, 19.5f, -5.5f, 10f, 2f, 11f, new CubeDeformation(0.02f))
-                .texOffs(112, 47).addBox(-5f, 21f, -6.5f, 10f, 4f, 12f)
-                .texOffs(365, 115).addBox(-4.5f, 22.5f, -9.5f, 2f, 2f, 3f)
-                .texOffs(222, 115).addBox(-1f, 22.5f, -10f, 2f, 2f, 4f)
-                .texOffs(376, 115).addBox(2f, 22.5f, -9.5f, 2f, 2f, 3f)
-                .texOffs(387, 115).addBox(-0.5f, 16f, -5.5f, 1f, 4f, 1f),
-                PartPose.offsetAndRotation(7.2f, -1.42f, 1.44f, 0f, -0.14f, -0.07f));
+                .texOffs(385, 47).addBox(-3.5f, 9.5f, -4.5f, 7f, 7f, 8f),
+                PartPose.offsetAndRotation(7.2f, -1.46f, 1.44f, 0f, -0.14f, -0.07f));
+        PartDefinition leftFoot = leftLeg.addOrReplaceChild("left_foot", CubeListBuilder.create()
+                .texOffs(240, 28).addBox(-4.5f, 0f, -5f, 9f, 7f, 10f)
+                .texOffs(328, 65).addBox(-4.5f, 4.5f, -5.5f, 10f, 2f, 11f, new CubeDeformation(0.02f))
+                .texOffs(112, 47).addBox(-5f, 6f, -6.5f, 10f, 4f, 12f)
+                .texOffs(365, 115).addBox(-4.5f, 7f, -9.5f, 2f, 2f, 3f)
+                .texOffs(222, 115).addBox(-1f, 7f, -10f, 2f, 2f, 4f)
+                .texOffs(376, 115).addBox(2f, 7f, -9.5f, 2f, 2f, 3f)
+                .texOffs(387, 115).addBox(-0.5f, 0.5f, -5.5f, 1f, 4f, 1f),
+                PartPose.offsetAndRotation(0f, 15.12f, 0f, 0f, 0f, 0f));
         PartDefinition leftKnee = leftLeg.addOrReplaceChild("left_knee", CubeListBuilder.create()
                 .texOffs(367, 105).addBox(-1.5f, -3.5f, -1.5f, 3f, 5f, 3f)
                 .texOffs(392, 115).addBox(-0.5f, -6f, -0.5f, 2f, 3f, 2f, new CubeDeformation(0.02f))
@@ -168,15 +174,17 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
                 .texOffs(157, 47).addBox(-3f, -0.5f, -3f, 6f, 10f, 6f)
                 .texOffs(159, 94).addBox(-3.5f, 0.5f, -3.5f, 7f, 6f, 3f)
                 .texOffs(423, 81).addBox(-3.5f, 6.5f, -4f, 7f, 2f, 8f)
-                .texOffs(416, 47).addBox(-3.5f, 9.5f, -4.5f, 7f, 7f, 8f)
-                .texOffs(279, 28).addBox(-4.5f, 15f, -5f, 9f, 7f, 10f)
-                .texOffs(371, 65).addBox(-4.5f, 19.5f, -5.5f, 10f, 2f, 11f, new CubeDeformation(0.02f))
-                .texOffs(182, 47).addBox(-5f, 21f, -6.5f, 10f, 4f, 12f)
-                .texOffs(401, 115).addBox(-4.5f, 22.5f, -9.5f, 2f, 2f, 3f)
-                .texOffs(235, 115).addBox(-1f, 22.5f, -10f, 2f, 2f, 4f)
-                .texOffs(412, 115).addBox(2f, 22.5f, -9.5f, 2f, 2f, 3f)
-                .texOffs(423, 115).addBox(-0.5f, 16f, -5.5f, 1f, 4f, 1f),
-                PartPose.offsetAndRotation(-7.2f, -1.42f, 1.44f, 0f, 0.14f, 0.07f));
+                .texOffs(416, 47).addBox(-3.5f, 9.5f, -4.5f, 7f, 7f, 8f),
+                PartPose.offsetAndRotation(-7.2f, -1.46f, 1.44f, 0f, 0.14f, 0.07f));
+        PartDefinition rightFoot = rightLeg.addOrReplaceChild("right_foot", CubeListBuilder.create()
+                .texOffs(279, 28).addBox(-4.5f, 0f, -5f, 9f, 7f, 10f)
+                .texOffs(371, 65).addBox(-4.5f, 4.5f, -5.5f, 10f, 2f, 11f, new CubeDeformation(0.02f))
+                .texOffs(182, 47).addBox(-5f, 6f, -6.5f, 10f, 4f, 12f)
+                .texOffs(401, 115).addBox(-4.5f, 7f, -9.5f, 2f, 2f, 3f)
+                .texOffs(235, 115).addBox(-1f, 7f, -10f, 2f, 2f, 4f)
+                .texOffs(412, 115).addBox(2f, 7f, -9.5f, 2f, 2f, 3f)
+                .texOffs(423, 115).addBox(-0.5f, 0.5f, -5.5f, 1f, 4f, 1f),
+                PartPose.offsetAndRotation(0f, 15.12f, 0f, 0f, 0f, 0f));
         PartDefinition rightKnee = rightLeg.addOrReplaceChild("right_knee", CubeListBuilder.create()
                 .texOffs(380, 105).addBox(-1.5f, -3.5f, -1.5f, 3f, 5f, 3f)
                 .texOffs(428, 115).addBox(-0.5f, -6f, -0.5f, 2f, 3f, 2f, new CubeDeformation(0.02f))
@@ -189,7 +197,7 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
                 .texOffs(64, 130).addBox(-0.5f, -7f, -3.5f, 2f, 2f, 1f)
                 .texOffs(71, 130).addBox(-0.5f, -5f, -3.5f, 2f, 2f, 1f)
                 .texOffs(118, 115).addBox(-2f, -1.5f, -6.5f, 5f, 5f, 2f),
-                PartPose.offsetAndRotation(0f, -2.86f, 0.72f, 0f, 0f, 0f));
+                PartPose.offsetAndRotation(0f, -2.9f, 0.72f, 0f, 0f, 0f));
         PartDefinition skirtF = hips.addOrReplaceChild("skirt_f", CubeListBuilder.create()
                 .texOffs(414, 65).addBox(-2.5f, 0f, -0.5f, 5f, 11f, 2f)
                 .texOffs(437, 115).addBox(-3f, 0f, -1f, 6f, 3f, 2f, new CubeDeformation(0.02f))
@@ -482,13 +490,13 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
                 .texOffs(286, 105).addBox(1f, 0f, -0.5f, 2f, 7f, 2f)
                 .texOffs(476, 124).addBox(-1f, 0f, -0.5f, 2f, 2f, 2f, new CubeDeformation(0.02f))
                 .texOffs(485, 124).addBox(-1f, 5f, -0.5f, 2f, 2f, 2f, new CubeDeformation(0.02f)),
-                PartPose.offsetAndRotation(0f, -282.22f, 0f, 0f, 0f, 0f));
+                PartPose.offsetAndRotation(0f, -282.26f, 0f, 0f, 0f, 0f));
         PartDefinition hookLinkB = root.addOrReplaceChild("hook_link_b", CubeListBuilder.create()
                 .texOffs(295, 105).addBox(-0.5f, 0f, -2.5f, 2f, 7f, 2f)
                 .texOffs(304, 105).addBox(-0.5f, 0f, 1f, 2f, 7f, 2f)
                 .texOffs(494, 124).addBox(-0.5f, 0f, -1f, 2f, 2f, 2f, new CubeDeformation(0.02f))
                 .texOffs(503, 124).addBox(-0.5f, 5f, -1f, 2f, 2f, 2f, new CubeDeformation(0.02f)),
-                PartPose.offsetAndRotation(0f, -282.22f, 0f, 0f, 0f, 0f));
+                PartPose.offsetAndRotation(0f, -282.26f, 0f, 0f, 0f, 0f));
         PartDefinition hipChain0 = hips.addOrReplaceChild("hip_chain_0", CubeListBuilder.create()
                 .texOffs(313, 105).addBox(-2.5f, 0f, -0.5f, 2f, 7f, 2f)
                 .texOffs(322, 105).addBox(1f, 0f, -0.5f, 2f, 7f, 2f)
@@ -512,6 +520,16 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
 
     public ModelPart clawPart() {
         return clawBase;
+    }
+
+    /** цепочка частей от таза до запястья: рендерер по ней находит, где на самом деле рука с клешнёй */
+    public ModelPart[] wristChain() {
+        return new ModelPart[]{hips, torso, leftPauldron, leftArm, leftForearm, clawChain0};
+    }
+
+    /** то же, но до основания висящей клешни: туда она возвращается после броска */
+    public ModelPart[] hangChain() {
+        return new ModelPart[]{hips, torso, leftPauldron, leftArm, leftForearm, clawChain0, clawChain1, clawBase};
     }
 
     /** звено настоящей цепи хука: 0 и 1 повёрнуты друг к другу на 90° */
@@ -557,8 +575,9 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         rightArm.zRot += (0.5f + 0.5f * breath) * 0.05f;
         leftForearm.xRot += Mth.sin(age * 0.045f) * 0.08f * (1 - busy);
         rightForearm.xRot += Mth.sin(age * 0.045f + 2) * 0.05f * (1 - busy);
-        // клешня время от времени щёлкает
-        float pinch = (float) Math.pow(Math.max(0, Mth.sin(age * 0.07f)), 10);
+        final int state0 = entity.attackState();
+        // клешня время от времени щёлкает (только когда босс спокоен)
+        float pinch = (float) Math.pow(Math.max(0, Mth.sin(age * 0.07f)), 10) * (state0 == 0 && t <= 0 ? 1 : 0);
         claw0.zRot -= pinch * 0.45f;
         claw1.zRot += pinch * 0.45f;
         claw2.xRot -= pinch * 0.45f;
@@ -569,38 +588,51 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         // прогулка даёт limbAmount около 0.2, погоня около 0.4: шаг должен быть виден в обоих случаях
         float walk = smooth(Math.min(limbAmount * 5.0f, 1.0f)) * (1 - busy);
         // 0.29 подобрано под длину ноги, чтобы ступни не скользили по полу
-        float step = limbSwing * 0.29f;
+        float step = limbSwing * AshenArchitectEntity.STEP_K * Mth.TWO_PI;
         float sin = Mth.sin(step);
         float cos = Mth.cos(step);
-        // шаг колосса: нога отрывается, вскидывается вперёд и вверх, потом падает и вбивает ступню в пол
-        float uL = frac(step / Mth.TWO_PI);
+        // Шаг колосса. Нога на опоре идёт назад ровно со скоростью тела (ступня не скользит), в воздухе
+        // вскидывается вперёд и вверх и падает на землю, вбивая ступню. Левая и правая сдвинуты на пол-цикла.
+        float uL = frac(limbSwing * AshenArchitectEntity.STEP_K);
         float uR = frac(uL + 0.5f);
-        float aL = legAngle(uL);
-        float aR = legAngle(uR);
-        float liftL = legLift(uL);
-        float liftR = legLift(uR);
-        leftLeg.xRot += aL * walk;
-        rightLeg.xRot += aR * walk;
-        // опорная нога качается дугой вокруг бедра: опускаем бедро, чтобы ступня не висела над полом
-        leftLeg.y += (24.0f * (1 - Mth.cos(aL)) - liftL * 9.0f) * walk;
-        rightLeg.y += (24.0f * (1 - Mth.cos(aR)) - liftR * 9.0f) * walk;
+        float[] gl = gait(uL);
+        float[] gr = gait(uR);
+        // gait: {угол бедра, угол ступни, опускание бедра, вес опоры 0..1, подъём 0..1}
+        leftLeg.xRot += gl[0] * walk;
+        leftFoot.xRot += gl[1] * walk;
+        rightLeg.xRot += gr[0] * walk;
+        rightFoot.xRot += gr[1] * walk;
+        // таз опускается на столько, насколько просела опорная нога, чтобы ступни стояли на полу
+        float support = gl[3] + gr[3];
+        float drop = support > 0.01f ? (gl[2] * gl[3] + gr[2] * gr[3]) / support : 0;
+        leftLeg.y += (gl[2] * gl[3] - gl[4] * 2.5f) * walk;
+        rightLeg.y += (gr[2] * gr[3] - gr[4] * 2.5f) * walk;
         // толчок корпуса в момент, когда ступня вбита в землю
         float thud = plant(uL) + plant(uR);
-        hips.y += (0.5f + Mth.cos(step * 2) * 0.4f + thud * 1.8f) * walk;
-        float lean = (liftR - liftL) * walk;
-        hips.zRot += lean * 0.06f;
-        torso.zRot -= lean * 0.03f;
-        torso.yRot += sin * 0.09f * walk;
-        torso.xRot += (0.1f + 0.1f * (liftL + liftR) + thud * 0.05f) * walk;
-        head.yRot -= sin * 0.07f * walk;
-        head.xRot -= thud * 0.04f * walk;
-        leftArm.xRot -= aL * 0.45f * walk;
-        rightArm.xRot -= aR * 0.35f * walk;
+        hips.y += (drop + thud * 1.6f) * walk;
+        // вес переносится на опорную ногу: таз уходит в её сторону и наклоняется, плечи наклоняются обратно
+        float sway = -Mth.cos(step - Mth.TWO_PI * (SWING_PART / 2));
+        hips.x += sway * 1.5f * walk;
+        hips.zRot += sway * 0.05f * walk;
+        torso.zRot -= sway * 0.04f * walk;
+        // таз и плечи крутятся навстречу друг другу
+        hips.yRot -= Mth.sin(step - Mth.TWO_PI * (SWING_PART / 2)) * 0.07f * walk;
+        torso.yRot += Mth.sin(step - Mth.TWO_PI * (SWING_PART / 2)) * 0.12f * walk;
+        torso.xRot += (0.12f + 0.05f * (gl[4] + gr[4]) + thud * 0.05f) * walk;
+        // голова держит взгляд, пока корпус качается
+        head.yRot -= Mth.sin(step - Mth.TWO_PI * (SWING_PART / 2)) * 0.1f * walk;
+        head.xRot -= (0.1f + thud * 0.05f) * walk;
+        leftArm.xRot -= gl[0] * 0.5f * walk;
+        rightArm.xRot -= gr[0] * 0.4f * walk;
+        leftArm.zRot -= (gl[4] * 0.06f + thud * 0.03f) * walk;
+        rightArm.zRot += (gr[4] * 0.06f + thud * 0.03f) * walk;
+        leftPauldron.y += thud * 1.0f * walk;
+        rightPauldron.y += thud * 1.0f * walk;
         for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += thud * 1.2f * walk;
-        skirtF.xRot -= (0.1f - Mth.cos(step * 2) * 0.08f) * walk + shake * 0.2f;
-        skirtB.xRot += (0.1f - Mth.cos(step * 2) * 0.08f) * walk + shake * 0.2f;
-        skirtL.zRot -= (liftL * 0.12f + sin * sin * 0.05f) * walk + Math.abs(shake) * 0.2f;
-        skirtR.zRot += (liftR * 0.12f + sin * sin * 0.05f) * walk + Math.abs(shake) * 0.2f;
+        skirtF.xRot -= (0.1f - gl[4] * 0.1f - gr[4] * 0.1f) * walk + shake * 0.2f;
+        skirtB.xRot += (0.1f + gl[4] * 0.1f + gr[4] * 0.1f) * walk + shake * 0.2f;
+        skirtL.zRot -= (gl[4] * 0.14f + thud * 0.05f) * walk + Math.abs(shake) * 0.2f;
+        skirtR.zRot += (gr[4] * 0.14f + thud * 0.05f) * walk + Math.abs(shake) * 0.2f;
 
         // ---------- удар молотом: присел, долгий замах, обрушил, задержал, поднялся ----------
         // углы посчитаны так, что боёк касается пола примерно в 6 блоках перед боссом
@@ -699,7 +731,7 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
             torso.xRot += at(slam, st, 0, 0, 14, -0.3f, 36, -0.35f, slam, 0.9f, 52, 0.85f, roarLen, 0) + tremble * 0.02f;
             hips.y += at(slam, st, 0, 0, 14, -1.0f, 36, -1.0f, slam, 7.0f, 52, 6.5f, roarLen, 0) + shake * 2.0f;
             head.xRot += at(slam, st, 0, 0, 14, -0.5f, 36, -0.55f, slam, -0.35f, 52, -0.5f, roarLen, 0);
-            jaws = tremble;
+            jaws = at(-1, st, 0, 0, 14, 0.8f, slam, 0.8f, slam + 6, -0.3f, roarLen, 0);
             for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += shake * 3.0f + tremble * 0.6f;
             coming = roarLen - st;
         } else if (state == AshenArchitectEntity.STATE_SWEEP) {
@@ -729,7 +761,7 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
             rightArm.xRot += at(-1, st, 0, 0, bf - 4, 0.5f, bf, -0.4f, bt, -0.4f, bl, 0);
             leftArm.zRot -= at(-1, st, 0, 0, bf - 4, 0.3f, bt, 0.3f, bl, 0);
             rightArm.zRot += at(-1, st, 0, 0, bf - 4, 0.3f, bt, 0.3f, bl, 0);
-            jaws = st > bf && st < bt ? Mth.sin(st * 1.7f) : 0;
+            jaws = at(-1, st, 0, 0, bf - 4, 0.7f, bt, 0.7f, bl, 0);
             for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += (st > bf && st < bt ? Mth.sin(st * 2.3f) * 1.2f : 0);
             coming = bl - st;
         } else if (state == AshenArchitectEntity.STATE_RAIN) {
@@ -748,7 +780,7 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
             torso.xRot += at(-1, st, 0, 0, 16, -0.32f, r0, -0.32f, r1, 0.2f, rl, 0) + tremble * 0.02f;
             hips.y += at(-1, st, 0, 0, 16, -1.0f, r0, -1.0f, r1, 3.0f, rl, 0);
             head.xRot += at(-1, st, 0, 0, 16, -0.5f, r0, -0.5f, rl, 0);
-            jaws = tremble;
+            jaws = at(-1, st, 0, 0, 16, 0.8f, r0, 0.8f, r1, 0, rl, 0);
             for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += tremble * 0.6f;
             coming = rl - st;
         }
@@ -789,31 +821,73 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         }
     }
 
-    private static final float SWING_PART = 0.42f;
+    private static final float SWING_PART = AshenArchitectEntity.STEP_SWING;
+    // размеры в единицах модели: бедро-лодыжка и лодыжка-подошва (по модели)
+    private static final float HIP_ANKLE = 15.12f;
+    private static final float ANKLE_SOLE = 10.0f;
+    private static final float FLAT = 0.8f; // какую долю наклона ноги ступня гасит, оставаясь плоской
+    private static final float REACH_FRONT = 10.8f; // куда ступня ставится вперёд от бедра
+    private static final float REACH_BACK = -12.2f; // и где отрывается сзади
 
     private static float frac(float x) {
         return x - (float) Math.floor(x);
     }
 
-    /** фаза шага 0..1: первую часть нога в воздухе, дальше упирается и толкает тело; +xRot отводит ступню назад */
-    private static float legAngle(float u) {
-        if (u < SWING_PART) {
-            float s = u / SWING_PART;
-            return Mth.lerp(smooth(s), 0.62f, -0.55f) - 0.3f * Mth.sin(s * Mth.PI);
-        }
-        return Mth.lerp((u - SWING_PART) / (1 - SWING_PART), -0.55f, 0.62f);
+    /** вперёд от бедра, при угле бедра a (ступня наклонена на a*(1-FLAT)) */
+    private static float soleZ(float a) {
+        return -(HIP_ANKLE * Mth.sin(a) + ANKLE_SOLE * Mth.sin(a * (1 - FLAT)));
     }
 
-    /** подъём ноги 0..1: поднимается неспешно, падает быстро, как кувалда */
-    private static float legLift(float u) {
-        if (u >= SWING_PART) return 0;
-        float s = u / SWING_PART;
-        return Mth.sin(Mth.PI * (float) Math.pow(s, 0.75f));
+    /** на сколько ступня ниже бедра при угле a: чтобы поставить её на землю, бедро надо опустить на (полная длина - это) */
+    private static float soleDepth(float a) {
+        return HIP_ANKLE * Mth.cos(a) + ANKLE_SOLE * Mth.cos(a * (1 - FLAT));
+    }
+
+    /** угол бедра, при котором подошва оказывается на z единиц впереди бедра (метод Ньютона, функция монотонна) */
+    private static float angleFor(float z) {
+        float a = -z / (HIP_ANKLE + ANKLE_SOLE * (1 - FLAT));
+        for (int i = 0; i < 4; i++) {
+            float h = 1.0E-3f;
+            float d = (soleZ(a + h) - soleZ(a)) / h;
+            a -= (soleZ(a) - z) / d;
+        }
+        return a;
+    }
+
+    /**
+     * Одна нога, фаза 0..1. +xRot отводит ступню назад.
+     * Возвращает {угол бедра, угол ступни, опускание бедра, вес опоры, подъём ноги}.
+     */
+    private static float[] gait(float u) {
+        float lowest = HIP_ANKLE + ANKLE_SOLE;
+        float aFront = angleFor(REACH_FRONT);
+        float aBack = angleFor(REACH_BACK);
+        float a;
+        float weight;
+        float lift;
+        if (u >= SWING_PART) {
+            // опора: подошва едет назад по прямой, как пол под ногой
+            float s = (u - SWING_PART) / (1 - SWING_PART);
+            a = angleFor(Mth.lerp(s, REACH_FRONT, REACH_BACK));
+            weight = 1;
+            lift = 0;
+        } else {
+            // мах: поднимается неспешно, высоко вскидывается вперёд, падает быстро
+            float s = u / SWING_PART;
+            float e = s * s * (3 - 2 * s);
+            a = Mth.lerp(e, aBack, aFront) - 0.5f * Mth.sin(Mth.PI * (float) Math.pow(s, 0.8f));
+            float up = smooth(Mth.clamp(s / 0.3f, 0, 1));
+            float down = smooth(Mth.clamp((1 - s) / 0.22f, 0, 1));
+            weight = 1 - Math.min(up, down);
+            lift = Mth.sin(Mth.PI * Mth.clamp((s - 0.05f) / 0.9f, 0, 1));
+        }
+        float drop = lowest - soleDepth(a);
+        return new float[]{a, -a * FLAT, drop, weight, lift};
     }
 
     /** короткий импульс сразу после того, как ступня встала на землю */
     private static float plant(float u) {
-        float w = (u - SWING_PART) / 0.14f;
+        float w = (u - SWING_PART) / 0.12f;
         return w >= 0 && w < 1 ? (1 - w) * (1 - w) : 0;
     }
 

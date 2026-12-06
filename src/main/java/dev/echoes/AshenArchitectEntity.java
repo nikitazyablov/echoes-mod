@@ -66,6 +66,12 @@ public class AshenArchitectEntity extends Monster {
     public static final int IMPACT = 22;
     private static final byte SWING_EVENT = 70;
 
+    /** шагов-циклов на единицу limbSwing и доля цикла, когда нога в воздухе: общие для модели и пыли из-под ног */
+    public static final float STEP_K = 0.042f;
+    public static final float STEP_SWING = 0.42f;
+    /** клиент ставит сюда реакцию на шаг (тряска камеры), чтобы сущность не знала про клиентские классы */
+    public static java.util.function.BiConsumer<AshenArchitectEntity, Float> stepHook;
+
     public static final int STATE_IDLE = 0;
     public static final int STATE_WINDUP = 1;
     public static final int STATE_FLIGHT = 2;
@@ -250,7 +256,7 @@ public class AshenArchitectEntity extends Monster {
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 950)
-                .add(Attributes.MOVEMENT_SPEED, 0.22)
+                .add(Attributes.MOVEMENT_SPEED, 0.20)
                 .add(Attributes.ATTACK_DAMAGE, 16)
                 .add(Attributes.ARMOR, 8)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0)
@@ -923,7 +929,7 @@ public class AshenArchitectEntity extends Monster {
             level.sendParticles(ParticleTypes.EXPLOSION, m.pos.x, m.pos.y + 0.8, m.pos.z, 2, 0.8, 0.3, 0.8, 0);
             level.sendParticles(ParticleTypes.LAVA, m.pos.x, m.pos.y + 0.5, m.pos.z, 18, 1.4, 0.2, 1.4, 0);
             level.sendParticles(ParticleTypes.FLAME, m.pos.x, m.pos.y + 0.5, m.pos.z, 25, 1.4, 0.4, 1.4, 0.08);
-            level.playSound(null, m.pos.x, m.pos.y, m.pos.z, SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.HOSTILE, 2.5f, 0.7f);
+            level.playSound(null, m.pos.x, m.pos.y, m.pos.z, SoundEvents.DRAGON_FIREBALL_EXPLODE, net.minecraft.sounds.SoundSource.HOSTILE, 2.5f, 0.7f);
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(m.pos, m.pos).inflate(2.8, 2.5, 2.8),
                     e -> e != this && e.isAlive() && !(e instanceof Enemy))) {
                 if (victim.position().subtract(m.pos).horizontalDistance() > 2.8) continue;
@@ -942,12 +948,12 @@ public class AshenArchitectEntity extends Monster {
     /** тяжёлая ступня вбивается в пол: пыль и глухой удар (клиент; фаза та же, что в модели) */
     private void footfalls() {
         float pos = walkAnimation.position();
-        float now = pos * 0.29f / Mth.TWO_PI;
+        float now = pos * STEP_K;
         float before = prevStep;
         prevStep = now;
         if (walkAnimation.speed() < 0.12f || attackState() != STATE_IDLE) return;
         for (int foot = 0; foot < 2; foot++) {
-            float edge = 0.42f + (foot == 0 ? 0 : 0.5f);
+            float edge = STEP_SWING + (foot == 0 ? 0 : 0.5f);
             // ступня встала, если фаза пересекла границу «воздух → опора»
             if (Math.floor(now - edge) > Math.floor(before - edge)) {
                 Vec3 f = Vec3.directionFromRotation(0, yBodyRot);
@@ -960,6 +966,7 @@ public class AshenArchitectEntity extends Monster {
                             getY() + 0.15, at.z + random.nextGaussian() * 0.8, random.nextGaussian() * 0.1, 0.12, random.nextGaussian() * 0.1);
                 }
                 level().playLocalSound(at.x, getY(), at.z, SoundEvents.ANVIL_LAND, net.minecraft.sounds.SoundSource.HOSTILE, 0.9f, 0.55f, false);
+                if (stepHook != null) stepHook.accept(this, 0.3f);
             }
         }
     }
