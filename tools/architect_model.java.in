@@ -32,6 +32,10 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         return LayerDefinition.create(mesh, TEX_SIZE);
     }
 
+    public ModelPart clawPart() {
+        return clawBase;
+    }
+
     @Override
     public ModelPart root() {
         return root;
@@ -44,6 +48,11 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         final float hit = AshenArchitectEntity.IMPACT;
         final float end = AshenArchitectEntity.SWING;
         float t = entity.swingProgress(age - entity.tickCount);
+        // пока клешня летит на цепи, на руке её нет: рисует её рендерер там, где крюк
+        final boolean thrown = entity.clawThrown();
+        clawBase.visible = !thrown;
+        clawChain0.visible = !thrown;
+        clawChain1.visible = !thrown;
         final int state = entity.attackState();
         final float st = entity.stateTime(age - entity.tickCount);
         // насколько босс занят атакой: плавно гасит ходьбу и «дыхание»
@@ -215,6 +224,11 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         // сколько тиков осталось до конца атаки: волна по цепям успевает затухнуть
         float left = t > 0 ? end - t : coming;
         armChain0.xRot -= (armPitch + torsoPitch) * 0.9f;
+        // цепь клешни свисает вниз под действием тяжести, что бы ни делала рука
+        clawChain0.xRot -= (armPitch + torsoPitch) * 0.9f;
+        clawChain0.zRot -= armRoll * 0.9f;
+        clawChain1.xRot -= (armPitch + torsoPitch) * 0.1f;
+        swing(age, step, walk, since, left, 2.6f, 1, clawChain0, clawChain1);
         armChain0.zRot -= armRoll * 0.9f;
         shoulderChain0.xRot -= torsoPitch * 0.9f;
         swing(age, step, walk, since, left, 0.0f, 1, armChain0, armChain1, armChain2, armChain3, armChain4);

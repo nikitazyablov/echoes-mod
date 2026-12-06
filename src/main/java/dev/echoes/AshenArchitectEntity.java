@@ -111,6 +111,9 @@ public class AshenArchitectEntity extends Monster {
     private Vec3 hookDir = Vec3.ZERO;
     private Vec3 retractFrom = Vec3.ZERO;
     private int victimId = -1;
+    /** где клешня была на прошлом и на этом тике (клиент): чтобы летела плавно */
+    private Vec3 hookPrev = Vec3.ZERO;
+    private Vec3 hookCur = Vec3.ZERO;
     private float freeDamage;
     /** пока true, игрока можно снять с клешни */
     private boolean releasing;
@@ -185,6 +188,21 @@ public class AshenArchitectEntity extends Monster {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (STATE.equals(key)) stateTicks = 0;
+        if (HOOK.equals(key)) {
+            hookPrev = hookCur;
+            hookCur = hookPos();
+        }
+    }
+
+    /** клешня сейчас летит на цепи или держит жертву, а не висит на руке */
+    public boolean clawThrown() {
+        int state = attackState();
+        return state == STATE_FLIGHT || state == STATE_RETRACT || state == STATE_PULL
+                || (state == STATE_HOLD && stateTicks < HOLD_SMASH);
+    }
+
+    public Vec3 thrownClawPos(float partialTick) {
+        return hookPrev.lerp(hookCur, Mth.clamp(partialTick, 0, 1));
     }
 
     @Override
@@ -549,6 +567,7 @@ public class AshenArchitectEntity extends Monster {
 
     private void holdVictim() {
         aim(null, false);
+        if (getFirstPassenger() != null) setHook(getFirstPassenger().position().add(0, 1.0, 0));
         if (stateTicks == HOLD_SMASH) smashHead();
         if (stateTicks >= HOLD_LEN) {
             setState(STATE_IDLE);
