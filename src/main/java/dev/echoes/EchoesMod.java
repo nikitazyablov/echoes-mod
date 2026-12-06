@@ -139,6 +139,7 @@ public class EchoesMod {
         });
         bus.addListener(EchoesMod::fillTabs);
         EchoSwordItem.register();
+        dev.echoes.quest.QuestManager.init();
         NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onLogout);

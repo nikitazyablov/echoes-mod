@@ -1,0 +1,15 @@
+{
+  "title": "Ночная охота",
+  "description": "Тестовый квест: открывается после свиньи. Убийства всех игроков суммируются.",
+  "type": "side",
+  "auto": false,
+  "requires": [ "echoes:example_pig" ],
+  "objectives": [
+    { "type": "kill", "entity": "minecraft:zombie", "count": 5, "text": "Убей зомби" },
+    { "type": "flag", "key": "report", "text": "Расскажи о результате (тестовая цель, засчитывается командой)" }
+  ],
+  "rewards": {
+    "xp": 60,
+    "items": [ { "id": "minecraft:iron_ingot", "count": 8 } ]
+  }
+}
