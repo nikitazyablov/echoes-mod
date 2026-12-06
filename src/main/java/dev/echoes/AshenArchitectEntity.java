@@ -29,6 +29,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -51,6 +52,7 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
@@ -266,12 +268,61 @@ public class AshenArchitectEntity extends Monster {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.0, true));
+        goalSelector.addGoal(1, new CombatGoal());
         goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.7));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 20));
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    /**
+     * Держит цель: издалека идёт к ней, в зоне боя стоит и всегда смотрит на неё (не вертится вслед за маршрутом),
+     * вблизи бьёт молотом не чаще раза в 2,5 секунды.
+     */
+    private final class CombatGoal extends Goal {
+        private int meleeCd;
+
+        CombatGoal() {
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        @Override
+        public boolean canUse() {
+            LivingEntity target = getTarget();
+            return target != null && target.isAlive();
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void stop() {
+            getNavigation().stop();
+        }
+
+        @Override
+        public void tick() {
+            LivingEntity target = getTarget();
+            if (target == null || attacking()) return;
+            if (meleeCd > 0) meleeCd--;
+            double dist = target.position().subtract(position()).horizontalDistance();
+            if (dist > 9.5 || (dist > 4 && !hasLineOfSight(target))) {
+                getNavigation().moveTo(target, 1.0);
+                return;
+            }
+            getNavigation().stop();
+            float yaw = Mth.approachDegrees(getYRot(), yawTo(target), 6);
+            setYRot(yaw);
+            yBodyRot = yaw;
+            yHeadRot = yaw;
+            if (dist <= 7.2 && meleeCd == 0 && Math.abs(target.getY() - getY()) < 4) {
+                meleeCd = 50;
+                startSwing(0);
+            }
+        }
     }
 
     // ---------- состояние для модели и клиента ----------
@@ -491,7 +542,6 @@ public class AshenArchitectEntity extends Monster {
         if (cds[A_HOOK] == 0 && dist >= 7 && dist <= HOOK_RANGE - 2 && sight) w[A_HOOK] = 3;
         if (cds[A_BLAST] == 0 && dist >= 3 && dist <= 13 && sight) w[A_BLAST] = 3;
         if (phase >= 2 && cds[A_FISSURE] == 0 && dist >= 5) w[A_FISSURE] = 2;
-        if (phase >= 2 && cds[A_WALLS] == 0 && dist >= 6 && dist <= 22) w[A_WALLS] = 2;
         if (phase >= 2 && cds[A_SWEEP] == 0 && dist <= 9) w[A_SWEEP] = dist < 6 ? 5 : 3;
         if (phase >= 3 && cds[A_RAIN] == 0 && dist <= 30) w[A_RAIN] = 3;
         if (phase >= 3 && cds[A_COMBO] == 0 && dist >= 3 && dist <= 9) w[A_COMBO] = 3;
