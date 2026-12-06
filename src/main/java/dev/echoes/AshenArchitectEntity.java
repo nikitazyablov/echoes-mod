@@ -2,86 +2,151 @@ package dev.echoes;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
-import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
-import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 
-/** Пепельный Архитектор: бьёт молотом и хватает игрока клешнёй, чтобы ударить по голове. Фазы появятся позже. */
+/**
+ * Пепельный Архитектор. Три фазы (950, 600 и 250 HP).
+ * Атаки: удар кувалдой, хук (цепь с клешнёй, как у Пуджа: притягивает и бьёт по голове),
+ * огненные трещины, базальтовые стены, ударная волна по земле.
+ */
 public class AshenArchitectEntity extends Monster {
     /** длина замаха и тик, на котором молот касается пола */
     public static final int SWING = 40;
     public static final int IMPACT = 22;
     private static final byte SWING_EVENT = 70;
-    /** захват: вся длина, длина при промахе, тик хватания и тик удара по голове */
-    public static final int GRAB = 74;
-    public static final int GRAB_MISS = 34;
-    public static final int GRAB_CATCH = 14;
-    public static final int GRAB_SMASH = 52;
-    private static final byte GRAB_EVENT = 71;
-    private static final byte MISS_EVENT = 72;
-    private static final float GRAB_DAMAGE = 20;
-    private static final int GRAB_COOLDOWN = 20 * 12;
-    /** сколько урона должны нанести союзники, чтобы он выпустил игрока */
-    private static final float FREE_DAMAGE = 30;
 
-    // где держать игрока на тиках 14..52: {влево, вверх, вперёд}; посчитано из поз клешни
-    private static final float[][] HOLD = {
-            {0.33f, 1.91f, 5.48f}, {0.34f, 1.93f, 5.47f}, {0.35f, 1.98f, 5.45f}, {0.37f, 2.07f, 5.41f},
-            {0.39f, 2.19f, 5.37f}, {0.41f, 2.33f, 5.31f}, {0.44f, 2.52f, 5.25f}, {0.46f, 2.73f, 5.19f},
-            {0.49f, 2.96f, 5.13f}, {0.52f, 3.22f, 5.06f}, {0.54f, 3.49f, 5.00f}, {0.57f, 3.76f, 4.93f},
-            {0.60f, 4.02f, 4.87f}, {0.64f, 4.27f, 4.80f}, {0.67f, 4.50f, 4.74f}, {0.70f, 4.69f, 4.69f},
-            {0.73f, 4.84f, 4.64f}, {0.75f, 4.94f, 4.61f}, {0.75f, 4.98f, 4.60f}, {0.75f, 4.98f, 4.60f},
-            {0.75f, 5.01f, 4.60f}, {0.75f, 5.05f, 4.59f}, {0.75f, 5.10f, 4.59f}, {0.75f, 5.16f, 4.58f},
-            {0.75f, 5.22f, 4.57f}, {0.76f, 5.29f, 4.56f}, {0.76f, 5.36f, 4.56f}, {0.76f, 5.42f, 4.55f},
-            {0.76f, 5.48f, 4.54f}, {0.76f, 5.53f, 4.53f}, {0.76f, 5.57f, 4.52f}, {0.76f, 5.59f, 4.52f},
-            {0.76f, 5.60f, 4.52f}, {0.76f, 5.60f, 4.52f}, {0.76f, 5.56f, 4.53f}, {0.76f, 5.46f, 4.55f},
-            {0.75f, 5.27f, 4.58f}, {0.75f, 4.95f, 4.62f}, {0.75f, 4.46f, 4.65f},
-    };
+    public static final int STATE_IDLE = 0;
+    public static final int STATE_WINDUP = 1;
+    public static final int STATE_FLIGHT = 2;
+    public static final int STATE_RETRACT = 3;
+    public static final int STATE_PULL = 4;
+    public static final int STATE_HOLD = 5;
+    public static final int STATE_ROAR = 6;
+
+    public static final int WINDUP = 12;
+    public static final int RETRACT = 14;
+    /** захват: общая длина и тик удара по голове */
+    public static final int HOLD_LEN = 58;
+    public static final int HOLD_SMASH = 40;
+    public static final int ROAR_LEN = 70;
+    public static final int ROAR_SLAM = 40;
+
+    private static final double HOOK_SPEED = 1.3;
+    private static final double HOOK_RANGE = 26;
+    private static final double HOOK_RADIUS = 0.7;
+    private static final int FISSURE_DELAY = 28;
+    private static final int WALL_LIFE = 20 * 8;
+    private static final float FREE_DAMAGE = 30;
+    private static final float[] PHASE_HP = {0, 600, 250};
+
+    private static final EntityDataAccessor<Integer> STATE =
+            SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> PHASE =
+            SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Vector3f> HOOK =
+            SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.VECTOR3);
+
+    private static final DustParticleOptions CHAIN_DUST = new DustParticleOptions(new Vector3f(0.3f, 0.29f, 0.32f), 1.5f);
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             Component.translatable("entity.echoes.ashen_architect"),
             BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
+
     private int swingTicks;
+    private int swingKind;
     /** куда смотрит замах: после начала удара босс больше не крутится */
     private float swingYaw;
 
-    private int grabTicks;
-    private boolean grabMissed;
-    private int grabCooldown = 20 * 6;
+    /** тиков в текущем состоянии хука/рыка (считают и сервер, и клиент) */
+    private int stateTicks;
+    private Vec3 hookDir = Vec3.ZERO;
+    private Vec3 retractFrom = Vec3.ZERO;
     private int victimId = -1;
     private float freeDamage;
     /** пока true, игрока можно снять с клешни */
     private boolean releasing;
+
+    private int hookCd = 20 * 5;
+    private int fissureCd = 20 * 9;
+    private int wallsCd = 20 * 12;
+
+    private final List<Fissure> fissures = new ArrayList<>();
+    private final List<Wall> walls = new ArrayList<>();
+    private Vec3 ringOrigin = Vec3.ZERO;
+    private int ringAge = -1;
+    private final Set<Integer> ringHit = new HashSet<>();
+
+    private static final class Fissure {
+        final Vec3 from;
+        final Vec3 dir;
+        final double length;
+        int age;
+
+        Fissure(Vec3 from, Vec3 dir, double length) {
+            this.from = from;
+            this.dir = dir;
+            this.length = length;
+        }
+    }
+
+    private static final class Wall {
+        final List<BlockPos> blocks;
+        int ticks;
+
+        Wall(List<BlockPos> blocks, int ticks) {
+            this.blocks = blocks;
+            this.ticks = ticks;
+        }
+    }
 
     public AshenArchitectEntity(EntityType<? extends AshenArchitectEntity> type, Level level) {
         super(type, level);
@@ -106,6 +171,20 @@ public class AshenArchitectEntity extends Monster {
                 if (lag > 8) mob.setSpeed(mob.getSpeed() * Mth.clamp(1 - lag / 60f, 0.15f, 1f));
             }
         };
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(STATE, STATE_IDLE);
+        builder.define(PHASE, 1);
+        builder.define(HOOK, new Vector3f());
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (STATE.equals(key)) stateTicks = 0;
     }
 
     @Override
@@ -139,36 +218,112 @@ public class AshenArchitectEntity extends Monster {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
+    // ---------- состояние для модели и клиента ----------
+
+    public int attackState() {
+        return entityData.get(STATE);
+    }
+
+    public int phase() {
+        return entityData.get(PHASE);
+    }
+
+    /** Сколько тиков прошло в текущем состоянии хука или рыка. */
+    public float stateTime(float partialTick) {
+        return attackState() == STATE_IDLE ? 0 : stateTicks + partialTick;
+    }
+
     /** Сколько тиков прошло с начала замаха; 0, если босс не бьёт. */
     public float swingProgress(float partialTick) {
         return swingTicks > 0 ? SWING - swingTicks + partialTick : 0;
     }
 
+    private void setState(int state) {
+        stateTicks = 0;
+        entityData.set(STATE, state);
+    }
+
+    private boolean attacking() {
+        return swingTicks > 0 || attackState() != STATE_IDLE;
+    }
+
+    public boolean isReleasing() {
+        return releasing;
+    }
+
+    /** игрок сейчас висит перед лицом: клиент разворачивает ему камеру к лицу босса */
+    public boolean isHolding() {
+        return attackState() == STATE_HOLD && stateTicks < HOLD_SMASH;
+    }
+
+    private static float smooth(float u) {
+        u = Mth.clamp(u, 0, 1);
+        return u * u * (3 - 2 * u);
+    }
+
+    private float holdBlend() {
+        return smooth(stateTicks / 16.0f);
+    }
+
+    private Vec3 local(double left, double up, double forward) {
+        Vec3 f = Vec3.directionFromRotation(0, yBodyRot);
+        Vec3 l = new Vec3(f.z, 0, -f.x);
+        return position().add(l.scale(left)).add(0, up, 0).add(f.scale(forward));
+    }
+
+    /** откуда цепь выходит из клешни (посчитано по позам модели) */
+    public Vec3 chainStart() {
+        if (attackState() == STATE_HOLD) {
+            float b = holdBlend();
+            return local(1.3, Mth.lerp(b, 6.3f, 4.6f), Mth.lerp(b, 3.4f, 3.8f));
+        }
+        return local(1.3, 6.3, 3.4);
+    }
+
+    /** где у босса лицо (центр головы) */
+    public Vec3 facePoint() {
+        float b = holdBlend();
+        return local(0, Mth.lerp(b, 8.04f, 6.04f), Mth.lerp(b, 2.59f, 3.69f));
+    }
+
+    /** где держать игрока: поднимает с земли к лицу и держит перед ним */
+    private Vec3 holdPoint(int ticks) {
+        float b = smooth(ticks / 16.0f);
+        return local(0, Mth.lerp(b, 0.0f, 2.85f), Mth.lerp(b, 5.8f, 5.3f));
+    }
+
+    private static boolean canGrab(Player player) {
+        return player.isAlive() && !player.isCreative() && !player.isSpectator() && !player.isPassenger();
+    }
+
+    // ---------- удар молотом ----------
+
     /** Урон не мгновенный: сначала замах, чтобы удар можно было увидеть и отойти. */
     @Override
     public boolean doHurtTarget(Entity target) {
-        if (!attacking()) {
-            swingTicks = SWING;
-            swingYaw = yBodyRot;
-            level().broadcastEntityEvent(this, SWING_EVENT);
-            playSound(SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 3.0f, 0.5f);
-        }
+        if (!attacking()) startSwing(0);
         return false;
+    }
+
+    /** kind: 0 обычный удар, 1 огненные трещины, 2 базальтовые стены */
+    private void startSwing(int kind) {
+        swingTicks = SWING;
+        swingKind = kind;
+        swingYaw = yBodyRot;
+        level().broadcastEntityEvent(this, SWING_EVENT);
+        playSound(SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 3.0f, 0.5f);
     }
 
     @Override
     public void handleEntityEvent(byte id) {
-        if (id == SWING_EVENT) {
-            swingTicks = SWING;
-        } else if (id == GRAB_EVENT) {
-            grabTicks = GRAB;
-            grabMissed = false;
-        } else if (id == MISS_EVENT) {
-            grabMissed = true;
-            grabTicks = GRAB_MISS - GRAB_CATCH;
-        } else {
-            super.handleEntityEvent(id);
-        }
+        if (id == SWING_EVENT) swingTicks = SWING;
+        else super.handleEntityEvent(id);
+    }
+
+    @Override
+    public boolean isWithinMeleeAttackRange(LivingEntity target) {
+        Vec3 to = target.position().subtract(position());
+        return to.horizontalDistance() < 7.5 && Math.abs(to.y) < 4;
     }
 
     @Override
@@ -179,13 +334,18 @@ public class AshenArchitectEntity extends Monster {
             if (!level().isClientSide) aim(getTarget(), SWING - swingTicks < IMPACT - 8);
             swingTicks--;
         }
-        if (grabTicks > 0 && isAlive()) {
-            if (!level().isClientSide) grabStep();
-            grabTicks--;
-        } else if (!level().isClientSide && !getPassengers().isEmpty()) {
-            release();
+        if (!level().isClientSide && isAlive()) {
+            if (attackState() != STATE_IDLE) stateTick();
+            else if (!getPassengers().isEmpty()) release();
+            tickFissures();
+            tickRing();
+            tickWalls();
         }
-        if (level().isClientSide && isAlive()) smoke();
+        if (attackState() != STATE_IDLE) stateTicks++;
+        if (level().isClientSide && isAlive()) {
+            smoke();
+            drawChain();
+        }
     }
 
     /** в начале атаки доворачивается за целью, потом направление зафиксировано */
@@ -201,10 +361,6 @@ public class AshenArchitectEntity extends Monster {
         return (float) (Mth.atan2(target.getZ() - getZ(), target.getX() - getX()) * Mth.RAD_TO_DEG) - 90;
     }
 
-    private boolean attacking() {
-        return swingTicks > 0 || grabTicks > 0;
-    }
-
     /** во время атаки корпус смотрит ровно туда же, куда и сервер, иначе клешня и игрок разъедутся */
     @Override
     protected float tickHeadTurn(float yRot, float animStep) {
@@ -216,88 +372,203 @@ public class AshenArchitectEntity extends Monster {
         return super.tickHeadTurn(yRot, animStep);
     }
 
-    // ---------- захват ----------
-
-    /** Сколько тиков прошло с начала захвата; 0, если босс не хватает. */
-    public float grabProgress(float partialTick) {
-        if (grabTicks <= 0) return 0;
-        return (grabMissed ? GRAB_MISS : GRAB) - grabTicks + partialTick;
-    }
-
-    public boolean grabMissed() {
-        return grabMissed;
-    }
-
-    public boolean isReleasing() {
-        return releasing;
-    }
-
-    private static boolean canGrab(Player player) {
-        return player.isAlive() && !player.isCreative() && !player.isSpectator() && !player.isPassenger();
-    }
-
-    private void tryStartGrab() {
-        if (grabCooldown > 0) {
-            grabCooldown--;
-            return;
-        }
-        if (attacking() || getTarget() == null) return;
-        List<Player> near = level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(7.0),
-                p -> canGrab(p) && distanceToSqr(p) < 81 && hasLineOfSight(p));
-        if (near.isEmpty()) return;
-        Player victim = near.get(random.nextInt(near.size()));
-        victimId = victim.getId();
-        grabTicks = GRAB;
-        grabMissed = false;
-        freeDamage = 0;
-        swingYaw = yBodyRot;
-        level().broadcastEntityEvent(this, GRAB_EVENT);
-        playSound(SoundEvents.CHAIN_BREAK, 3.0f, 0.5f);
-    }
-
-    private void grabStep() {
-        int t = GRAB - grabTicks;
-        if (grabMissed) {
-            aim(null, false);
-            return;
-        }
-        Entity victim = level().getEntity(victimId);
-        aim(victim, t < GRAB_CATCH - 4);
-        if (t == GRAB_CATCH) {
-            if (victim instanceof Player player && canGrab(player) && inReach(player) && player.startRiding(this, true)) {
-                playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.5f);
-                playSound(SoundEvents.IRON_GOLEM_ATTACK, 2.0f, 0.5f);
-            } else {
-                grabMissed = true;
-                grabTicks = GRAB_MISS - GRAB_CATCH;
-                grabCooldown = GRAB_COOLDOWN / 2;
-                level().broadcastEntityEvent(this, MISS_EVENT);
-            }
-        } else if (t == GRAB_SMASH) {
-            smashHead();
-        }
-        if (t == GRAB - 1) grabCooldown = GRAB_COOLDOWN;
-    }
-
-    /** клешня достаёт только перед собой: отбежал или ушёл вбок — промах */
-    private boolean inReach(Entity target) {
+    private void slam() {
+        ServerLevel level = (ServerLevel) level();
         Vec3 forward = Vec3.directionFromRotation(0, yBodyRot);
-        Vec3 left = new Vec3(forward.z, 0, -forward.x);
-        Vec3 to = target.position().subtract(position());
-        double ahead = to.dot(forward);
-        double side = to.dot(left);
-        return ahead > 0 && ahead < 7.5 && Math.abs(side - 0.4) < 2.4 && Math.abs(to.y) < 3.5;
+        // боёк падает чуть правее и в 6 блоках впереди
+        Vec3 point = position().add(forward.scale(5.9)).add(new Vec3(-forward.z, 0, forward.x).scale(0.8));
+        BlockState floor = level.getBlockState(BlockPos.containing(point.x, getY() - 0.5, point.z));
+        if (floor.isAir()) floor = Blocks.BLACKSTONE.defaultBlockState();
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor),
+                point.x, getY() + 0.2, point.z, 60, 1.2, 0.2, 1.2, 0.15);
+        level.sendParticles(ParticleTypes.LAVA, point.x, getY() + 0.3, point.z, 12, 0.8, 0.1, 0.8, 0);
+        playSound(SoundEvents.ANVIL_LAND, 2.0f, 0.5f);
+
+        if (swingKind == 1) {
+            castFissures(point);
+            return;
+        }
+        if (swingKind == 2) {
+            castWalls();
+            return;
+        }
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                getBoundingBox().inflate(8.0, 3.0, 8.0), e -> e != this && e.isAlive())) {
+            // достаётся всем у бойка и тем, кто прижался спереди под рукоятью
+            Vec3 to = victim.position().subtract(position());
+            boolean close = to.horizontalDistance() < 4.0 && to.dot(forward) > 0;
+            if (!close && victim.position().subtract(point).horizontalDistance() > 3.5) continue;
+            if (victim.hurt(damageSources().mobAttack(this), (float) getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+                victim.push(forward.x * 0.8, 0.55, forward.z * 0.8);
+                victim.hurtMarked = true;
+            }
+        }
+        // со второй фазы от удара по земле расходится волна: её перепрыгивают
+        if (phase() >= 2) {
+            ringOrigin = point;
+            ringAge = 0;
+            ringHit.clear();
+        }
+    }
+
+    // ---------- хук ----------
+
+    private void scheduleAttacks() {
+        if (hookCd > 0) hookCd--;
+        if (fissureCd > 0) fissureCd--;
+        if (wallsCd > 0) wallsCd--;
+        LivingEntity target = getTarget();
+        if (target == null || !target.isAlive() || attacking() || !isAlive()) return;
+        double dist = target.position().subtract(position()).horizontalDistance();
+        int phase = phase();
+        if (phase >= 2 && fissureCd == 0 && dist >= 5) {
+            fissureCd = 20 * (phase == 2 ? 15 : 10);
+            startSwing(1);
+        } else if (phase >= 2 && wallsCd == 0 && dist >= 6 && dist <= 22) {
+            wallsCd = 20 * (phase == 2 ? 28 : 18);
+            startSwing(2);
+        } else if (hookCd == 0 && dist >= 7 && dist <= HOOK_RANGE - 2 && hasLineOfSight(target)) {
+            hookCd = 20 * (phase == 1 ? 10 : phase == 2 ? 8 : 6);
+            victimId = target.getId();
+            swingYaw = yBodyRot;
+            setState(STATE_WINDUP);
+            playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.5f);
+        }
+    }
+
+    private void stateTick() {
+        switch (attackState()) {
+            case STATE_WINDUP -> {
+                aim(level().getEntity(victimId), stateTicks < WINDUP - 4);
+                if (stateTicks >= WINDUP) launchHook();
+            }
+            case STATE_FLIGHT -> {
+                aim(null, false);
+                flyHook();
+            }
+            case STATE_RETRACT -> {
+                aim(null, false);
+                float u = smooth(stateTicks / (float) RETRACT);
+                setHook(retractFrom.lerp(chainStart(), u));
+                if (stateTicks >= RETRACT) setState(STATE_IDLE);
+            }
+            case STATE_PULL -> pullVictim();
+            case STATE_HOLD -> holdVictim();
+            case STATE_ROAR -> roarTick();
+            default -> {
+            }
+        }
+    }
+
+    private void setHook(Vec3 pos) {
+        entityData.set(HOOK, pos.toVector3f());
+    }
+
+    private Vec3 hookPos() {
+        Vector3f h = entityData.get(HOOK);
+        return new Vec3(h.x, h.y, h.z);
+    }
+
+    private void launchHook() {
+        Entity victim = level().getEntity(victimId);
+        Vec3 start = chainStart();
+        Vec3 dir = Vec3.directionFromRotation(0, yBodyRot);
+        if (victim != null) {
+            dir = victim.position().add(0, 1.0, 0).subtract(start).normalize();
+            dir = new Vec3(dir.x, Mth.clamp(dir.y, -0.3, 0.3), dir.z).normalize();
+        }
+        hookDir = dir;
+        setHook(start);
+        setState(STATE_FLIGHT);
+        playSound(SoundEvents.CHAIN_BREAK, 3.0f, 0.6f);
+        playSound(SoundEvents.CROSSBOW_SHOOT, 2.0f, 0.5f);
+    }
+
+    private void startRetract() {
+        retractFrom = hookPos();
+        setState(STATE_RETRACT);
+    }
+
+    private void flyHook() {
+        Vec3 prev = hookPos();
+        Vec3 next = prev.add(hookDir.scale(HOOK_SPEED));
+        BlockHitResult hit = level().clip(new ClipContext(prev, next, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, this));
+        if (hit.getType() != HitResult.Type.MISS) {
+            setHook(hit.getLocation());
+            playSound(SoundEvents.CHAIN_HIT, 3.0f, 0.7f);
+            startRetract();
+            return;
+        }
+        setHook(next);
+        AABB sweep = new AABB(prev, next).inflate(HOOK_RADIUS + 1.0);
+        for (Player p : level().getEntitiesOfClass(Player.class, sweep, AshenArchitectEntity::canGrab)) {
+            AABB box = p.getBoundingBox().inflate(HOOK_RADIUS);
+            if (box.contains(next) || box.clip(prev, next).isPresent()) {
+                victimId = p.getId();
+                setState(STATE_PULL);
+                playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.4f);
+                playSound(SoundEvents.IRON_GOLEM_ATTACK, 3.0f, 0.5f);
+                return;
+            }
+        }
+        if (next.distanceTo(chainStart()) > HOOK_RANGE) startRetract();
+    }
+
+    /** крюк зацепил: тащит жертву к себе; зацепиться за что-то на пути — оторвался */
+    private void pullVictim() {
+        Entity victim = level().getEntity(victimId);
+        if (!(victim instanceof Player player) || !canGrab(player)) {
+            startRetract();
+            return;
+        }
+        aim(player, true);
+        setHook(player.position().add(0, 1.0, 0));
+        Vec3 target = holdPoint(0);
+        Vec3 to = target.subtract(player.position());
+        double dist = to.length();
+        if (dist < 1.4) {
+            if (player.startRiding(this, true)) {
+                playSound(SoundEvents.IRON_GOLEM_ATTACK, 3.0f, 0.5f);
+                freeDamage = 0;
+                setState(STATE_HOLD);
+            } else {
+                startRetract();
+            }
+            return;
+        }
+        if (stateTicks > 60) {
+            startRetract();
+            return;
+        }
+        Vec3 pull = to.scale(1.0 / dist).scale(Math.min(1.7, dist));
+        player.setDeltaMovement(pull.x, pull.y + 0.08, pull.z);
+        player.hurtMarked = true;
+        player.fallDistance = 0;
+    }
+
+    private void holdVictim() {
+        aim(null, false);
+        if (stateTicks == HOLD_SMASH) smashHead();
+        if (stateTicks >= HOLD_LEN) {
+            setState(STATE_IDLE);
+            hookCd = Math.max(hookCd, 20 * 3);
+        }
+    }
+
+    private float smashDamage() {
+        return 20 + 4 * (phase() - 1);
     }
 
     private void smashHead() {
         playSound(SoundEvents.ANVIL_LAND, 3.0f, 0.6f);
-        if (!(getFirstPassenger() instanceof LivingEntity victim)) return; // вырвали из клешни — бьёт мимо
+        if (!(getFirstPassenger() instanceof LivingEntity victim)) return; // вырвали из клешни: бьёт мимо
         Vec3 forward = Vec3.directionFromRotation(0, yBodyRot);
         ServerLevel level = (ServerLevel) level();
         level.sendParticles(ParticleTypes.CRIT, victim.getX(), victim.getY() + 1.8, victim.getZ(), 40, 0.4, 0.2, 0.4, 0.6);
         level.sendParticles(ParticleTypes.LAVA, victim.getX(), victim.getY() + 1.8, victim.getZ(), 10, 0.3, 0.1, 0.3, 0);
         release();
-        if (victim.hurt(damageSources().mobAttack(this), GRAB_DAMAGE)) {
+        if (victim.hurt(damageSources().mobAttack(this), smashDamage())) {
             victim.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100), this);
         }
         victim.setDeltaMovement(forward.x * 0.9, 0.15, forward.z * 0.9);
@@ -312,15 +583,11 @@ public class AshenArchitectEntity extends Monster {
 
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction move) {
-        int index = Mth.clamp((grabMissed ? 0 : GRAB - grabTicks) - GRAB_CATCH, 0, HOLD.length - 1);
-        float[] at = HOLD[index];
-        Vec3 forward = Vec3.directionFromRotation(0, yBodyRot);
-        Vec3 left = new Vec3(forward.z, 0, -forward.x);
-        Vec3 point = position().add(left.scale(at[0])).add(0, at[1], 0).add(forward.scale(at[2]));
+        Vec3 point = holdPoint(attackState() == STATE_HOLD ? stateTicks : 0);
         move.accept(passenger, point.x, point.y, point.z);
     }
 
-    /** игрок висит в клешне, а не сидит верхом */
+    /** игрок висит на цепи, а не сидит верхом */
     @Override
     public boolean shouldRiderSit() {
         return false;
@@ -337,58 +604,298 @@ public class AshenArchitectEntity extends Monster {
         return passenger.position();
     }
 
+    // ---------- рёв и фазы ----------
+
+    private void startRoar(int newPhase) {
+        swingTicks = 0;
+        release();
+        fissures.clear();
+        ringAge = -1;
+        setPhase(newPhase);
+        setState(STATE_ROAR);
+        swingYaw = yBodyRot;
+        hookCd = 20 * 6;
+        fissureCd = 20 * 7;
+        wallsCd = 20 * 12;
+        playSound(SoundEvents.WARDEN_ROAR, 5.0f, 0.5f);
+    }
+
+    private void roarTick() {
+        aim(null, false);
+        if (stateTicks == ROAR_SLAM) {
+            ServerLevel level = (ServerLevel) level();
+            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 0.5, getZ(), 1, 0, 0, 0, 0);
+            level.sendParticles(ParticleTypes.LAVA, getX(), getY() + 0.5, getZ(), 40, 4.0, 0.2, 4.0, 0);
+            playSound(SoundEvents.DRAGON_FIREBALL_EXPLODE, 5.0f, 0.5f);
+            for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                    getBoundingBox().inflate(16, 4, 16), e -> e != this && e.isAlive())) {
+                Vec3 away = victim.position().subtract(position());
+                Vec3 push = new Vec3(away.x, 0, away.z).normalize();
+                victim.hurt(damageSources().mobAttack(this), 10);
+                victim.push(push.x * 1.8, 0.6, push.z * 1.8);
+                victim.hurtMarked = true;
+            }
+        }
+        if (stateTicks >= ROAR_LEN) setState(STATE_IDLE);
+    }
+
+    private void setPhase(int phase) {
+        entityData.set(PHASE, phase);
+        bossBar.setColor(phase == 1 ? BossEvent.BossBarColor.RED
+                : phase == 2 ? BossEvent.BossBarColor.YELLOW : BossEvent.BossBarColor.PURPLE);
+        AttributeModifier rage = new AttributeModifier(EchoesMod.id("architect_rage"), 0.25,
+                AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        if (phase >= 3) {
+            getAttribute(Attributes.MOVEMENT_SPEED).addOrReplacePermanentModifier(rage);
+            getAttribute(Attributes.ATTACK_DAMAGE).addOrReplacePermanentModifier(rage);
+        }
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (attackState() == STATE_ROAR && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         float before = getHealth();
         boolean hurt = super.hurt(source, amount);
+        if (!hurt || level().isClientSide) return hurt;
         Entity held = getFirstPassenger();
-        if (hurt && !level().isClientSide && held != null
-                && source.getEntity() instanceof Player helper && helper != held) {
+        if (held != null && source.getEntity() instanceof Player helper && helper != held) {
             freeDamage += before - getHealth();
             if (freeDamage >= FREE_DAMAGE) {
                 release();
                 playSound(SoundEvents.CHAIN_BREAK, 3.0f, 0.8f);
             }
         }
+        int phase = phase();
+        if (isAlive() && phase < 3 && getHealth() <= PHASE_HP[phase]) startRoar(phase + 1);
         return hurt;
     }
 
     @Override
     public void die(DamageSource source) {
-        if (!level().isClientSide) release();
+        if (!level().isClientSide) {
+            release();
+            clearWalls();
+        }
         super.die(source);
     }
 
-    // ---------- удар молотом ----------
-
     @Override
-    public boolean isWithinMeleeAttackRange(LivingEntity target) {
-        Vec3 to = target.position().subtract(position());
-        return to.horizontalDistance() < 7.5 && Math.abs(to.y) < 4;
+    public void remove(Entity.RemovalReason reason) {
+        if (!level().isClientSide && reason.shouldDestroy()) clearWalls();
+        super.remove(reason);
     }
 
-    private void slam() {
-        ServerLevel level = (ServerLevel) level();
-        Vec3 forward = Vec3.directionFromRotation(0, yBodyRot);
-        // боёк падает чуть правее и в 6 блоках впереди
-        Vec3 point = position().add(forward.scale(5.9)).add(new Vec3(-forward.z, 0, forward.x).scale(0.8));
-        BlockState floor = level.getBlockState(BlockPos.containing(point.x, getY() - 0.5, point.z));
-        if (floor.isAir()) floor = Blocks.BLACKSTONE.defaultBlockState();
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor),
-                point.x, getY() + 0.2, point.z, 60, 1.2, 0.2, 1.2, 0.15);
-        level.sendParticles(ParticleTypes.LAVA, point.x, getY() + 0.3, point.z, 12, 0.8, 0.1, 0.8, 0);
-        playSound(SoundEvents.ANVIL_LAND, 2.0f, 0.5f);
+    // ---------- огненные трещины ----------
 
+    private void castFissures(Vec3 origin) {
+        List<Player> targets = new ArrayList<>(level().getEntitiesOfClass(Player.class,
+                getBoundingBox().inflate(32), p -> p.isAlive() && !p.isSpectator()));
+        targets.sort((a, b) -> Double.compare(a.distanceToSqr(this), b.distanceToSqr(this)));
+        int lines = phase() == 2 ? 3 : 5;
+        Vec3 from = new Vec3(origin.x, getY(), origin.z);
+        for (int i = 0; i < lines; i++) {
+            Vec3 dir;
+            double length = 22;
+            if (i < targets.size()) {
+                Vec3 to = targets.get(i).position().subtract(from);
+                dir = new Vec3(to.x, 0, to.z).normalize();
+                length = Math.min(24, to.horizontalDistance() + 4);
+            } else {
+                double angle = random.nextDouble() * Math.PI * 2;
+                dir = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            }
+            fissures.add(new Fissure(from, dir, length));
+        }
+        playSound(SoundEvents.LAVA_POP, 3.0f, 0.5f);
+    }
+
+    private void tickFissures() {
+        if (fissures.isEmpty()) return;
+        ServerLevel level = (ServerLevel) level();
+        for (Iterator<Fissure> it = fissures.iterator(); it.hasNext(); ) {
+            Fissure f = it.next();
+            if (f.age < FISSURE_DELAY) {
+                if (f.age % 2 == 0) {
+                    for (double d = 1; d < f.length; d += 1.0) {
+                        Vec3 p = f.from.add(f.dir.scale(d));
+                        level.sendParticles(ParticleTypes.SMALL_FLAME, p.x, f.from.y + 0.1, p.z, 1, 0.15, 0, 0.15, 0.0);
+                        if (f.age % 6 == 0) {
+                            level.sendParticles(ParticleTypes.LARGE_SMOKE, p.x, f.from.y + 0.2, p.z, 1, 0.1, 0.1, 0.1, 0.01);
+                        }
+                    }
+                }
+            } else if (f.age == FISSURE_DELAY) {
+                for (double d = 1; d < f.length; d += 1.0) {
+                    Vec3 p = f.from.add(f.dir.scale(d));
+                    level.sendParticles(ParticleTypes.LAVA, p.x, f.from.y + 0.3, p.z, 3, 0.4, 0.2, 0.4, 0);
+                    level.sendParticles(ParticleTypes.FLAME, p.x, f.from.y + 0.5, p.z, 8, 0.3, 1.0, 0.3, 0.05);
+                }
+                level.playSound(null, f.from.x + f.dir.x * f.length / 2, f.from.y, f.from.z + f.dir.z * f.length / 2,
+                        SoundEvents.DRAGON_FIREBALL_EXPLODE, net.minecraft.sounds.SoundSource.HOSTILE, 3.0f, 0.8f);
+                for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                        new AABB(f.from, f.from.add(f.dir.scale(f.length))).inflate(2.5, 3.0, 2.5),
+                        e -> e != this && e.isAlive())) {
+                    if (Math.abs(victim.getY() - f.from.y) > 3.5) continue;
+                    if (distanceToSegment(victim.position(), f.from, f.dir, f.length) > 1.7) continue;
+                    if (victim.hurt(damageSources().mobAttack(this), 12)) {
+                        victim.igniteForSeconds(5);
+                        victim.push(0, 0.8, 0);
+                        victim.hurtMarked = true;
+                    }
+                }
+            }
+            if (++f.age > FISSURE_DELAY + 4) it.remove();
+        }
+    }
+
+    private static double distanceToSegment(Vec3 p, Vec3 from, Vec3 dir, double length) {
+        Vec3 to = p.subtract(from);
+        double along = Mth.clamp(to.x * dir.x + to.z * dir.z, 0, length);
+        double dx = to.x - dir.x * along;
+        double dz = to.z - dir.z * along;
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    // ---------- ударная волна по земле ----------
+
+    private void tickRing() {
+        if (ringAge < 0) return;
+        ServerLevel level = (ServerLevel) level();
+        double r = 2.5 + ringAge * 1.15;
+        int points = (int) (r * 3);
+        for (int i = 0; i < points; i++) {
+            double a = Math.PI * 2 * i / points;
+            double x = ringOrigin.x + Math.cos(a) * r;
+            double z = ringOrigin.z + Math.sin(a) * r;
+            level.sendParticles(ParticleTypes.POOF, x, getY() + 0.2, z, 1, 0.05, 0.05, 0.05, 0.02);
+            if (phase() >= 3 && i % 3 == 0) level.sendParticles(ParticleTypes.FLAME, x, getY() + 0.3, z, 1, 0.1, 0.1, 0.1, 0.01);
+        }
+        float damage = phase() == 2 ? 10 : 14;
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
-                getBoundingBox().inflate(8.0, 3.0, 8.0), e -> e != this && e.isAlive())) {
-            // достаётся всем у бойка и тем, кто прижался спереди под рукоятью
-            Vec3 to = victim.position().subtract(position());
-            boolean close = to.horizontalDistance() < 4.0 && to.dot(forward) > 0;
-            if (!close && victim.position().subtract(point).horizontalDistance() > 3.5) continue;
-            if (victim.hurt(damageSources().mobAttack(this), (float) getAttributeValue(Attributes.ATTACK_DAMAGE))) {
-                victim.push(forward.x * 0.8, 0.55, forward.z * 0.8);
+                new AABB(ringOrigin, ringOrigin).inflate(r + 2, 3, r + 2), e -> e != this && e.isAlive())) {
+            double dist = victim.position().subtract(ringOrigin).horizontalDistance();
+            if (Math.abs(dist - r) > 1.4 || !victim.onGround() || ringHit.contains(victim.getId())) continue;
+            ringHit.add(victim.getId());
+            if (victim.hurt(damageSources().mobAttack(this), damage)) {
+                Vec3 away = victim.position().subtract(ringOrigin);
+                Vec3 push = new Vec3(away.x, 0, away.z).normalize();
+                victim.push(push.x * 0.9, 0.45, push.z * 0.9);
                 victim.hurtMarked = true;
             }
+        }
+        if (++ringAge > 12) ringAge = -1;
+    }
+
+    // ---------- базальтовые стены ----------
+
+    private void castWalls() {
+        ServerLevel level = (ServerLevel) level();
+        List<Player> targets = level.getEntitiesOfClass(Player.class, getBoundingBox().inflate(24),
+                p -> p.isAlive() && !p.isSpectator() && distanceToSqr(p) > 36);
+        int count = Math.min(targets.size(), phase());
+        for (int i = 0; i < count; i++) {
+            Player target = targets.get(random.nextInt(targets.size()));
+            Vec3 toBoss = position().subtract(target.position());
+            Vec3 dir = new Vec3(toBoss.x, 0, toBoss.z).normalize();
+            Vec3 tangent = new Vec3(-dir.z, 0, dir.x);
+            Vec3 center = target.position().add(dir.scale(3.0));
+            List<BlockPos> placed = new ArrayList<>();
+            for (int w = -2; w <= 2; w++) {
+                Vec3 column = center.add(tangent.scale(w));
+                BlockPos base = BlockPos.containing(column.x, target.getY(), column.z);
+                if (!level.getBlockState(base.below()).isFaceSturdy(level, base.below(), net.minecraft.core.Direction.UP)) continue;
+                for (int h = 0; h < 4; h++) {
+                    BlockPos pos = base.above(h);
+                    BlockState old = level.getBlockState(pos);
+                    if (!(old.isAir() || old.canBeReplaced()) || !old.getFluidState().isEmpty()) break;
+                    if (!level.getEntitiesOfClass(LivingEntity.class, new AABB(pos)).isEmpty()) break;
+                    level.setBlockAndUpdate(pos, h == 3 ? Blocks.BASALT.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState());
+                    placed.add(pos);
+                }
+            }
+            if (!placed.isEmpty()) {
+                walls.add(new Wall(placed, WALL_LIFE));
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.BLACKSTONE.defaultBlockState()),
+                        center.x, target.getY() + 1.5, center.z, 50, 2.0, 1.5, 0.4, 0.1);
+                level.playSound(null, center.x, target.getY(), center.z, SoundEvents.ANVIL_LAND,
+                        net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 0.4f);
+            }
+        }
+    }
+
+    private void tickWalls() {
+        for (Iterator<Wall> it = walls.iterator(); it.hasNext(); ) {
+            Wall wall = it.next();
+            if (--wall.ticks <= 0) {
+                removeWall(wall);
+                it.remove();
+            }
+        }
+    }
+
+    private void removeWall(Wall wall) {
+        ServerLevel level = (ServerLevel) level();
+        for (BlockPos pos : wall.blocks) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(Blocks.BLACKSTONE) || state.is(Blocks.BASALT)) level.destroyBlock(pos, false);
+        }
+    }
+
+    private void clearWalls() {
+        for (Wall wall : walls) removeWall(wall);
+        walls.clear();
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("Phase", phase());
+        ListTag list = new ListTag();
+        for (Wall wall : walls) {
+            CompoundTag entry = new CompoundTag();
+            entry.putInt("Ticks", wall.ticks);
+            entry.putLongArray("Blocks", wall.blocks.stream().mapToLong(BlockPos::asLong).toArray());
+            list.add(entry);
+        }
+        tag.put("Walls", list);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("Phase")) setPhase(Math.max(1, Math.min(3, tag.getInt("Phase"))));
+        walls.clear();
+        for (Tag raw : tag.getList("Walls", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) raw;
+            List<BlockPos> blocks = new ArrayList<>();
+            for (long packed : entry.getLongArray("Blocks")) blocks.add(BlockPos.of(packed));
+            walls.add(new Wall(blocks, entry.getInt("Ticks")));
+        }
+    }
+
+    // ---------- эффекты ----------
+
+    /** цепь от клешни до крюка (или до жертвы) рисует клиент частицами, сеть не грузит */
+    private void drawChain() {
+        int state = attackState();
+        Vec3 start = chainStart();
+        Vec3 end;
+        if (state == STATE_FLIGHT || state == STATE_RETRACT || state == STATE_PULL) {
+            end = hookPos();
+        } else if (state == STATE_HOLD && stateTicks < HOLD_SMASH && getFirstPassenger() != null) {
+            end = getFirstPassenger().position().add(0, 1.0, 0);
+        } else {
+            return;
+        }
+        double length = start.distanceTo(end);
+        int links = (int) (length / 0.4);
+        for (int i = 0; i <= links; i++) {
+            Vec3 p = start.lerp(end, links == 0 ? 0 : i / (double) links);
+            level().addParticle(CHAIN_DUST, p.x, p.y, p.z, 0, 0, 0);
+        }
+        if (state != STATE_HOLD) {
+            level().addParticle(ParticleTypes.FLAME, end.x, end.y, end.z, 0, 0.02, 0);
+            level().addParticle(ParticleTypes.LARGE_SMOKE, end.x, end.y, end.z, 0, 0.02, 0);
         }
     }
 
@@ -402,19 +909,23 @@ public class AshenArchitectEntity extends Monster {
         }
         if (random.nextInt(5) == 0) {
             Vec3 furnace = position().add(forward.scale(1.9)).add(side.scale((random.nextDouble() - 0.5) * 1.2));
-            level().addParticle(ParticleTypes.SMALL_FLAME, furnace.x, getY() + 5.6 + random.nextDouble(), furnace.z,
-                    forward.x * 0.03, 0.02, forward.z * 0.03);
+            level().addParticle(ParticleTypes.SMALL_FLAME, furnace.x, getY() + 5.6 + random.nextDouble(),
+                    furnace.z, forward.x * 0.03, 0.02, forward.z * 0.03);
         }
         if (random.nextInt(3) == 0) {
             level().addParticle(ParticleTypes.WHITE_ASH, getRandomX(1.2), getRandomY() + 1, getRandomZ(1.2), 0, 0, 0);
+        }
+        // в последней фазе он горит
+        if (phase() >= 3 && random.nextInt(2) == 0) {
+            level().addParticle(ParticleTypes.FLAME, getRandomX(1.6), getY() + random.nextDouble() * 9, getRandomZ(1.6), 0, 0.05, 0);
         }
     }
 
     @Override
     protected void customServerAiStep() {
         super.customServerAiStep();
-        tryStartGrab();
         bossBar.setProgress(getHealth() / getMaxHealth());
+        scheduleAttacks();
     }
 
     @Override
