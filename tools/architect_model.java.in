@@ -44,8 +44,15 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         final float hit = AshenArchitectEntity.IMPACT;
         final float end = AshenArchitectEntity.SWING;
         float t = entity.swingProgress(age - entity.tickCount);
-        // насколько босс занят ударом: плавно гасит ходьбу и «дыхание»
+        // захват: grab > 0, пока босс хватает игрока (удара молотом в это время нет)
+        float grab = entity.grabProgress(age - entity.tickCount);
+        boolean missed = entity.grabMissed();
+        // насколько босс занят атакой: плавно гасит ходьбу и «дыхание»
         float busy = t > 0 ? keys(t, 0, 0, 6, 1, end - 10, 1, end, 0) : 0;
+        if (grab > 0) {
+            float total = missed ? AshenArchitectEntity.GRAB_MISS : AshenArchitectEntity.GRAB;
+            busy = keys(grab, 0, 0, 6, 1, total - 10, 1, total, 0);
+        }
         // дрожь после удара
         float since = t - hit;
         float shake = t > 0 && since > 0 ? (float) Math.exp(-since / 4.0f) * Mth.sin(since * 1.2f) * (1 - since / (end - hit)) : 0;
@@ -71,12 +78,12 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         // ---------- тяжёлый шаг: всё на синусах, без рывков ----------
         // прогулка даёт limbAmount около 0.2, погоня около 0.4: шаг должен быть виден в обоих случаях
         float walk = smooth(Math.min(limbAmount * 5.0f, 1.0f)) * (1 - busy);
-        // 0.5 подобрано под длину ноги, чтобы ступни не скользили по полу
-        float step = limbSwing * 0.5f;
+        // 0.29 подобрано под длину ноги, чтобы ступни не скользили по полу
+        float step = limbSwing * 0.29f;
         float sin = Mth.sin(step);
         float cos = Mth.cos(step);
-        leftLeg.xRot += sin * 0.42f * walk;
-        rightLeg.xRot -= sin * 0.42f * walk;
+        leftLeg.xRot += sin * 0.34f * walk;
+        rightLeg.xRot -= sin * 0.34f * walk;
         leftLeg.y -= cos > 0 ? cos * cos * 3.5f * walk : 0;
         rightLeg.y -= cos < 0 ? cos * cos * 3.5f * walk : 0;
         hips.y += (1 + Mth.cos(step * 2)) * 0.8f * walk;
@@ -93,44 +100,97 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         skirtR.zRot += sin * sin * 0.1f * walk + Math.abs(shake) * 0.2f;
 
         // ---------- удар молотом: присел, долгий замах, обрушил, задержал, поднялся ----------
+        // углы посчитаны так, что боёк касается пола примерно в 6 блоках перед боссом
         if (t > 0) {
             float top = hit - 4;
-            rightArm.xRot += keys(t, 0, 0, 7, -1.1f, top, -2.6f, hit - 3, -2.8f, hit, -0.85f, hit + 7, -0.8f, end, 0);
-            rightArm.zRot += keys(t, 0, 0, top, 0.35f, hit, 0.05f, end, 0);
-            rightForearm.xRot += keys(t, 0, 0, top, -0.65f, hit, 0.3f, hit + 7, 0.25f, end, 0);
-            hammer.xRot += keys(t, 0, 0, top, -0.35f, hit, 0.2f, end, 0);
-            torso.xRot += keys(t, 0, 0, 7, 0.1f, top, -0.25f, hit - 3, -0.28f, hit, 0.45f, hit + 7, 0.4f, end, 0);
-            torso.yRot += keys(t, 0, 0, top, 0.38f, hit, -0.24f, hit + 7, -0.2f, end, 0);
-            hips.y += keys(t, 0, 0, 7, 2.5f, top, -1.0f, hit, 4.5f, hit + 7, 3.8f, end, 0) + shake * 1.5f;
-            hips.yRot += keys(t, 0, 0, top, 0.14f, hit, -0.1f, end, 0);
-            leftArm.xRot += keys(t, 0, 0, top, 0.55f, hit, -0.5f, hit + 7, -0.4f, end, 0);
-            leftArm.zRot += keys(t, 0, 0, top, -0.4f, hit, -0.2f, end, 0);
-            head.xRot += keys(t, 0, 0, top, -0.18f, hit, 0.28f, end, 0);
+            rightArm.xRot += at(hit, t, 0, 0, 7, -1.2f, top, -2.74f, hit, -1.35f, hit + 7, -1.35f, end, 0);
+            rightArm.yRot += at(hit, t, 0, 0, top, -0.05f, hit, 0.37f, hit + 7, 0.37f, end, 0);
+            rightArm.zRot += at(hit, t, 0, 0, top, -0.11f, hit, 0.15f, hit + 7, 0.15f, end, 0);
+            rightForearm.xRot += at(hit, t, 0, 0, top, 0.1f, hit, 0.08f, hit + 7, 0.08f, end, 0);
+            rightForearm.zRot += at(hit, t, 0, 0, top, 0.07f, hit, -0.02f, end, 0);
+            hammer.xRot += at(hit, t, 0, 0, top, -0.34f, hit, -0.29f, hit + 7, -0.29f, end, 0);
+            torso.xRot += at(hit, t, 0, 0, 7, 0.1f, top, -0.13f, hit, 0.95f, hit + 7, 0.9f, end, 0);
+            torso.yRot += at(hit, t, 0, 0, top, 0.3f, hit, -0.6f, hit + 7, -0.55f, end, 0);
+            hips.y += at(hit, t, 0, 0, 7, 3.0f, top, -2.0f, hit, 7.7f, hit + 7, 7.0f, end, 0) + shake * 1.5f;
+            leftArm.xRot += at(hit, t, 0, 0, top, 0.4f, hit, -0.7f, hit + 7, -0.6f, end, 0);
+            leftArm.zRot += at(hit, t, 0, 0, top, -0.4f, hit, -0.2f, end, 0);
+            head.xRot += at(hit, t, 0, 0, top, -0.18f, hit, -0.1f, end, 0);
+            head.yRot += at(hit, t, 0, 0, top, -0.2f, hit, 0.4f, end, 0);
             for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += shake * 2.0f;
+        }
+
+        // ---------- захват: наклонился и схватил клешнёй, поднял перед собой, замах, молотом по голове ----------
+        float jaws = 0; // >0 клешня раскрыта, <0 сжата
+        if (grab > 0) {
+            float g = grab;
+            float smash = AshenArchitectEntity.GRAB_SMASH;
+            float after = g - smash;
+            if (!missed && after > 0) {
+                shake = (float) Math.exp(-after / 4.0f) * Mth.sin(after * 1.2f) * Math.max(0, 1 - after / 20.0f);
+                since = after;
+            }
+            if (missed) {
+                leftArm.xRot += at(-1, g, 0, 0, 12, -1.31f, 14, -1.31f, 34, 0);
+                leftArm.yRot += at(-1, g, 0, 0, 12, -0.12f, 14, -0.12f, 34, 0);
+                torso.xRot += at(-1, g, 0, 0, 12, 0.77f, 14, 0.77f, 34, 0);
+                torso.yRot += at(-1, g, 0, 0, 12, 0.6f, 14, 0.6f, 34, 0);
+                hips.y += at(-1, g, 0, 0, 12, 6.2f, 14, 6.2f, 34, 0);
+                jaws = at(-1, g, 0, 0, 9, 1, 12, 1, 15, -1, 34, 0);
+            } else {
+                float end2 = AshenArchitectEntity.GRAB;
+                leftArm.xRot += at(smash, g, 0, 0, 12, -1.31f, 14, -1.31f, 32, -1.56f, smash + 4, -1.56f, end2, 0);
+                leftArm.yRot += at(smash, g, 0, 0, 12, -0.12f, 14, -0.12f, 32, 0.5f, smash + 4, 0.5f, end2, 0);
+                leftArm.zRot += at(smash, g, 0, 0, 12, -0.03f, 14, -0.03f, 32, 0.24f, smash + 4, 0.24f, end2, 0);
+                leftForearm.xRot += at(smash, g, 0, 0, 14, 0, 32, 0.23f, smash + 4, 0.23f, end2, 0);
+                torso.xRot += at(smash, g, 0, 0, 12, 0.77f, 14, 0.77f, 32, 0.4f, 46, 0.3f, smash, 0.53f, smash + 8, 0.53f, end2, 0);
+                torso.yRot += at(smash, g, 0, 0, 12, 0.6f, 14, 0.6f, 32, 0.07f, smash + 8, 0.07f, end2, 0);
+                hips.y += at(smash, g, 0, 0, 12, 6.2f, 14, 6.2f, 32, 0.6f, 46, -1.0f, smash, 0.6f, smash + 8, 1.5f, end2, 0) + shake * 1.5f;
+                rightArm.xRot += at(smash, g, 0, 0, 14, 0.1f, 32, -1.0f, 46, -2.74f, smash, -1.74f, smash + 8, -1.7f, end2, 0);
+                rightArm.yRot += at(smash, g, 0, 0, 32, -0.3f, 46, -0.35f, smash, -0.85f, smash + 8, -0.85f, end2, 0);
+                rightArm.zRot += at(smash, g, 0, 0, 14, 0.1f, 46, -0.11f, smash, 0.03f, end2, 0);
+                rightForearm.xRot += at(smash, g, 0, 0, 32, -0.2f, 46, 0.1f, smash, 0.13f, end2, 0);
+                rightForearm.zRot += at(smash, g, 0, 0, 46, 0.07f, smash, -0.1f, end2, 0);
+                hammer.xRot += at(smash, g, 0, 0, 46, -0.34f, smash, -0.31f, smash + 8, -0.31f, end2, 0);
+                head.xRot += at(smash, g, 0, 0, 12, -0.4f, 32, -0.15f, smash, 0.1f, end2, 0);
+                jaws = at(smash, g, 0, 0, 9, 1, 12, 1, 15, -1, smash, -1, smash + 5, 0.8f, end2, 0);
+                for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += shake * 2.0f;
+            }
+        }
+        claw0.zRot += jaws * 0.4f;
+        claw1.zRot -= jaws * 0.4f;
+        claw2.xRot += jaws * 0.4f;
+
+        // ---------- горнило «дышит»: рёбра расходятся, на ударе раскрываются ----------
+        float open = (0.5f + 0.5f * breath) * 0.06f + (t > 0 ? at(hit, t, 0, 0, hit - 4, 0.3f, hit, 0.05f, end, 0) : 0)
+                + (grab > 0 && !missed ? at(-1, grab, 0, 0, 32, 0.05f, 46, 0.3f, AshenArchitectEntity.GRAB_SMASH, 0.05f, AshenArchitectEntity.GRAB, 0) : 0);
+        for (ModelPart rib : new ModelPart[]{ribL0, ribL1, ribL2}) rib.yRot -= open;
+        for (ModelPart rib : new ModelPart[]{ribR0, ribR1, ribR2}) rib.yRot += open;
+
+        // ---------- обломки парят и крутятся вокруг головы ----------
+        ModelPart[] rubble = {rubble0, rubble1, rubble2};
+        for (int i = 0; i < rubble.length; i++) {
+            rubble[i].y += Mth.sin(age * 0.05f + i * 2.1f) * 2.0f + shake * 4.0f;
+            rubble[i].yRot += age * (0.012f + i * 0.005f);
+            rubble[i].xRot += Mth.sin(age * 0.03f + i) * 0.3f;
         }
 
         // ---------- цепи: волна бежит по звеньям, на шаге и ударе раскачиваются сильнее ----------
         float armPitch = leftArm.xRot - leftArm.getInitialPose().xRot + leftForearm.xRot - leftForearm.getInitialPose().xRot;
         float armRoll = leftArm.zRot - leftArm.getInitialPose().zRot;
         float torsoPitch = torso.xRot - torso.getInitialPose().xRot;
+        // сколько тиков осталось до конца атаки: волна по цепям успевает затухнуть
+        float left = t > 0 ? end - t : grab > 0 && !missed ? AshenArchitectEntity.GRAB - grab : 0;
         armChain0.xRot -= (armPitch + torsoPitch) * 0.9f;
         armChain0.zRot -= armRoll * 0.9f;
         shoulderChain0.xRot -= torsoPitch * 0.9f;
-        shoulderChainR0.xRot -= torsoPitch * 0.9f;
-        backchainL0.xRot -= Math.min(0, torsoPitch) * 0.9f - Math.max(0, torsoPitch) * 0.1f;
-        backchainR0.xRot -= Math.min(0, torsoPitch) * 0.9f - Math.max(0, torsoPitch) * 0.1f;
-        swing(age, step, walk, since, t, 0.0f, 1, armChain0, armChain1, armChain2, armChain3, armChain4, armChain5, armChain6);
-        swing(age, step, walk, since, t, 1.7f, 1, shoulderChain0, shoulderChain1, shoulderChain2, shoulderChain3, shoulderChain4, shoulderChain5);
-        swing(age, step, walk, since, t, 3.1f, -1, shoulderChainR0, shoulderChainR1, shoulderChainR2, shoulderChainR3, shoulderChainR4);
-        swing(age, step, walk, since, t, 4.2f, -1, hipchainL0, hipchainL1, hipchainL2, hipchainL3);
-        swing(age, step, walk, since, t, 5.4f, -1, hipchainR0, hipchainR1, hipchainR2, hipchainR3);
-        swing(age, step, walk, since, t, 2.4f, 1, backchainL0, backchainL1, backchainL2, backchainL3, backchainL4);
-        swing(age, step, walk, since, t, 0.9f, 1, backchainR0, backchainR1, backchainR2, backchainR3, backchainR4);
+        swing(age, step, walk, since, left, 0.0f, 1, armChain0, armChain1, armChain2, armChain3, armChain4);
+        swing(age, step, walk, since, left, 1.7f, 1, shoulderChain0, shoulderChain1, shoulderChain2, shoulderChain3);
+        swing(age, step, walk, since, left, 4.2f, -1, hipChain0, hipChain1, hipChain2);
 
         // ---------- смерть: колосс оседает ----------
         if (entity.deathTime > 0) {
             float d = smooth(Math.min(1, entity.deathTime / 20.0f));
-            hips.y += 14 * d;
+            hips.y += 12 * d;
             torso.xRot += 0.7f * d;
             head.xRot += 0.5f * d;
             leftArm.zRot -= 0.3f * d;
@@ -138,16 +198,16 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         }
     }
 
-    private static void swing(float age, float step, float walk, float since, float t, float seed, int side,
+    private static void swing(float age, float step, float walk, float since, float left, float seed, int side,
                               ModelPart... links) {
         for (int i = 0; i < links.length; i++) {
             float x = Mth.sin(age * 0.11f - i * 0.6f + seed) * 0.07f + Mth.sin(step * 2 - i * 0.75f + seed) * 0.13f * walk;
             float z = Mth.cos(age * 0.085f - i * 0.55f + seed) * 0.055f + Mth.cos(step - i * 0.6f + seed) * 0.07f * walk;
             // волна от удара доходит до нижних звеньев с задержкой
             float late = since - i * 0.8f;
-            if (t > 0 && late > 0) {
+            if (left > 0 && late > 0) {
                 float wave = (float) Math.exp(-late / 7.0f) * Mth.sin(late * 0.75f)
-                        * Math.min(1, (AshenArchitectEntity.SWING - t) / 8.0f);
+                        * Math.min(1, left / 8.0f);
                 x += wave * 0.32f * side;
                 z += wave * 0.14f;
             }
@@ -160,13 +220,17 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         return u * u * (3 - 2 * u);
     }
 
-    /** ключевые кадры парами (тик, значение); отрезок, кончающийся ударом, разгоняется */
     private static float keys(float t, float... k) {
+        return at(-1, t, k);
+    }
+
+    /** ключевые кадры парами (тик, значение); отрезок, кончающийся ударом (тик impact), разгоняется */
+    private static float at(float impact, float t, float... k) {
         if (t <= k[0]) return k[1];
         for (int i = 2; i < k.length; i += 2) {
             if (t <= k[i]) {
                 float u = (t - k[i - 2]) / (k[i] - k[i - 2]);
-                u = k[i] == AshenArchitectEntity.IMPACT ? u * u * u : smooth(u);
+                u = k[i] == impact ? u * u * u : smooth(u);
                 return k[i - 1] + (k[i + 1] - k[i - 1]) * u;
             }
         }

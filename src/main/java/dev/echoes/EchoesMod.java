@@ -78,7 +78,7 @@ public class EchoesMod {
     private static final DeferredHolder<EntityType<?>, EntityType<AshenArchitectEntity>> ARCHITECT_HOLDER =
             ENTITIES.register("ashen_architect", () -> ARCHITECT = EntityType.Builder
                     .of(AshenArchitectEntity::new, MobCategory.MONSTER)
-                    .sized(3.5f, 6.0f).clientTrackingRange(10).fireImmune().build("ashen_architect"));
+                    .sized(4.5f, 9.5f).clientTrackingRange(10).fireImmune().build("ashen_architect"));
 
     static {
         ENTITIES.register("echo_orb", () -> ORB = EntityType.Builder
@@ -140,6 +140,8 @@ public class EchoesMod {
         bus.addListener(EchoesMod::fillTabs);
         EchoSwordItem.register();
         NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
+        NeoForge.EVENT_BUS.addListener(ArchitectGrab::onMount);
+        NeoForge.EVENT_BUS.addListener(ArchitectGrab::onLogout);
     }
 
     public static ResourceLocation id(String path) {
