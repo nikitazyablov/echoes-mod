@@ -35,7 +35,9 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.MagmaCube;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -71,6 +73,9 @@ public class AshenArchitectEntity extends Monster {
     public static final int STATE_PULL = 4;
     public static final int STATE_HOLD = 5;
     public static final int STATE_ROAR = 6;
+    public static final int STATE_SWEEP = 7;
+    public static final int STATE_BLAST = 8;
+    public static final int STATE_RAIN = 9;
 
     public static final int WINDUP = 12;
     public static final int RETRACT = 14;
@@ -79,6 +84,19 @@ public class AshenArchitectEntity extends Monster {
     public static final int HOLD_SMASH = 40;
     public static final int ROAR_LEN = 70;
     public static final int ROAR_SLAM = 40;
+    /** вихрь: раскрутка, вращение, остановка */
+    public static final int SWEEP_LEN = 72;
+    public static final int SWEEP_FROM = 16;
+    public static final int SWEEP_TO = 58;
+    /** огненный выдох: накал, струя, передышка */
+    public static final int BLAST_LEN = 84;
+    public static final int BLAST_FROM = 26;
+    public static final int BLAST_TO = 68;
+    /** шлаковый дождь: руки вверх, метки, падение */
+    public static final int RAIN_LEN = 96;
+    public static final int RAIN_CAST = 20;
+
+    private static final int A_HOOK = 0, A_BLAST = 1, A_FISSURE = 2, A_WALLS = 3, A_SWEEP = 4, A_RAIN = 5, A_COMBO = 6;
 
     private static final double HOOK_SPEED = 1.3;
     private static final double HOOK_RANGE = 26;
@@ -94,8 +112,6 @@ public class AshenArchitectEntity extends Monster {
             SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3f> HOOK =
             SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.VECTOR3);
-
-    private static final DustParticleOptions CHAIN_DUST = new DustParticleOptions(new Vector3f(0.3f, 0.29f, 0.32f), 1.5f);
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             Component.translatable("entity.echoes.ashen_architect"),
@@ -118,9 +134,25 @@ public class AshenArchitectEntity extends Monster {
     /** пока true, игрока можно снять с клешни */
     private boolean releasing;
 
-    private int hookCd = 20 * 5;
-    private int fissureCd = 20 * 9;
-    private int wallsCd = 20 * 12;
+    /** перезарядки атак (тики) и пауза между любыми двумя атаками */
+    private final int[] cds = {20 * 5, 20 * 3, 20 * 9, 20 * 12, 20 * 6, 20 * 8, 20 * 6};
+    private int gap = 20 * 3;
+    private int lastAttack = -1;
+    private int comboNext = -1;
+    private final Set<Integer> sweepHit = new HashSet<>();
+    private final List<Meteor> meteors = new ArrayList<>();
+    private float prevStep;
+
+    private static final class Meteor {
+        final Vec3 pos;
+        final int delay;
+        int age;
+
+        Meteor(Vec3 pos, int delay) {
+            this.pos = pos;
+            this.delay = delay;
+        }
+    }
 
     private final List<Fissure> fissures = new ArrayList<>();
     private final List<Wall> walls = new ArrayList<>();
@@ -351,6 +383,11 @@ public class AshenArchitectEntity extends Monster {
             if (SWING - swingTicks == IMPACT && !level().isClientSide) slam();
             if (!level().isClientSide) aim(getTarget(), SWING - swingTicks < IMPACT - 8);
             swingTicks--;
+            if (swingTicks == 0 && comboNext >= 0 && !level().isClientSide) {
+                int kind = comboNext;
+                comboNext = -1;
+                startSwing(kind);
+            }
         }
         if (!level().isClientSide && isAlive()) {
             if (attackState() != STATE_IDLE) stateTick();
@@ -358,18 +395,23 @@ public class AshenArchitectEntity extends Monster {
             tickFissures();
             tickRing();
             tickWalls();
+            tickMeteors();
         }
         if (attackState() != STATE_IDLE) stateTicks++;
         if (level().isClientSide && isAlive()) {
             smoke();
-            drawChain();
+            footfalls();
         }
     }
 
     /** в начале атаки доворачивается за целью, потом направление зафиксировано */
     private void aim(Entity target, boolean follow) {
+        aim(target, follow, 7);
+    }
+
+    private void aim(Entity target, boolean follow, float rate) {
         getNavigation().stop();
-        if (target != null && follow) swingYaw = Mth.approachDegrees(swingYaw, yawTo(target), 7);
+        if (target != null && follow) swingYaw = Mth.approachDegrees(swingYaw, yawTo(target), rate);
         setYRot(swingYaw);
         yBodyRot = swingYaw;
         yHeadRot = swingYaw;
@@ -432,25 +474,78 @@ public class AshenArchitectEntity extends Monster {
     // ---------- хук ----------
 
     private void scheduleAttacks() {
-        if (hookCd > 0) hookCd--;
-        if (fissureCd > 0) fissureCd--;
-        if (wallsCd > 0) wallsCd--;
+        for (int i = 0; i < cds.length; i++) if (cds[i] > 0) cds[i]--;
+        if (gap > 0) gap--;
         LivingEntity target = getTarget();
-        if (target == null || !target.isAlive() || attacking() || !isAlive()) return;
+        if (target == null || !target.isAlive() || attacking() || !isAlive() || gap > 0) return;
         double dist = target.position().subtract(position()).horizontalDistance();
         int phase = phase();
-        if (phase >= 2 && fissureCd == 0 && dist >= 5) {
-            fissureCd = 20 * (phase == 2 ? 15 : 10);
-            startSwing(1);
-        } else if (phase >= 2 && wallsCd == 0 && dist >= 6 && dist <= 22) {
-            wallsCd = 20 * (phase == 2 ? 28 : 18);
-            startSwing(2);
-        } else if (hookCd == 0 && dist >= 7 && dist <= HOOK_RANGE - 2 && hasLineOfSight(target)) {
-            hookCd = 20 * (phase == 1 ? 10 : phase == 2 ? 8 : 6);
-            victimId = target.getId();
-            swingYaw = yBodyRot;
-            setState(STATE_WINDUP);
-            playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.5f);
+        boolean sight = hasLineOfSight(target);
+        int[] w = new int[cds.length];
+        if (cds[A_HOOK] == 0 && dist >= 7 && dist <= HOOK_RANGE - 2 && sight) w[A_HOOK] = 3;
+        if (cds[A_BLAST] == 0 && dist >= 3 && dist <= 13 && sight) w[A_BLAST] = 3;
+        if (phase >= 2 && cds[A_FISSURE] == 0 && dist >= 5) w[A_FISSURE] = 2;
+        if (phase >= 2 && cds[A_WALLS] == 0 && dist >= 6 && dist <= 22) w[A_WALLS] = 2;
+        if (phase >= 2 && cds[A_SWEEP] == 0 && dist <= 9) w[A_SWEEP] = dist < 6 ? 5 : 3;
+        if (phase >= 3 && cds[A_RAIN] == 0 && dist <= 30) w[A_RAIN] = 3;
+        if (phase >= 3 && cds[A_COMBO] == 0 && dist >= 3 && dist <= 9) w[A_COMBO] = 3;
+        if (lastAttack >= 0) w[lastAttack] = 0;
+        int total = 0;
+        for (int v : w) total += v;
+        if (total == 0) return;
+        int roll = random.nextInt(total);
+        int pick = 0;
+        while (roll >= w[pick]) roll -= w[pick++];
+        beginAttack(pick, target, phase);
+    }
+
+    private void beginAttack(int attack, LivingEntity target, int phase) {
+        lastAttack = attack;
+        int base = phase == 1 ? 50 : phase == 2 ? 35 : 20;
+        victimId = target.getId();
+        swingYaw = yBodyRot;
+        switch (attack) {
+            case A_HOOK -> {
+                cds[A_HOOK] = 20 * (phase == 1 ? 10 : phase == 2 ? 8 : 6);
+                gap = base + 90;
+                setState(STATE_WINDUP);
+                playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.5f);
+            }
+            case A_BLAST -> {
+                cds[A_BLAST] = 20 * (phase == 1 ? 9 : phase == 2 ? 7 : 5);
+                gap = base + BLAST_LEN;
+                setState(STATE_BLAST);
+                playSound(SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 3.0f, 0.4f);
+            }
+            case A_FISSURE -> {
+                cds[A_FISSURE] = 20 * (phase == 2 ? 15 : 10);
+                gap = base + SWING;
+                startSwing(1);
+            }
+            case A_WALLS -> {
+                cds[A_WALLS] = 20 * (phase == 2 ? 28 : 18);
+                gap = base + SWING;
+                startSwing(2);
+            }
+            case A_SWEEP -> {
+                cds[A_SWEEP] = 20 * (phase == 2 ? 14 : 10);
+                gap = base + SWEEP_LEN;
+                sweepHit.clear();
+                setState(STATE_SWEEP);
+                playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.4f);
+            }
+            case A_RAIN -> {
+                cds[A_RAIN] = 20 * 22;
+                gap = base + RAIN_LEN;
+                setState(STATE_RAIN);
+                playSound(SoundEvents.WARDEN_ROAR, 3.0f, 0.6f);
+            }
+            default -> {
+                cds[A_COMBO] = 20 * 12;
+                gap = base + SWING * 2;
+                comboNext = 1;
+                startSwing(0);
+            }
         }
     }
 
@@ -473,6 +568,9 @@ public class AshenArchitectEntity extends Monster {
             case STATE_PULL -> pullVictim();
             case STATE_HOLD -> holdVictim();
             case STATE_ROAR -> roarTick();
+            case STATE_SWEEP -> sweepTick();
+            case STATE_BLAST -> blastTick();
+            case STATE_RAIN -> rainTick();
             default -> {
             }
         }
@@ -571,7 +669,7 @@ public class AshenArchitectEntity extends Monster {
         if (stateTicks == HOLD_SMASH) smashHead();
         if (stateTicks >= HOLD_LEN) {
             setState(STATE_IDLE);
-            hookCd = Math.max(hookCd, 20 * 3);
+            cds[A_HOOK] = Math.max(cds[A_HOOK], 20 * 3);
         }
     }
 
@@ -633,9 +731,16 @@ public class AshenArchitectEntity extends Monster {
         setPhase(newPhase);
         setState(STATE_ROAR);
         swingYaw = yBodyRot;
-        hookCd = 20 * 6;
-        fissureCd = 20 * 7;
-        wallsCd = 20 * 12;
+        cds[A_HOOK] = 20 * 6;
+        cds[A_FISSURE] = 20 * 7;
+        cds[A_WALLS] = 20 * 12;
+        cds[A_BLAST] = 20 * 4;
+        cds[A_SWEEP] = 20 * 5;
+        cds[A_RAIN] = 20 * 10;
+        cds[A_COMBO] = 20 * 8;
+        gap = 20 * 3;
+        comboNext = -1;
+        lastAttack = -1;
         playSound(SoundEvents.WARDEN_ROAR, 5.0f, 0.5f);
     }
 
@@ -646,6 +751,16 @@ public class AshenArchitectEntity extends Monster {
             level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 0.5, getZ(), 1, 0, 0, 0, 0);
             level.sendParticles(ParticleTypes.LAVA, getX(), getY() + 0.5, getZ(), 40, 4.0, 0.2, 4.0, 0);
             playSound(SoundEvents.DRAGON_FIREBALL_EXPLODE, 5.0f, 0.5f);
+            if (phase() >= 3) {
+                for (int i = 0; i < 3; i++) {
+                    MagmaCube cube = EntityType.MAGMA_CUBE.create(level);
+                    if (cube == null) continue;
+                    double angle = i * Math.PI * 2 / 3 + random.nextDouble();
+                    cube.moveTo(getX() + Math.cos(angle) * 6, getY() + 1, getZ() + Math.sin(angle) * 6, random.nextFloat() * 360, 0);
+                    cube.setSize(2, true);
+                    level.addFreshEntity(cube);
+                }
+            }
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
                     getBoundingBox().inflate(16, 4, 16), e -> e != this && e.isAlive())) {
                 Vec3 away = victim.position().subtract(position());
@@ -656,6 +771,197 @@ public class AshenArchitectEntity extends Monster {
             }
         }
         if (stateTicks >= ROAR_LEN) setState(STATE_IDLE);
+    }
+
+    // ---------- вихрь ----------
+
+    private void sweepTick() {
+        int t = stateTicks;
+        if (t < SWEEP_FROM) {
+            aim(level().getEntity(victimId), t < SWEEP_FROM - 6);
+        } else if (t < SWEEP_TO) {
+            float ramp = Math.min(1, (t - SWEEP_FROM) / 8.0f) * Math.min(1, (SWEEP_TO - t) / 10.0f);
+            swingYaw += 27 * Math.max(ramp, 0.05f);
+            getNavigation().stop();
+            setYRot(swingYaw);
+            yBodyRot = swingYaw;
+            yHeadRot = swingYaw;
+            if ((t - SWEEP_FROM) % 12 == 0) sweepHit.clear();
+            if ((t - SWEEP_FROM) % 2 == 0) sweepStrike();
+        } else {
+            aim(null, false);
+        }
+        if (t >= SWEEP_LEN) setState(STATE_IDLE);
+    }
+
+    private void sweepStrike() {
+        ServerLevel level = (ServerLevel) level();
+        float damage = 9 + 2 * (phase() - 1);
+        AABB box = new AABB(getX() - 9, getY() - 1, getZ() - 9, getX() + 9, getY() + 5, getZ() + 9);
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e != this && e.isAlive() && !(e instanceof Enemy))) {
+            Vec3 away = victim.position().subtract(position());
+            if (away.horizontalDistance() > 9 || sweepHit.contains(victim.getId())) continue;
+            sweepHit.add(victim.getId());
+            victim.hurt(damageSources().mobAttack(this), damage);
+            Vec3 push = new Vec3(away.x, 0, away.z).normalize();
+            victim.push(push.x * 1.5, 0.55, push.z * 1.5);
+            victim.hurtMarked = true;
+        }
+        Vec3 f = Vec3.directionFromRotation(0, swingYaw);
+        for (int i = 0; i < 2; i++) {
+            double sign = i == 0 ? 1 : -1;
+            Vec3 tip = position().add(f.scale(7.2 * sign));
+            level.sendParticles(ParticleTypes.FLAME, tip.x, getY() + 2.2, tip.z, 3, 0.3, 0.3, 0.3, 0.02);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, tip.x, getY() + 0.5, tip.z, 2, 0.4, 0.1, 0.4, 0.02);
+        }
+        level.sendParticles(ParticleTypes.SWEEP_ATTACK, getX() + f.x * 5, getY() + 1.5, getZ() + f.z * 5, 1, 0, 0, 0, 0);
+        if (stateTicks % 8 == 0) playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 3.0f, 0.4f);
+    }
+
+    // ---------- огненный выдох ----------
+
+    private void blastTick() {
+        int t = stateTicks;
+        Entity target = level().getEntity(victimId);
+        if (t < BLAST_FROM + 14) aim(target, true, t < BLAST_FROM ? 7 : 1.6f);
+        else aim(null, false);
+        ServerLevel level = (ServerLevel) level();
+        Vec3 origin = local(0, 5.6, 2.4);
+        if (t < BLAST_FROM) {
+            level.sendParticles(ParticleTypes.SMALL_FLAME, origin.x, origin.y, origin.z, 2, 0.4, 0.5, 0.2, 0.02);
+            if (t == 8) playSound(SoundEvents.BLAZE_BURN, 3.0f, 0.4f);
+        } else if (t < BLAST_TO) {
+            Vec3 f = Vec3.directionFromRotation(0, yBodyRot);
+            Vec3 dir = new Vec3(f.x, -0.1, f.z).normalize();
+            for (int i = 0; i < 7; i++) {
+                double speed = 0.5 + random.nextDouble() * 0.6;
+                Vec3 spread = dir.add((random.nextDouble() - 0.5) * 0.28, (random.nextDouble() - 0.5) * 0.2,
+                        (random.nextDouble() - 0.5) * 0.28);
+                level.sendParticles(i < 5 ? ParticleTypes.FLAME : ParticleTypes.LARGE_SMOKE,
+                        origin.x, origin.y, origin.z, 0, spread.x, spread.y, spread.z, speed);
+            }
+            if (t % 6 == 0) playSound(SoundEvents.BLAZE_SHOOT, 3.0f, 0.5f);
+            if (t % 4 == 0) blastDamage(origin, dir);
+        }
+        if (t >= BLAST_LEN) setState(STATE_IDLE);
+    }
+
+    private void blastDamage(Vec3 origin, Vec3 dir) {
+        ServerLevel level = (ServerLevel) level();
+        AABB box = new AABB(origin, origin.add(dir.scale(14))).inflate(5);
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e != this && e.isAlive() && !(e instanceof Enemy))) {
+            Vec3 center = victim.position().add(0, victim.getBbHeight() / 2, 0);
+            Vec3 to = center.subtract(origin);
+            double len = to.length();
+            if (len > 14 || len < 0.5 || to.normalize().dot(dir) < 0.88) continue;
+            // базальтовая стена или любой блок закрывают от огня
+            if (level.clip(new ClipContext(origin, center, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+                    .getType() != HitResult.Type.MISS) continue;
+            victim.hurt(damageSources().mobAttack(this), 4 + phase() * 1.5f);
+            victim.setRemainingFireTicks(Math.max(victim.getRemainingFireTicks(), 80));
+        }
+    }
+
+    // ---------- шлаковый дождь ----------
+
+    private void rainTick() {
+        aim(null, false);
+        if (stateTicks == RAIN_CAST) castRain();
+        if (stateTicks >= RAIN_LEN) setState(STATE_IDLE);
+    }
+
+    private void castRain() {
+        ServerLevel level = (ServerLevel) level();
+        for (Player player : level.getEntitiesOfClass(Player.class, getBoundingBox().inflate(40),
+                p -> p.isAlive() && !p.isSpectator())) {
+            Vec3 lead = player.position().add(player.getDeltaMovement().scale(18));
+            meteors.add(new Meteor(groundAt(lead), 34));
+            for (int i = 0; i < 5; i++) {
+                double angle = random.nextDouble() * Math.PI * 2;
+                double radius = 2.5 + random.nextDouble() * 5;
+                Vec3 spot = player.position().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                meteors.add(new Meteor(groundAt(spot), 26 + random.nextInt(30)));
+            }
+        }
+    }
+
+    private Vec3 groundAt(Vec3 p) {
+        BlockPos pos = BlockPos.containing(p.x, p.y + 2, p.z);
+        for (int i = 0; i < 10; i++) {
+            if (!level().getBlockState(pos).getCollisionShape(level(), pos).isEmpty()) return new Vec3(p.x, pos.getY() + 1, p.z);
+            pos = pos.below();
+        }
+        return p;
+    }
+
+    private void tickMeteors() {
+        if (meteors.isEmpty()) return;
+        ServerLevel level = (ServerLevel) level();
+        for (Iterator<Meteor> it = meteors.iterator(); it.hasNext(); ) {
+            Meteor m = it.next();
+            m.age++;
+            double left = m.delay - m.age;
+            // метка на земле
+            if (m.age % 2 == 0) {
+                for (int i = 0; i < 10; i++) {
+                    double a = i * Math.PI / 5 + m.age * 0.1;
+                    level.sendParticles(ParticleTypes.FLAME, m.pos.x + Math.cos(a) * 2.6, m.pos.y + 0.1,
+                            m.pos.z + Math.sin(a) * 2.6, 1, 0, 0, 0, 0);
+                }
+            }
+            // падающий сгусток
+            double height = left * 1.4;
+            if (height > 0) {
+                level.sendParticles(ParticleTypes.LAVA, m.pos.x, m.pos.y + height, m.pos.z, 3, 0.3, 0.3, 0.3, 0);
+                level.sendParticles(ParticleTypes.FLAME, m.pos.x, m.pos.y + height, m.pos.z, 4, 0.4, 0.5, 0.4, 0.02);
+                level.sendParticles(ParticleTypes.LARGE_SMOKE, m.pos.x, m.pos.y + height + 1, m.pos.z, 1, 0.2, 0.3, 0.2, 0.01);
+            }
+            if (m.age < m.delay) continue;
+            it.remove();
+            level.sendParticles(ParticleTypes.EXPLOSION, m.pos.x, m.pos.y + 0.8, m.pos.z, 2, 0.8, 0.3, 0.8, 0);
+            level.sendParticles(ParticleTypes.LAVA, m.pos.x, m.pos.y + 0.5, m.pos.z, 18, 1.4, 0.2, 1.4, 0);
+            level.sendParticles(ParticleTypes.FLAME, m.pos.x, m.pos.y + 0.5, m.pos.z, 25, 1.4, 0.4, 1.4, 0.08);
+            level.playSound(null, m.pos.x, m.pos.y, m.pos.z, SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.HOSTILE, 2.5f, 0.7f);
+            for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(m.pos, m.pos).inflate(2.8, 2.5, 2.8),
+                    e -> e != this && e.isAlive() && !(e instanceof Enemy))) {
+                if (victim.position().subtract(m.pos).horizontalDistance() > 2.8) continue;
+                victim.hurt(damageSources().mobAttack(this), 12);
+                victim.setRemainingFireTicks(Math.max(victim.getRemainingFireTicks(), 100));
+                Vec3 away = victim.position().subtract(m.pos);
+                Vec3 push = new Vec3(away.x, 0, away.z).normalize();
+                victim.push(push.x * 0.7, 0.45, push.z * 0.7);
+                victim.hurtMarked = true;
+            }
+        }
+    }
+
+    // ---------- шаги ----------
+
+    /** тяжёлая ступня вбивается в пол: пыль и глухой удар (клиент; фаза та же, что в модели) */
+    private void footfalls() {
+        float pos = walkAnimation.position();
+        float now = pos * 0.29f / Mth.TWO_PI;
+        float before = prevStep;
+        prevStep = now;
+        if (walkAnimation.speed() < 0.12f || attackState() != STATE_IDLE) return;
+        for (int foot = 0; foot < 2; foot++) {
+            float edge = 0.42f + (foot == 0 ? 0 : 0.5f);
+            // ступня встала, если фаза пересекла границу «воздух → опора»
+            if (Math.floor(now - edge) > Math.floor(before - edge)) {
+                Vec3 f = Vec3.directionFromRotation(0, yBodyRot);
+                Vec3 side = new Vec3(-f.z, 0, f.x).scale(foot == 0 ? 2.6 : -2.6);
+                Vec3 at = position().add(side).add(f.scale(-1.0));
+                BlockState floor = level().getBlockState(BlockPos.containing(at.x, getY() - 0.5, at.z));
+                if (floor.isAir()) floor = Blocks.BASALT.defaultBlockState();
+                for (int i = 0; i < 14; i++) {
+                    level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, floor), at.x + random.nextGaussian() * 0.8,
+                            getY() + 0.15, at.z + random.nextGaussian() * 0.8, random.nextGaussian() * 0.1, 0.12, random.nextGaussian() * 0.1);
+                }
+                level().playLocalSound(at.x, getY(), at.z, SoundEvents.ANVIL_LAND, net.minecraft.sounds.SoundSource.HOSTILE, 0.9f, 0.55f, false);
+            }
+        }
     }
 
     private void setPhase(int phase) {
@@ -893,30 +1199,6 @@ public class AshenArchitectEntity extends Monster {
     }
 
     // ---------- эффекты ----------
-
-    /** цепь от клешни до крюка (или до жертвы) рисует клиент частицами, сеть не грузит */
-    private void drawChain() {
-        int state = attackState();
-        Vec3 start = chainStart();
-        Vec3 end;
-        if (state == STATE_FLIGHT || state == STATE_RETRACT || state == STATE_PULL) {
-            end = hookPos();
-        } else if (state == STATE_HOLD && stateTicks < HOLD_SMASH && getFirstPassenger() != null) {
-            end = getFirstPassenger().position().add(0, 1.0, 0);
-        } else {
-            return;
-        }
-        double length = start.distanceTo(end);
-        int links = (int) (length / 0.4);
-        for (int i = 0; i <= links; i++) {
-            Vec3 p = start.lerp(end, links == 0 ? 0 : i / (double) links);
-            level().addParticle(CHAIN_DUST, p.x, p.y, p.z, 0, 0, 0);
-        }
-        if (state != STATE_HOLD) {
-            level().addParticle(ParticleTypes.FLAME, end.x, end.y, end.z, 0, 0.02, 0);
-            level().addParticle(ParticleTypes.LARGE_SMOKE, end.x, end.y, end.z, 0, 0.02, 0);
-        }
-    }
 
     /** дым из труб на спине и искры из горнила */
     private void smoke() {

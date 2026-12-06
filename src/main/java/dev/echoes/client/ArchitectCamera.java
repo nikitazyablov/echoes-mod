@@ -1,6 +1,7 @@
 package dev.echoes.client;
 
 import dev.echoes.AshenArchitectEntity;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -10,6 +11,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /** Пока Архитектор держит игрока на цепи, камера смотрит ему в лицо: не отвернуться. */
 public final class ArchitectCamera {
+    private static CameraType saved;
+
     private ArchitectCamera() {
     }
 
@@ -29,7 +32,19 @@ public final class ArchitectCamera {
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
         AshenArchitectEntity boss = holder(player);
-        if (boss == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        // пока он держит, камера отъезжает назад: лицо босса вплотную закрывало бы весь экран
+        if (boss == null) {
+            if (saved != null) {
+                mc.options.setCameraType(saved);
+                saved = null;
+            }
+            return;
+        }
+        if (saved == null) {
+            saved = mc.options.getCameraType();
+            mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        }
         float[] a = angles(player, boss, 1.0f);
         player.setYRot(a[0]);
         player.setXRot(a[1]);
