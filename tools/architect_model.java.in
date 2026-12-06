@@ -84,8 +84,9 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         float cos = Mth.cos(step);
         leftLeg.xRot += sin * 0.5f * walk;
         rightLeg.xRot -= sin * 0.5f * walk;
-        leftLeg.y -= cos > 0 ? cos * cos * 5.0f * walk : 0;
-        rightLeg.y -= cos < 0 ? cos * cos * 5.0f * walk : 0;
+        // +xRot отводит ступню назад, поэтому нога в воздухе, пока xRot убывает (ступня идёт вперёд)
+        leftLeg.y -= cos < 0 ? cos * cos * 5.0f * walk : 0;
+        rightLeg.y -= cos > 0 ? cos * cos * 5.0f * walk : 0;
         hips.y += (1 + Mth.cos(step * 2)) * 0.8f * walk;
         hips.zRot += cos * 0.05f * walk;
         torso.zRot -= cos * 0.025f * walk;
