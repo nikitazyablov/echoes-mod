@@ -11,6 +11,8 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -55,6 +57,10 @@ public class EchoesClient {
                 return renderer;
             }
         }, BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(EchoesMod.ID, "echo_sword"))));
+        bus.addListener((RegisterKeyMappingsEvent event) -> event.register(QuestClient.JOURNAL));
+        bus.addListener((RegisterGuiLayersEvent event) ->
+                event.registerAboveAll(EchoesMod.id("quest_tracker"), QuestClient::renderHud));
+        NeoForge.EVENT_BUS.addListener(QuestClient::tick);
         NeoForge.EVENT_BUS.addListener(CinematicCamera::tick);
         NeoForge.EVENT_BUS.addListener(ArchitectCamera::tick);
         NeoForge.EVENT_BUS.addListener(ArchitectCamera::camera);

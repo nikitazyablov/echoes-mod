@@ -38,5 +38,7 @@
   "entity.echoes.sentinel": "Часовой",
   "item.echoes.sentinel_spawn_egg": "Яйцо призыва Часового",
   "entity.echoes.smith": "Кузнец",
-  "item.echoes.smith_spawn_egg": "Яйцо призыва Кузнеца"
+  "item.echoes.smith_spawn_egg": "Яйцо призыва Кузнеца",
+  "key.echoes.journal": "Журнал заданий",
+  "key.categories.echoes": "Echoes"
 }

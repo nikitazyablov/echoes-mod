@@ -66,5 +66,6 @@ public final class DialogueNet {
         registrar.playToServer(ChoosePacket.TYPE, ChoosePacket.CODEC, (packet, ctx) -> {
             if (ctx.player() instanceof ServerPlayer sp) DialogueManager.choose(sp, packet.index());
         });
+        dev.echoes.quest.QuestNet.register(registrar);
     }
 }

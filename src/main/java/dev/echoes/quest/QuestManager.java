@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -90,7 +91,33 @@ public final class QuestManager {
         for (Objective o : quest.objectives()) {
             broadcast(server, Component.literal(" - " + o.label()).withStyle(ChatFormatting.WHITE), null);
         }
+        sync(server, null);
         return true;
+    }
+
+    /** Отправляет клиентам актуальный прогресс (для журнала и трекера). only=null: всем игрокам. */
+    public static void sync(MinecraftServer server, ServerPlayer only) {
+        QuestState st = state(server);
+        List<QuestNet.QuestView> views = new ArrayList<>();
+        for (var e : st.quests.entrySet()) {
+            Quest q = QuestRegistry.get(e.getKey());
+            if (q == null) continue;
+            QuestState.Progress p = e.getValue();
+            p.fit(q.objectives().size());
+            List<QuestNet.ObjView> objs = new ArrayList<>();
+            for (int i = 0; i < q.objectives().size(); i++) {
+                Objective o = q.objectives().get(i);
+                objs.add(new QuestNet.ObjView(o.label(), Math.min(p.counts[i], o.count()), o.count()));
+            }
+            views.add(new QuestNet.QuestView(q.id().toString(), q.title(), q.description(), q.main(),
+                    p.status == QuestState.Status.DONE, objs));
+        }
+        QuestNet.SyncPacket packet = new QuestNet.SyncPacket(views);
+        if (only != null) {
+            PacketDistributor.sendToPlayer(only, packet);
+        } else {
+            PacketDistributor.sendToAllPlayers(packet);
+        }
     }
 
     /** Принудительно засчитывает квест (команда или NPC). */
@@ -112,7 +139,10 @@ public final class QuestManager {
         QuestState st = state(server);
         boolean removed = st.quests.remove(id) != null;
         for (List<ResourceLocation> list : st.pending.values()) list.remove(id);
-        if (removed) st.setDirty();
+        if (removed) {
+            st.setDirty();
+            sync(server, null);
+        }
         return removed;
     }
 
@@ -121,6 +151,7 @@ public final class QuestManager {
         st.quests.clear();
         st.pending.clear();
         st.setDirty();
+        sync(server, null);
     }
 
     /** Для диалогов NPC и кода боссов: отмечает цель-флаг выполненной. */
@@ -133,6 +164,7 @@ public final class QuestManager {
     private static void advance(MinecraftServer server, BiPredicate<Quest, Objective> match) {
         QuestState st = state(server);
         List<Quest> finished = new ArrayList<>();
+        boolean anyChanged = false;
         for (var e : st.quests.entrySet()) {
             QuestState.Progress p = e.getValue();
             if (p.status != QuestState.Status.ACTIVE) continue;
@@ -148,11 +180,13 @@ public final class QuestManager {
                 progressMessage(server, o, p.counts[i]);
             }
             if (changed) {
+                anyChanged = true;
                 st.setDirty();
                 if (allDone(q, p)) finished.add(q);
             }
         }
         for (Quest q : finished) complete(server, q);
+        if (anyChanged) sync(server, null);
     }
 
     private static void complete(MinecraftServer server, Quest quest) {
@@ -179,6 +213,7 @@ public final class QuestManager {
         for (Quest next : new ArrayList<>(QuestRegistry.all())) {
             if (next.auto()) start(server, next, false);
         }
+        sync(server, null);
     }
 
     private static void giveRewards(ServerPlayer sp, Quest quest) {
@@ -259,5 +294,6 @@ public final class QuestManager {
         for (Quest next : new ArrayList<>(QuestRegistry.all())) {
             if (next.auto()) start(server, next, false);
         }
+        sync(server, sp);
     }
 }

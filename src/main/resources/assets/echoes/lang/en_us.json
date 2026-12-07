@@ -38,5 +38,7 @@
   "entity.echoes.sentinel": "The Sentinel",
   "item.echoes.sentinel_spawn_egg": "Sentinel Spawn Egg",
   "entity.echoes.smith": "The Smith",
-  "item.echoes.smith_spawn_egg": "Smith Spawn Egg"
+  "item.echoes.smith_spawn_egg": "Smith Spawn Egg",
+  "key.echoes.journal": "Quest Journal",
+  "key.categories.echoes": "Echoes"
 }
