@@ -1,13 +1,21 @@
 {
   "title": "Пропавшая свинья",
-  "description": "Тестовый квест: кто-то из вас находит свинью, и задание засчитывается всем.",
-  "type": "main",
-  "auto": false,
+  "description": "Старец потерял свинью. Тот, кто найдёт её (ПКМ), засчитает задание всем.",
+  "type": "side",
   "objectives": [
-    { "type": "interact", "entity": "minecraft:pig", "text": "Найди свинью (ПКМ по ней)" }
+    {
+      "type": "interact",
+      "entity": "minecraft:pig",
+      "text": "Найди свинью (ПКМ по ней)"
+    }
   ],
   "rewards": {
     "xp": 30,
-    "items": [ { "id": "minecraft:bread", "count": 5 } ]
+    "items": [
+      {
+        "id": "minecraft:bread",
+        "count": 5
+      }
+    ]
   }
 }

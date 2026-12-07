@@ -1,0 +1,24 @@
+{
+  "title": "Искажённое Эхо",
+  "description": "На островах Энда живёт то, что раньше было лучшей Хранительницей. Осколок в ней созревает.",
+  "type": "main",
+  "requires": [
+    "echoes:ch1_clear"
+  ],
+  "objectives": [
+    {
+      "type": "kill",
+      "entity": "echoes:corrupted_echo",
+      "text": "Победи Искажённое Эхо в Энде"
+    }
+  ],
+  "rewards": {
+    "xp": 500,
+    "items": [
+      {
+        "id": "minecraft:diamond",
+        "count": 4
+      }
+    ]
+  }
+}

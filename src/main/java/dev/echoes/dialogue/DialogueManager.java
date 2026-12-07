@@ -41,7 +41,7 @@ public final class DialogueManager {
             return;
         }
         QuestState st = QuestManager.state(sp.getServer());
-        String start = d.pickStart(st);
+        String start = d.pickStart(st, sp);
         if (start == null) return;
         show(sp, npc, dialogueId, d, start);
     }
@@ -51,7 +51,7 @@ public final class DialogueManager {
         QuestState st = QuestManager.state(sp.getServer());
         List<Dialogue.Choice> visible = new ArrayList<>();
         for (Dialogue.Choice c : node.choices()) {
-            if (c.cond().test(st)) visible.add(c);
+            if (c.cond().test(st, sp)) visible.add(c);
         }
         SESSIONS.put(sp.getUUID(), new Session(dialogueId, npc.getId(), visible));
         List<String> texts = new ArrayList<>();
@@ -70,8 +70,17 @@ public final class DialogueManager {
         }
         Dialogue.Choice choice = s.visible().get(index);
         MinecraftServer server = sp.getServer();
+        // предметы забираем первыми: если их уже нет (выбросил, пока читал), остальные действия не выполняем
+        for (Dialogue.Action a : choice.actions()) {
+            if (a.kind() == Dialogue.Kind.TAKE_ITEM && !Dialogue.takeItem(sp, a.item(), a.count())) {
+                sp.sendSystemMessage(Component.literal("Не хватает предметов").withStyle(net.minecraft.ChatFormatting.RED));
+                PacketDistributor.sendToPlayer(sp, new DialogueNet.ClosePacket());
+                return;
+            }
+        }
         for (Dialogue.Action a : choice.actions()) {
             switch (a.kind()) {
+                case TAKE_ITEM -> { }
                 case START_QUEST -> {
                     Quest q = QuestRegistry.get(a.quest());
                     if (q != null) QuestManager.start(server, q, false);

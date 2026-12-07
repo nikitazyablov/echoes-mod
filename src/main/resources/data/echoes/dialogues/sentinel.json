@@ -1,0 +1,128 @@
+{
+  "speaker": "Часовой",
+  "start": [
+    {
+      "if": {
+        "quest_done": "echoes:ch1_clear"
+      },
+      "node": "after_clear"
+    },
+    {
+      "if": {
+        "quest_active": "echoes:ch1_clear"
+      },
+      "node": "clear_reminder"
+    },
+    {
+      "if": {
+        "quest_available": "echoes:ch1_clear"
+      },
+      "node": "offer_clear"
+    },
+    {
+      "if": {
+        "quest_active": "echoes:ch1_sentinel"
+      },
+      "node": "from_elder"
+    },
+    {
+      "node": "stranger"
+    }
+  ],
+  "nodes": {
+    "stranger": {
+      "text": "Стой. Назови себя. Сюда без дела не ходят: наверху ходят только мёртвые.",
+      "choices": [
+        {
+          "text": "Кто вы?",
+          "next": "who"
+        },
+        {
+          "text": "Я просто смотрю.",
+          "end": true
+        }
+      ]
+    },
+    "who": {
+      "text": "Я Часовой. Пока я стою на посту, окопы стоят. Имени у меня больше нет: его забрал Разлом.",
+      "choices": [
+        {
+          "text": "Понял.",
+          "end": true
+        }
+      ]
+    },
+    "from_elder": {
+      "text": "Старик прислал? Ладно, проходи. Пока мы стоим, окопы целы. И слушай: у нас беда.",
+      "choices": [
+        {
+          "text": "Слушаю.",
+          "actions": [
+            {
+              "type": "flag",
+              "quest": "echoes:ch1_sentinel",
+              "key": "met_sentinel"
+            }
+          ],
+          "next": "need_clear"
+        }
+      ]
+    },
+    "need_clear": {
+      "text": "Мертвецы стягиваются к окопам с каждой ночью. Убей десяток, пока они не ворвались. За мной не пропадёт: железо найдётся.",
+      "choices": [
+        {
+          "text": "Берусь.",
+          "actions": [
+            {
+              "type": "start_quest",
+              "quest": "echoes:ch1_clear"
+            }
+          ],
+          "end": true
+        },
+        {
+          "text": "Позже.",
+          "end": true
+        }
+      ]
+    },
+    "offer_clear": {
+      "text": "Мертвецы у ворот. Десяток, не больше. Справишься?",
+      "choices": [
+        {
+          "text": "Берусь.",
+          "actions": [
+            {
+              "type": "start_quest",
+              "quest": "echoes:ch1_clear"
+            }
+          ],
+          "end": true
+        },
+        {
+          "text": "Позже.",
+          "end": true
+        }
+      ]
+    },
+    "clear_reminder": {
+      "text": "Ещё не всех? Слышу их за стеной.",
+      "choices": [
+        {
+          "text": "Иду.",
+          "end": true
+        }
+      ]
+    },
+    "after_clear": {
+      "text": "Тихо. Впервые за много ночей тихо. Старик ждёт тебя. И... спасибо.",
+      "choices": [
+        {
+          "text": "Бывай.",
+          "end": true
+        }
+      ]
+    }
+  }
+}

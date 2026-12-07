@@ -1,0 +1,176 @@
+{
+  "speaker": "Кузнец",
+  "start": [
+    {
+      "if": {
+        "quest_done": "echoes:ch1_architect"
+      },
+      "node": "after_architect"
+    },
+    {
+      "if": {
+        "quest_active": "echoes:ch1_architect"
+      },
+      "node": "architect_reminder"
+    },
+    {
+      "if": {
+        "quest_available": "echoes:ch1_architect"
+      },
+      "node": "architect_offer"
+    },
+    {
+      "if": {
+        "quest_active": "echoes:ch1_iron"
+      },
+      "node": "iron_reminder"
+    },
+    {
+      "node": "greeting"
+    }
+  ],
+  "nodes": {
+    "greeting": {
+      "text": "Ха! Живой человек. Руки целы? Хорошо. Горн холодный, железа нет, а без железа я только языком кую.",
+      "choices": [
+        {
+          "text": "Ты кузнец?",
+          "next": "who"
+        },
+        {
+          "text": "Сколько тебе нужно?",
+          "if": {
+            "quest_available": "echoes:ch1_iron"
+          },
+          "next": "iron_ask"
+        },
+        {
+          "text": "Пока.",
+          "end": true
+        }
+      ]
+    },
+    "who": {
+      "text": "Был главным кузнецом Хранителей. Ковал замки для Источника, так мы их и звали: замки. Только вот замки не удержали.",
+      "choices": [
+        {
+          "text": "Сколько тебе нужно железа?",
+          "if": {
+            "quest_available": "echoes:ch1_iron"
+          },
+          "next": "iron_ask"
+        },
+        {
+          "text": "Понятно.",
+          "end": true
+        }
+      ]
+    },
+    "iron_ask": {
+      "text": "Восемь слитков. Принесёшь, и сделаю тебе клинок. Если не знаешь, что такое хорошее железо, узнаешь.",
+      "choices": [
+        {
+          "text": "Принесу.",
+          "actions": [
+            {
+              "type": "start_quest",
+              "quest": "echoes:ch1_iron"
+            }
+          ],
+          "end": true
+        },
+        {
+          "text": "Потом.",
+          "end": true
+        }
+      ]
+    },
+    "iron_reminder": {
+      "text": "Железо принёс?",
+      "choices": [
+        {
+          "text": "Вот восемь слитков.",
+          "if": {
+            "has_item": {
+              "id": "minecraft:iron_ingot",
+              "count": 8
+            }
+          },
+          "actions": [
+            {
+              "type": "take_item",
+              "item": "minecraft:iron_ingot",
+              "count": 8
+            },
+            {
+              "type": "flag",
+              "quest": "echoes:ch1_iron",
+              "key": "delivered"
+            }
+          ],
+          "next": "iron_done"
+        },
+        {
+          "text": "Ещё ищу.",
+          "end": true
+        }
+      ]
+    },
+    "iron_done": {
+      "text": "Вот это разговор! Держи клинок. А теперь слушай: в Нижнем мире стоит кузня, которую я строил. Там бродит Пепельный Архитектор, мой помощник, заражённый осколком. Освободи его, и я скажу спасибо дважды.",
+      "choices": [
+        {
+          "text": "Займусь.",
+          "actions": [
+            {
+              "type": "start_quest",
+              "quest": "echoes:ch1_architect"
+            }
+          ],
+          "end": true
+        },
+        {
+          "text": "Потом.",
+          "end": true
+        }
+      ]
+    },
+    "architect_offer": {
+      "text": "Архитектор всё ещё в кузне над лавовым озером. Нижний мир, огнеупорное с собой, и не лезь без брони.",
+      "choices": [
+        {
+          "text": "Займусь.",
+          "actions": [
+            {
+              "type": "start_quest",
+              "quest": "echoes:ch1_architect"
+            }
+          ],
+          "end": true
+        },
+        {
+          "text": "Потом.",
+          "end": true
+        }
+      ]
+    },
+    "architect_reminder": {
+      "text": "Кузня в Нижнем мире, над лавой. Бери огнеупорное, зелья, всё, что есть.",
+      "choices": [
+        {
+          "text": "Иду.",
+          "end": true
+        }
+      ]
+    },
+    "after_architect": {
+      "text": "Я слышал, молот наконец затих. Ты освободил его. Горн снова тёплый, спасибо тебе.",
+      "choices": [
+        {
+          "text": "Бывай.",
+          "end": true
+        }
+      ]
+    }
+  }
+}

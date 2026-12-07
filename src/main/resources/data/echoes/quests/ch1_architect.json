@@ -1,0 +1,24 @@
+{
+  "title": "Огонь погас",
+  "description": "Помощник Кузнеца, Пепельный Архитектор, заражён осколком и держит кузню над лавовым озером в Нижнем мире.",
+  "type": "main",
+  "requires": [
+    "echoes:ch1_iron"
+  ],
+  "objectives": [
+    {
+      "type": "kill",
+      "entity": "echoes:ashen_architect",
+      "text": "Победи Пепельного Архитектора в Нижнем мире"
+    }
+  ],
+  "rewards": {
+    "xp": 300,
+    "items": [
+      {
+        "id": "minecraft:golden_apple",
+        "count": 2
+      }
+    ]
+  }
+}

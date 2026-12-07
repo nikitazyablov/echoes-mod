@@ -1,0 +1,24 @@
+{
+  "title": "Железо для горна",
+  "description": "Без железа Кузнец только языком кует. Принеси ему восемь слитков.",
+  "type": "main",
+  "requires": [
+    "echoes:ch1_sentinel"
+  ],
+  "objectives": [
+    {
+      "type": "flag",
+      "key": "delivered",
+      "text": "Отнеси Кузнецу 8 железных слитков"
+    }
+  ],
+  "rewards": {
+    "xp": 40,
+    "items": [
+      {
+        "id": "minecraft:iron_sword",
+        "count": 1
+      }
+    ]
+  }
+}
