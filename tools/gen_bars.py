@@ -129,7 +129,7 @@ def center(st):
         for k, ch in enumerate(line):
             if ch != '.': em.putpixel((k, r), c(st[ch] if ch in st else st['K']))
     em = em.resize((24, 24), Image.NEAREST)
-    e2 = lay(); e2.alpha_composite(em, (116, 1))
+    e2 = lay(); e2.alpha_composite(em, (116, 2))
     l.alpha_composite(outline(e2, c(st['glowline']), False))
     return l
 
@@ -165,16 +165,23 @@ CRYS = ["................", "...L........L...", "...LL......LL...", "..KLDK....K
         "...KDDKLLKDDK...", "...KMMDDDDMMK...", "..KMMDDDDDDMMK..", "..KMDOODDOODMK..", "..KMDOYDDYODMK..",
         "..KMMDDDDDDMMK..", "...KMMDKKDMMK...", "...KMDKMMKDMK...", "....KMMKKMMK....", ".....KKMMKK.....", "......KKKK......"]
 
+ANVIL = ["................", "................", "...KKKKKKKKKKKK.", "KKKLLLLLLLLLLLDK", ".KKLHHHHHHHHLDDK",
+         "..KKLOOOOOOLDDK.", "...KKLLLLLLDDK..", ".....KDDDDDK....", ".....KDDDDDK....", "....KDDDDDDDK...",
+         "...KLLLLLLLLDK..", "...KKKKKKKKKKK..", "................", "................", "................", "................"]
+GEM = ["................", "................", ".......KK.......", "......KCCK......", ".....KCWCCK.....", "....KCCWCCCK....",
+       "...KCCWCCCCCK...", "..KMCCCCCCCCMK..", "...KMCCCCCCMK...", "....KMCCCCMK....", ".....KMCCMK.....", "......KMMK......",
+       ".......KK.......", "................", "................", "................"]
+
 STYLES = {
     'architect': dict(K='#0d0809', rim='#d9a441', rimlt='#ffe3a0', rimdk='#7a4f1c', body='#3a2a2a', grate='#1a1213',
                       ember='#ff7a1a', glow='#ff7a1a', glowline='#ffd98a', f1='#7a1608', f2='#e0551a', f3='#ffc15a',
                       iron1='#4a4244', iron2='#2f2729', iron3='#8a7a70', handle='#b07a38',
-                      fill_top='#ffe08a', fill_mid='#ff8a1e', fill_bot='#a8240a', emblem=HELM, wings=True, orn=True,
-                      L='#5e5350', D='#2f2729', B='#d4c9ae', O='#ff9a1f', Y='#fff2a0', R='#d2380c', M='#4a4244'),
+                      fill_top='#ffe08a', fill_mid='#ff8a1e', fill_bot='#a8240a', emblem=ANVIL, wings=True, orn=True,
+                      L='#6e625e', D='#2f2729', H='#a89a8e', B='#d4c9ae', O='#ff9a1f', Y='#fff2a0', R='#d2380c', M='#4a4244'),
     'echo': dict(K='#0a0814', rim='#b99ae8', rimlt='#efe0ff', rimdk='#4a2f7a', body='#2c1d4e', grate='#120c22',
                  ember='#58f0e8', glow='#b45cff', glowline='#aef7ff', f1='#2c1650', f2='#6a35b8', f3='#c79bff',
                  iron1='#6a4aa8', iron2='#32185c', iron3='#c79bff', handle='#8d68c9',
-                 fill_top='#e8baff', fill_mid='#a050ff', fill_bot='#4a1690', emblem=CRYS, wings=True, orn=True,
+                 fill_top='#e8baff', fill_mid='#a050ff', fill_bot='#4a1690', emblem=GEM, wings=True, orn=False, C='#58f0e8', W='#ffffff',
                  L='#58f0e8', D='#32185c', B='#58f0e8', O='#ff9cf0', Y='#ffffff', R='#6a1fb0', M='#7a35c9'),
     'forge': dict(K='#0d0809', rim='#d9a441', rimlt='#fff0a8', rimdk='#6b4318', body='#3a2a2a', grate='#1a1213',
                   ember='#ffd04a', glow='#ffd04a', glowline='#fff0a8', f1='#7a4f1c', f2='#d9a441', f3='#fff0a8',
