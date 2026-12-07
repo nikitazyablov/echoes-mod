@@ -42,7 +42,7 @@ def feathers(st, s):
 
 def horn(st, s):
     l = lay(); d = ImageDraw.Draw(l)
-    x0 = 22 if s < 0 else W - 22 - 15
+    x0 = 26 if s < 0 else W - 26 - 15
     d.ellipse((x0, 3, x0 + 14, 27), fill=c(st['iron2']))
     d.ellipse((x0 + (5 if s < 0 else -5), 3, x0 + 14 + (5 if s < 0 else -5), 27), fill=(0, 0, 0, 0))
     # блик и кончики
@@ -66,6 +66,12 @@ def frame_bar(st):
     d.rectangle((x0 + 1, 17, x1 - 1, 17), fill=c(st['rim']))
     d.rectangle((x0 + 1, 18, x1 - 1, 18), fill=c(st['rimdk']))
     d.rectangle((x0 + 1, 19, x1 - 1, 19), fill=(0, 0, 0, 0)) if False else None
+    # торцевые планки, чтобы не было пустоты у концов
+    for ex in (x0, x1 - 2):
+        d.rectangle((ex, 6, ex + 2, 21), fill=c(st['K']))
+        d.rectangle((ex + 1, 7, ex + 1, 20), fill=c(st['rim']))
+        d.point((ex + 1, 13), fill=c(st['rimlt']))
+        d.point((ex + 1, 14), fill=c(st['rimlt']))
     # латунные «ИКС» насечки
     for fx in (0.2, 0.8):
         px = int(GX + GW * fx)

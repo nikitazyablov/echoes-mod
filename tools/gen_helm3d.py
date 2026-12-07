@@ -9,7 +9,7 @@ CUBES0 = None
 CUBES = []   # (glow, mat, x,y,z, w,h,d, pivot, rot)
 
 def box(mat, x, y, z, w, h, d, pivot=(0, 0, 0), rot=(0, 0, 0)):
-    CUBES.append((mat in ('eye',), mat, x, y, z, w, h, d, pivot, rot))
+    CUBES.append((mat in ('ember',), mat, x, y, z, w, h, d, pivot, rot))
 
 def rotm(p, rot):
     a, b, g = rot; x, y, z = p
@@ -18,45 +18,74 @@ def rotm(p, rot):
     x, y = x * math.cos(g) - y * math.sin(g), x * math.sin(g) + y * math.cos(g)
     return (x, y, z)
 
-# ---------------- модель: тот же голова-череп, что у босса, только в размер игрока (оболочка шлема ±5) ----------------
-box('hide', -5.5, -8.5, -5.6, 11, 3, 10)            # надбровная плита
-box('trim', -6, -5.6, -6.3, 12, 1, 11)             # ржавая полоса, как у босса
-box('plate', -1, -5.5, -6.3, 2, 8, 1)              # носовая планка
+# ---------------- модель: череп дракона-кузнеца, тот же почерк, что у кирасы (оболочка шлема ±5) ----------------
+# надбровье: костяная дуга и две косые брови
+box('bone', -4.5, -8.0, -6.6, 9, 1, 1)
 for s in (-1, 1):
-    x = 5.0 if s > 0 else -7.0
-    box('plate', x, -4.6, -5.2, 2, 6, 5)            # скуловые пластины
-    # злые глаза: нижний внутренний и верхний внешний ярус
-    box('eye', 1.2 if s > 0 else -4.2, -4.2, -5.9, 3, 2, 1)
-    box('eye', 3.5 if s > 0 else -5.0, -5.4, -5.9, 1.5 if False else 2, 1, 1)
-box('plate', -1, -13, -4.5, 2, 4, 7)                # гребень по темени
-# рога: в стороны, потом вверх и вперёд
+    box('bone', -1.5, -0.5, -0.5, 3, 1, 1, (s * 2.6, -6.9, -6.6), (0, 0, s * 0.35))
+    box('plate', 0.5 if s > 0 else -4.5, -7.0, -6.2, 4, 2, 2)          # надбровная плита
+    box('jaw', 0.6 if s > 0 else -3.6, -5.1, -6.1, 3, 2, 1)             # глазница
+    box('ember', 1.0 if s > 0 else -3.0, -4.6, -6.5, 2, 1, 1)           # глаз
+# морда: широкая, выступает вперёд
+box('plate', -3, -4, -8.5, 6, 3, 4)
+box('plate', -1.5, -4.6, -8.2, 3, 1, 2)                                 # переносица
+for s in (-1, 1):
+    box('ember', 1.0 if s > 0 else -2.0, -3.4, -8.8, 1, 1, 1)           # ноздри-угли
+# нижняя челюсть и клыки
+box('jaw', -3, -0.8, -8.0, 6, 1, 4)
+for x in (-2.6, 1.6):
+    box('bone', x, -1.0, -8.2, 1, 2, 1)                                   # нижние клыки
+    box('bone', x, 0.0, -8.2, 1, 1, 1)
+for x in (-2.8, 1.8):
+    box('bone', x, -1.9, -8.2, 1, 1, 1)                                   # верхние клыки
+# щёки: пластины и шипы
+for s in (-1, 1):
+    x = 5.0 if s > 0 else -6.0
+    box('plate', x, -5.0, -5.0, 1, 5, 5)
+    box('bone', -0.5, -2.0, -0.5, 1, 2, 1, (s * 6.2, -1.5, -3.5), (0, 0, -s * 0.9))
+    box('bone', -0.5, -2.0, -0.5, 1, 2, 1, (s * 6.2, -3.3, -4.2), (0, 0, -s * 0.9))
+# ядро на лбу в четырёх когтях, как на груди
+GY_ = -8.8
+box('ember', -1, -1, -0.5, 2, 2, 1, (0, GY_, -5.6), (0, 0, math.pi / 4))
+for sx in (1, -1):
+    for sy in (1, -1):
+        box('bone', -0.5, -1.25, -0.5, 1, 2, 1, (sx * 1.6, GY_ + sy * 1.6, -5.4), (0, 0, -sx * sy * math.pi / 4))
+# гребень из костяных шипов по темени
+for i, h in enumerate((2, 3, 4, 3, 2)):
+    box('bone', -0.5, -9 - h, -4 + i * 2, 1, h, 1)
+# рога: назад и вверх, как у дракона
 def horn(s):
-    pos = (s * 5.3, -6.5, -0.5)
-    chain = [(1.3, 0.0, 4, 4, 'plate'), (0.8, 0.2, 4, 3, 'bone'), (0.3, 0.5, 4, 3, 'bone'), (-0.2, 0.9, 3, 2, 'bone')]
+    pos = (s * 4.8, -7.4, 0.0)
+    chain = [(0.95, -0.15, 3, 3, 'plate'), (0.55, -0.45, 4, 3, 'bone'), (0.3, -0.75, 4, 2, 'bone'), (0.05, -1.0, 3, 1, 'bone')]
     for th, pitch, L, w, mat in chain:
         rot = (pitch, 0, s * th)
         box(mat, -w / 2, -L, -w / 2, w, L, w, pos, rot)
         v = rotm((0, -L, 0), rot)
         pos = tuple(pos[i] + v[i] for i in range(3))
 for s in (-1, 1): horn(s)
+# затылочная защита
+box('plate', -4.5, -3.0, 5.0, 9, 4, 1)
+box('bone', -0.5, -3.0, 6.0, 1, 4, 1)
 
 # ---------------- текстуры ----------------
-PAL = {'hide': [(54, 42, 44), (37, 29, 33), (25, 20, 24), (16, 12, 15)],
-       'plate': [(112, 100, 112), (74, 66, 80), (50, 45, 57), (30, 27, 36)],
-       'trim': [(134, 78, 50), (92, 50, 36), (62, 34, 28), (38, 22, 22)],
-       'bone': [(210, 198, 178), (168, 154, 140), (124, 110, 106), (80, 68, 70)],
-       'eye': [(255, 224, 140), (255, 150, 36), (255, 96, 12), (196, 48, 6)]}
+PAL = {'plate': [(104, 94, 116), (70, 62, 82), (50, 44, 62), (30, 24, 40)],
+       'jaw': [(60, 50, 72), (40, 33, 52), (30, 24, 40), (18, 14, 26)],
+       'bone': [(226, 218, 200), (194, 182, 166), (158, 144, 136), (112, 98, 100)],
+       'ember': [(255, 240, 170), (255, 170, 44), (240, 100, 16), (180, 50, 8)]}
 def jit(c, n=5):
     d = random.randint(-n, n); return tuple(max(0, min(255, v + d)) for v in c)
 def face(mat, w, h):
+    # плотность как у кирасы: крупные пиксели, свет сверху слева, тень снизу справа
     P = PAL[mat]; im = Image.new('RGBA', (w, h))
     for x in range(w):
         for y in range(h):
-            if mat == 'eye': i = 0 if (0 < x < w - 1 or w == 1) and y == h // 2 else 1
+            if mat == 'ember':
+                i = 0 if (x, y) == (0, 0) else (2 if (x == w - 1 and w > 1) or (y == h - 1 and h > 1) else 1)
+                if (x, y) == (w - 1, h - 1) and w > 1 and h > 1: i = 3
             else:
-                i = 1
-                if (y == 0 and h > 1) or (x == 0 and w > 2): i = 0
-                if (y == h - 1 and h > 1) or (x == w - 1 and w > 2): i = 2
+                i = 1 if random.random() < 0.6 else 2
+                if y == 0 or x == 0: i = 0
+                if (y == h - 1 and h > 1) or (x == w - 1 and w > 2): i = 3
             im.putpixel((x, y), P[i] + (255,))
     return im
 def faces_uv(u, v, w, h, d):
@@ -75,33 +104,30 @@ for i, c in enumerate(CUBES):
 ROOT = 'src/main/resources/assets/echoes/textures/'
 tex.save(ROOT + 'entity/architect_helm.png')
 
-# базовый слой: гладкие тёмные плиты, как у босса, без шума
+# базовый слой: чешуя внахлёст, как у кирасы
+K = {'o': (22, 16, 30), 'd': (44, 36, 58), 'm': (66, 58, 82), 'l': (96, 86, 114), 'h': (126, 114, 146),
+     'W': (226, 218, 200), 'w': (188, 176, 162), 'e': (255, 170, 44)}
+SCALE = ('hllm', 'lmmd', 'oddo')
+def scale(x, y, shift=0):
+    return SCALE[y % 3][(x + shift + (2 if (y // 3) % 2 else 0)) % 4]
 layer = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
-Pl = PAL['plate']; Hd = PAL['hide']; Tr = PAL['trim']; Ey = PAL['eye']
-def plate_face(kind):
-    f = Image.new('RGBA', (8, 8), Pl[2] + (255,))
-    for x in range(8):
-        f.putpixel((x, 0), Pl[1] + (255,)); f.putpixel((x, 7), Pl[3] + (255,))
-    for y in range(8):
-        f.putpixel((0, y), Pl[1] + (255,)); f.putpixel((7, y), Pl[3] + (255,))
-    if kind in ('front', 'side', 'back'):
-        for x in range(8):
-            f.putpixel((x, 1), Hd[1] + (255,)); f.putpixel((x, 2), Hd[1] + (255,))
-            f.putpixel((x, 3), Tr[2] + (255,))
-    if kind == 'top':
-        for y in range(8): f.putpixel((3, y), Pl[3] + (255,)); f.putpixel((4, y), Pl[3] + (255,))
-    return f
-layer.alpha_composite(plate_face('top'), (8, 0)); layer.alpha_composite(plate_face('bottom'), (16, 0))
-layer.alpha_composite(plate_face('side'), (0, 8)); layer.alpha_composite(plate_face('front'), (8, 8))
-layer.alpha_composite(plate_face('side'), (16, 8)); layer.alpha_composite(plate_face('back'), (24, 8))
+def scales(x0, y0, w, h, shift=0, hem=True):
+    for j in range(h):
+        for i in range(w):
+            ch = 'o' if (hem and j == h - 1) else scale(i, j, shift)
+            layer.putpixel((x0 + i, y0 + j), K[ch] + (255,))
+scales(8, 0, 8, 8, 0, False); scales(16, 0, 8, 8, 1, False)
+scales(0, 8, 8, 8, 1); scales(16, 8, 8, 8, 3); scales(24, 8, 8, 8, 2)
+scales(8, 8, 8, 8, 0)
+for x in range(8): layer.putpixel((8 + x, 15), K['o'] + (255,))
 layer.save(ROOT + 'models/armor/ashen_architect_layer_1.png')
 
 # иконка предмета
 ICON = ["................", ".GB..........BG.", ".BBK........KBB.", "..BBKKKKKKKKBB..", "...KKMLLLLMKK...",
         "..KMLHHLLLLDMK..", "..KMLLLLLLLDDK..", "..KDKKKKKKKKDK..", "..KDKOYOOYOKDK..", "..KDKKKDDKKKDK..",
         "..KMLLKDDKLDDK..", "..KMLDKDDKDDDK..", "..KDDDKDDKDDEK..", "...KKKKDDKKKK...", "................", "................"]
-IC = {'K': (16, 12, 15), 'D': (30, 27, 36), 'M': (50, 45, 57), 'L': (74, 66, 80), 'H': (112, 100, 112), 'B': (210, 198, 178),
-      'G': (232, 220, 200), 'O': (255, 150, 36), 'Y': (255, 224, 140), 'E': (92, 50, 36)}
+IC = {'K': (22, 16, 30), 'D': (44, 36, 58), 'M': (66, 58, 82), 'L': (96, 86, 114), 'H': (126, 114, 146), 'B': (226, 218, 200),
+      'G': (240, 232, 214), 'O': (255, 170, 44), 'Y': (255, 240, 170), 'E': (150, 136, 128)}
 ic = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
 for y, r in enumerate(ICON):
     for x, ch in enumerate(r):
