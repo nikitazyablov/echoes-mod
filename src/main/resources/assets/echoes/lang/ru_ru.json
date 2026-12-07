@@ -32,5 +32,7 @@
   "block.echoes.rift_altar": "Алтарь Разлома",
   "block.echoes.rift_altar.need": "Нужен Ключ Разлома",
   "entity.echoes.ashen_architect": "Пепельный Архитектор",
-  "item.echoes.ashen_architect_spawn_egg": "Яйцо призыва Пепельного Архитектора"
+  "item.echoes.ashen_architect_spawn_egg": "Яйцо призыва Пепельного Архитектора",
+  "entity.echoes.elder": "Старец",
+  "item.echoes.elder_spawn_egg": "Яйцо призыва Старца"
 }

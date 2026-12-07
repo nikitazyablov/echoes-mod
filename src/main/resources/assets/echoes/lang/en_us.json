@@ -32,5 +32,7 @@
   "block.echoes.rift_altar": "Rift Altar",
   "block.echoes.rift_altar.need": "A Rift Key is needed",
   "entity.echoes.ashen_architect": "The Ashen Architect",
-  "item.echoes.ashen_architect_spawn_egg": "Ashen Architect Spawn Egg"
+  "item.echoes.ashen_architect_spawn_egg": "Ashen Architect Spawn Egg",
+  "entity.echoes.elder": "The Elder",
+  "item.echoes.elder_spawn_egg": "Elder Spawn Egg"
 }

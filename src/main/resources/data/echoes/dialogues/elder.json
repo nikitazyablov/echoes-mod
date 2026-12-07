@@ -1,0 +1,40 @@
+{
+  "_note": "ВРЕМЕННЫЙ диалог для проверки системы. Лор и настоящие реплики будут позже.",
+  "speaker": "Старец",
+  "start": [
+    { "if": { "quest_done": "echoes:example_pig" }, "node": "after_pig" },
+    { "if": { "quest_active": "echoes:example_pig" }, "node": "pig_reminder" },
+    { "node": "greeting" }
+  ],
+  "nodes": {
+    "greeting": {
+      "text": "Путник... Давно сюда никто не заходил. Мир помнит Разлом, а я помню мир. Не поможешь старику? У меня пропала свинья.",
+      "choices": [
+        {
+          "text": "Помогу. Где её искать?",
+          "actions": [ { "type": "start_quest", "quest": "echoes:example_pig" } ],
+          "next": "pig_started"
+        },
+        { "text": "Некогда.", "end": true }
+      ]
+    },
+    "pig_started": {
+      "text": "Спасибо тебе. Она бродит где-то рядом. Найди её, а потом поговорим.",
+      "choices": [
+        { "text": "Иду.", "end": true }
+      ]
+    },
+    "pig_reminder": {
+      "text": "Ты нашёл мою свинью? Она точно где-то неподалёку.",
+      "choices": [
+        { "text": "Ещё ищу.", "end": true }
+      ]
+    },
+    "after_pig": {
+      "text": "Вернулась, глупая... Ты хороший человек. Когда придёт время, я расскажу тебе про Эхо.",
+      "choices": [
+        { "text": "Буду ждать.", "end": true }
+      ]
+    }
+  }
+}

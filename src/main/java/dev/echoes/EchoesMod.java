@@ -43,6 +43,7 @@ public class EchoesMod {
     public static EntityType<CorruptedEchoEntity> ECHO;
     public static EntityType<EchoOrb> ORB;
     public static EntityType<AshenArchitectEntity> ARCHITECT;
+    public static EntityType<ElderEntity> ELDER;
     public static EntityType<EchoPlatform> PLATFORM;
     public static SimpleParticleType SPARK, FLAME, RUNE, SHARD_BIT, MARK;
     public static Block ALTAR;
@@ -79,6 +80,11 @@ public class EchoesMod {
             ENTITIES.register("ashen_architect", () -> ARCHITECT = EntityType.Builder
                     .of(AshenArchitectEntity::new, MobCategory.MONSTER)
                     .sized(4.5f, 9.5f).clientTrackingRange(10).fireImmune().build("ashen_architect"));
+
+    private static final DeferredHolder<EntityType<?>, EntityType<ElderEntity>> ELDER_HOLDER =
+            ENTITIES.register("elder", () -> ELDER = EntityType.Builder
+                    .of(ElderEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).build("elder"));
 
     static {
         ENTITIES.register("echo_orb", () -> ORB = EntityType.Builder
@@ -120,6 +126,8 @@ public class EchoesMod {
             () -> new DeferredSpawnEggItem(ECHO_HOLDER, 0x1a0f2e, 0xd04cff, new Item.Properties()));
     private static final Supplier<Item> ARCHITECT_EGG = ITEMS.register("ashen_architect_spawn_egg",
             () -> new DeferredSpawnEggItem(ARCHITECT_HOLDER, 0x2a2528, 0xff8a20, new Item.Properties()));
+    private static final Supplier<Item> ELDER_EGG = ITEMS.register("elder_spawn_egg",
+            () -> new DeferredSpawnEggItem(ELDER_HOLDER, 0x3a2a5c, 0xe4e4ee, new Item.Properties()));
     private static final Supplier<Item> HEART = ITEMS.register("echo_heart",
             () -> new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
     private static final Supplier<Item> CRYSTAL = ITEMS.register("rift_crystal",
@@ -136,10 +144,13 @@ public class EchoesMod {
         bus.addListener((EntityAttributeCreationEvent event) -> {
             event.put(ECHO, CorruptedEchoEntity.createAttributes().build());
             event.put(ARCHITECT, AshenArchitectEntity.createAttributes().build());
+            event.put(ELDER, ElderEntity.createAttributes().build());
         });
+        bus.addListener(dev.echoes.dialogue.DialogueNet::register);
         bus.addListener(EchoesMod::fillTabs);
         EchoSwordItem.register();
         dev.echoes.quest.QuestManager.init();
+        dev.echoes.dialogue.DialogueManager.init();
         NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onLogout);
@@ -155,6 +166,7 @@ public class EchoesMod {
             event.accept(ALTAR_ITEM.get());
             event.accept(EGG.get());
             event.accept(ARCHITECT_EGG.get());
+            event.accept(ELDER_EGG.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SWORD.get());
             event.accept(CUIRASS_HOLDER.get());
