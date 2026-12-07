@@ -42,7 +42,7 @@ def feathers(st, s):
 
 def horn(st, s):
     l = lay(); d = ImageDraw.Draw(l)
-    x0 = 0 if s < 0 else W - 15
+    x0 = 22 if s < 0 else W - 22 - 15
     d.ellipse((x0, 3, x0 + 14, 27), fill=c(st['iron2']))
     d.ellipse((x0 + (5 if s < 0 else -5), 3, x0 + 14 + (5 if s < 0 else -5), 27), fill=(0, 0, 0, 0))
     # блик и кончики
@@ -57,7 +57,7 @@ def horn(st, s):
 
 def frame_bar(st):
     l = lay(); d = ImageDraw.Draw(l)
-    x0, x1 = 12, 243
+    x0, x1 = GX - 4, GX + GW + 3
     d.rectangle((x0, 8, x1, 19), fill=c(st['K']))
     d.rectangle((x0 + 1, 8, x1 - 1, 8), fill=c(st['rimlt']))
     d.rectangle((x0 + 1, 9, x1 - 1, 9), fill=c(st['rim']))
@@ -66,18 +66,6 @@ def frame_bar(st):
     d.rectangle((x0 + 1, 17, x1 - 1, 17), fill=c(st['rim']))
     d.rectangle((x0 + 1, 18, x1 - 1, 18), fill=c(st['rimdk']))
     d.rectangle((x0 + 1, 19, x1 - 1, 19), fill=(0, 0, 0, 0)) if False else None
-    # торцы-наконечники
-    for s in (-1, 1):
-        for i in range(10):
-            xx = x0 - 1 - i if s < 0 else x1 + 1 + i
-            hh = 6 - i // 2
-            for y in range(13 - hh, 14 + hh):
-                col = c(st['rim']) if y in (13 - hh, 13 + hh) else c(st['body'])
-                if y == 13 - hh: col = c(st['rimlt'])
-                d.point((xx, y), fill=col)
-        gx = 16 if s < 0 else 239
-        d.rectangle((gx, 12, gx + 1, 15), fill=c(st['ember']))
-        d.point((gx, 12), fill=c(st['rimlt']))
     # латунные «ИКС» насечки
     for fx in (0.2, 0.8):
         px = int(GX + GW * fx)
@@ -125,6 +113,7 @@ def frame(name, st):
         img.alpha_composite(feathers(st, s)) if st['wings'] else None
     img.alpha_composite(frame_bar(st))
     for s in (-1, 1):
+        img.alpha_composite(horn(st, s))
         if st['orn']: img.alpha_composite(ornament(st, s))
     if st['wings']:
         for s in (-1, 1):
