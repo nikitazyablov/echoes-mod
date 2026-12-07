@@ -34,5 +34,9 @@
   "entity.echoes.ashen_architect": "Пепельный Архитектор",
   "item.echoes.ashen_architect_spawn_egg": "Яйцо призыва Пепельного Архитектора",
   "entity.echoes.elder": "Старец",
-  "item.echoes.elder_spawn_egg": "Яйцо призыва Старца"
+  "item.echoes.elder_spawn_egg": "Яйцо призыва Старца",
+  "entity.echoes.sentinel": "Часовой",
+  "item.echoes.sentinel_spawn_egg": "Яйцо призыва Часового",
+  "entity.echoes.smith": "Кузнец",
+  "item.echoes.smith_spawn_egg": "Яйцо призыва Кузнеца"
 }

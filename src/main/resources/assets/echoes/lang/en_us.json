@@ -34,5 +34,9 @@
   "entity.echoes.ashen_architect": "The Ashen Architect",
   "item.echoes.ashen_architect_spawn_egg": "Ashen Architect Spawn Egg",
   "entity.echoes.elder": "The Elder",
-  "item.echoes.elder_spawn_egg": "Elder Spawn Egg"
+  "item.echoes.elder_spawn_egg": "Elder Spawn Egg",
+  "entity.echoes.sentinel": "The Sentinel",
+  "item.echoes.sentinel_spawn_egg": "Sentinel Spawn Egg",
+  "entity.echoes.smith": "The Smith",
+  "item.echoes.smith_spawn_egg": "Smith Spawn Egg"
 }

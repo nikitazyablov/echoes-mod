@@ -44,6 +44,8 @@ public class EchoesMod {
     public static EntityType<EchoOrb> ORB;
     public static EntityType<AshenArchitectEntity> ARCHITECT;
     public static EntityType<ElderEntity> ELDER;
+    public static EntityType<SentinelEntity> SENTINEL;
+    public static EntityType<SmithEntity> SMITH;
     public static EntityType<EchoPlatform> PLATFORM;
     public static SimpleParticleType SPARK, FLAME, RUNE, SHARD_BIT, MARK;
     public static Block ALTAR;
@@ -85,6 +87,16 @@ public class EchoesMod {
             ENTITIES.register("elder", () -> ELDER = EntityType.Builder
                     .of(ElderEntity::new, MobCategory.MISC)
                     .sized(0.6f, 1.95f).clientTrackingRange(10).build("elder"));
+
+    private static final DeferredHolder<EntityType<?>, EntityType<SentinelEntity>> SENTINEL_HOLDER =
+            ENTITIES.register("sentinel", () -> SENTINEL = EntityType.Builder
+                    .of(SentinelEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).build("sentinel"));
+
+    private static final DeferredHolder<EntityType<?>, EntityType<SmithEntity>> SMITH_HOLDER =
+            ENTITIES.register("smith", () -> SMITH = EntityType.Builder
+                    .of(SmithEntity::new, MobCategory.MISC)
+                    .sized(0.65f, 1.95f).clientTrackingRange(10).build("smith"));
 
     static {
         ENTITIES.register("echo_orb", () -> ORB = EntityType.Builder
@@ -128,6 +140,10 @@ public class EchoesMod {
             () -> new DeferredSpawnEggItem(ARCHITECT_HOLDER, 0x2a2528, 0xff8a20, new Item.Properties()));
     private static final Supplier<Item> ELDER_EGG = ITEMS.register("elder_spawn_egg",
             () -> new DeferredSpawnEggItem(ELDER_HOLDER, 0x3a2a5c, 0xe4e4ee, new Item.Properties()));
+    private static final Supplier<Item> SENTINEL_EGG = ITEMS.register("sentinel_spawn_egg",
+            () -> new DeferredSpawnEggItem(SENTINEL_HOLDER, 0x4a4a62, 0xa060d8, new Item.Properties()));
+    private static final Supplier<Item> SMITH_EGG = ITEMS.register("smith_spawn_egg",
+            () -> new DeferredSpawnEggItem(SMITH_HOLDER, 0x6a4830, 0xff8e2c, new Item.Properties()));
     private static final Supplier<Item> HEART = ITEMS.register("echo_heart",
             () -> new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
     private static final Supplier<Item> CRYSTAL = ITEMS.register("rift_crystal",
@@ -144,7 +160,9 @@ public class EchoesMod {
         bus.addListener((EntityAttributeCreationEvent event) -> {
             event.put(ECHO, CorruptedEchoEntity.createAttributes().build());
             event.put(ARCHITECT, AshenArchitectEntity.createAttributes().build());
-            event.put(ELDER, ElderEntity.createAttributes().build());
+            event.put(ELDER, NpcEntity.createAttributes().build());
+            event.put(SENTINEL, NpcEntity.createAttributes().build());
+            event.put(SMITH, NpcEntity.createAttributes().build());
         });
         bus.addListener(dev.echoes.dialogue.DialogueNet::register);
         bus.addListener(EchoesMod::fillTabs);
@@ -167,6 +185,8 @@ public class EchoesMod {
             event.accept(EGG.get());
             event.accept(ARCHITECT_EGG.get());
             event.accept(ELDER_EGG.get());
+            event.accept(SENTINEL_EGG.get());
+            event.accept(SMITH_EGG.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SWORD.get());
             event.accept(CUIRASS_HOLDER.get());

@@ -1,0 +1,762 @@
+#!/usr/bin/env python3
+"""Генератор NPC: пишет модель (NpcModel.java) и текстуры (основная и светящаяся) для каждого персонажа.
+Все части описаны один раз в таблице ниже: из неё же считается раскладка текстуры (UV) и пишется Java.
+Запуск из корня репозитория: python3 tools/gen_npc.py [папка для превью]
+"""
+import os
+import random
+import re
+import sys
+
+from PIL import Image
+
+TEX_W, TEX_H = 256, 128
+VARIANTS = ['elder', 'sentinel', 'smith']
+OUT_TEX = 'src/main/resources/assets/echoes/textures/entity'
+OUT_JAVA = 'src/main/java/dev/echoes/client/NpcModel.java'
+
+
+# ---------------------------------------------------------------- цвета
+def clamp(v):
+    return max(0, min(255, int(v)))
+
+
+def mix(a, b, t):
+    return tuple(clamp(a[i] + (b[i] - a[i]) * t) for i in range(3))
+
+
+def mul(c, f):
+    return tuple(clamp(x * f) for x in c)
+
+
+# роль -> (основной, тёмный, светлый)
+PAL = {
+    'elder': {
+        'skin': ((214, 176, 146), (176, 138, 112), (238, 206, 180)),
+        'hair': ((228, 228, 240), (176, 178, 202), (252, 252, 255)),
+        'tunic': ((58, 42, 96), (36, 26, 64), (92, 70, 136)),
+        'sleeve': ((62, 46, 102), (38, 28, 68), (98, 76, 142)),
+        'pants': ((40, 30, 66), (26, 18, 46), (62, 48, 96)),
+        'robe': ((56, 40, 92), (32, 22, 60), (90, 68, 134)),
+        'mantle': ((78, 58, 122), (48, 34, 84), (118, 92, 168)),
+        'trim': ((214, 202, 170), (160, 148, 120), (240, 230, 204)),
+        'wood': ((98, 72, 54), (62, 44, 34), (138, 106, 78)),
+        'gem': ((92, 206, 222), (48, 140, 170), (206, 252, 255)),
+        'leather': ((84, 62, 50), (52, 38, 32), (120, 92, 74)),
+    },
+    'sentinel': {
+        'skin': ((200, 154, 124), (164, 118, 94), (224, 182, 150)),
+        'hair': ((56, 42, 38), (34, 26, 24), (88, 68, 58)),
+        'tunic': ((62, 56, 76), (40, 34, 52), (94, 86, 112)),
+        'sleeve': ((66, 60, 82), (42, 36, 56), (98, 90, 118)),
+        'pants': ((48, 44, 62), (30, 26, 42), (74, 68, 94)),
+        'steel': ((82, 84, 104), (46, 46, 64), (140, 142, 168)),
+        'rune': ((104, 60, 140), (62, 34, 90), (160, 104, 204)),
+        'wood': ((92, 68, 52), (58, 42, 32), (130, 100, 74)),
+        'leather': ((88, 64, 50), (54, 38, 32), (124, 94, 74)),
+        'cloth': ((86, 70, 100), (52, 40, 66), (124, 104, 144)),
+        'gem': ((214, 118, 255), (140, 60, 190), (250, 210, 255)),
+    },
+    'smith': {
+        'skin': ((190, 138, 106), (150, 104, 78), (214, 164, 130)),
+        'hair': ((126, 66, 38), (82, 40, 24), (172, 100, 62)),
+        'tunic': ((58, 54, 60), (34, 30, 36), (90, 84, 92)),
+        'sleeve': ((70, 62, 64), (44, 38, 40), (104, 94, 96)),
+        'pants': ((44, 40, 46), (28, 24, 30), (68, 62, 70)),
+        'apron': ((104, 72, 48), (64, 42, 28), (146, 106, 74)),
+        'steel': ((92, 92, 106), (52, 52, 66), (152, 152, 170)),
+        'wood': ((100, 72, 50), (62, 44, 32), (140, 106, 76)),
+        'leather': ((92, 64, 44), (56, 38, 28), (130, 94, 68)),
+        'fire': ((255, 142, 44), (214, 74, 22), (255, 218, 124)),
+    },
+}
+
+SHADE = {'top': 1.12, 'bottom': 0.70, 'front': 1.0, 'back': 0.86, 'right': 0.92, 'left': 0.80}
+
+
+# ---------------------------------------------------------------- таблица частей
+class Box:
+    def __init__(self, name, parent, size, off, pivot, rot, deform, vis, paint):
+        self.name, self.parent, self.size, self.off = name, parent, size, off
+        self.pivot, self.rot, self.deform, self.vis, self.paint = pivot, rot, deform, vis, paint
+        self.uv = None
+
+
+B = []
+
+
+def box(name, parent, size=None, off=(0, 0, 0), pivot=(0, 0, 0), rot=(0, 0, 0), deform=0.0, vis=None, paint=None):
+    B.append(Box(name, parent, size, off, pivot, rot, deform, vis, paint))
+
+
+E, S, M = 'elder', 'sentinel', 'smith'
+
+# --- скелет
+box('torso', 'root', pivot=(0, 12, 0))
+box('body', 'torso', (8, 12, 4), (-4, 0, -2), (0, -12, 0), paint=('cloth', 'tunic'))
+box('body_wear', 'body', (8, 12, 4), (-4, 0, -2), deform=0.3, paint=('cloth', 'tunic'))
+box('head', 'torso', (8, 8, 8), (-4, -8, -4), (0, -12, 0), paint=('skin', 'skin'))
+box('r_arm', 'torso', (4, 12, 4), (-3, -2, -2), (-5, -10, 0), paint=('skin', 'skin'))
+box('l_arm', 'torso', (4, 12, 4), (-1, -2, -2), (5, -10, 0), paint=('skin', 'skin'))
+box('r_sleeve', 'r_arm', (4, 12, 4), (-3, -2, -2), deform=0.28, paint=('cloth', 'sleeve'))
+box('l_sleeve', 'l_arm', (4, 12, 4), (-1, -2, -2), deform=0.28, paint=('cloth', 'sleeve'))
+box('r_leg', 'root', (4, 12, 4), (-2, 0, -2), (-1.9, 12, 0), paint=('cloth', 'pants'))
+box('l_leg', 'root', (4, 12, 4), (-2, 0, -2), (1.9, 12, 0), paint=('cloth', 'pants'))
+box('r_pant', 'r_leg', (4, 12, 4), (-2, 0, -2), deform=0.22, paint=('cloth', 'pants'))
+box('l_pant', 'l_leg', (4, 12, 4), (-2, 0, -2), deform=0.22, paint=('cloth', 'pants'))
+box('boot_r', 'r_leg', (4, 4, 4), (-2, 8, -2), deform=0.45, paint=('leather', 'leather'))
+box('boot_l', 'l_leg', (4, 4, 4), (-2, 8, -2), deform=0.45, paint=('leather', 'leather'))
+box('belt', 'body', (8, 2, 4), (-4, 9, -2), deform=0.4, paint=('leather', 'leather'))
+
+# --- Старец
+box('robe', 'root', (9, 12, 5), (-4.5, 0, -2.5), (0, 11, 0), vis=[E], paint=('cloth', 'robe'))
+box('mantle', 'body', (16, 3, 6), (-8, -1, -3), deform=0.1, vis=[E], paint=('cloth', 'mantle'))
+box('cape', 'body', (10, 16, 1), (-5, 0, 0), (0, 1, 2.3), vis=[E], paint=('cloth', 'mantle'))
+box('hood_top', 'head', (9, 2, 9), (-4.5, -9.4, -4.5), vis=[E], paint=('cloth', 'mantle'))
+box('hood_back', 'head', (9, 8, 2), (-4.5, -7.4, 2.6), vis=[E], paint=('cloth', 'mantle'))
+box('hood_l', 'head', (1, 8, 9), (4.1, -7.4, -4.5), vis=[E], paint=('cloth', 'mantle'))
+box('hood_r', 'head', (1, 8, 9), (-5.1, -7.4, -4.5), vis=[E], paint=('cloth', 'mantle'))
+box('hood_brim', 'head', (9, 1, 1), (-4.5, -9.4, -5.3), vis=[E], paint=('cloth', 'tunic'))
+box('hood_tip', 'head', (3, 5, 3), (-1.5, -1, 0), (0, -9, 3.6), (0.55, 0, 0), vis=[E], paint=('cloth', 'mantle'))
+box('beard_a', 'head', (6, 5, 2), (-3, -2, -4.9), vis=[E], paint=('hair', 'hair'))
+box('beard_b', 'beard_a', (4, 7, 2), (-2, 0, -1), (0, 3, -3.9), vis=[E], paint=('hair', 'hair'))
+box('moustache', 'head', (6, 2, 2), (-3, -3.3, -4.9), vis=[E], paint=('hair', 'hair'))
+box('staff', 'r_arm', (2, 34, 2), (-1, -22, -1), (-1, 10, -2.5), vis=[E], paint=('wood', 'wood'))
+box('staff_head', 'staff', (4, 2, 4), (-2, -24, -2), vis=[E], paint=('bone', 'trim'))
+box('staff_gem', 'staff', (3, 5, 3), (-1.5, -29, -1.5), deform=0.2, vis=[E], paint=('gem', 'gem'))
+box('prong_l', 'staff', (1, 5, 1), (1.6, -28, -0.5), rot=(0, 0, -0.25), vis=[E], paint=('bone', 'trim'))
+box('prong_r', 'staff', (1, 5, 1), (-2.6, -28, -0.5), rot=(0, 0, 0.25), vis=[E], paint=('bone', 'trim'))
+box('satchel', 'body', (3, 6, 5), (0, 0, -2.5), (4.9, 8, 0), vis=[E], paint=('leather', 'leather'))
+
+# --- Часовой
+box('helmet', 'head', (8, 3, 8), (-4, -8, -4), deform=0.65, vis=[S], paint=('metal', 'steel'))
+box('crest', 'head', (1, 3, 8), (-0.5, -12.2, -4), deform=0.1, vis=[S], paint=('cloth', 'rune'))
+box('nasal', 'head', (1, 4, 1), (-0.5, -4.5, -4.9), vis=[S], paint=('metal', 'steel'))
+box('cheek_l', 'head', (1, 4, 6), (4.6, -4, -3), vis=[S], paint=('metal', 'steel'))
+box('cheek_r', 'head', (1, 4, 6), (-5.6, -4, -3), vis=[S], paint=('metal', 'steel'))
+box('chest_plate', 'body', (8, 7, 4), (-4, 0, -2), deform=0.7, vis=[S], paint=('metal', 'steel'))
+box('plate_rune', 'body', (4, 4, 1), (-2, 1.5, -2.9), vis=[S], paint=('metal', 'rune'))
+box('tabard', 'body', (6, 8, 1), (-3, 0, -0.5), (0, 11, -2.7), vis=[S], paint=('cloth', 'cloth'))
+box('r_pauldron', 'r_arm', (5, 4, 5), (-3.5, -3.6, -2.5), deform=0.2, vis=[S], paint=('metal', 'steel'))
+box('l_pauldron', 'l_arm', (5, 4, 5), (-1.5, -3.6, -2.5), deform=0.2, vis=[S], paint=('metal', 'steel'))
+box('r_spike', 'r_arm', (1, 3, 1), (-1.5, -7, -0.5), rot=(0, 0, -0.3), vis=[S], paint=('metal', 'steel'))
+box('l_spike', 'l_arm', (1, 3, 1), (0.5, -7, -0.5), rot=(0, 0, 0.3), vis=[S], paint=('metal', 'steel'))
+box('greave_r', 'r_leg', (4, 5, 4), (-2, 3, -2), deform=0.5, vis=[S], paint=('metal', 'steel'))
+box('greave_l', 'l_leg', (4, 5, 4), (-2, 3, -2), deform=0.5, vis=[S], paint=('metal', 'steel'))
+box('vambrace_r', 'r_arm', (4, 4, 4), (-3, 6, -2), deform=0.45, vis=[S], paint=('metal', 'steel'))
+box('vambrace_l', 'l_arm', (4, 4, 4), (-1, 6, -2), deform=0.45, vis=[S], paint=('metal', 'steel'))
+box('backpack', 'body', (7, 9, 4), (-3.5, 1, 2), vis=[S], paint=('leather', 'leather'))
+box('bedroll', 'body', (9, 3, 3), (-4.5, -2.4, 2.4), vis=[S], paint=('cloth', 'cloth'))
+box('spear', 'r_arm', (1, 38, 1), (-0.5, -26, -0.5), (-1, 10, -2.5), vis=[S], paint=('wood', 'wood'))
+box('spear_head', 'spear', (3, 7, 1), (-1.5, -33, -0.5), vis=[S], paint=('metal', 'steel'))
+box('spear_tassel', 'spear', (1, 4, 1), (-0.5, -26, -1.3), vis=[S], paint=('cloth', 'rune'))
+box('shield', 'l_arm', (2, 12, 10), (0, -6, -5), (4.2, 5, 0), vis=[S], paint=('metal', 'steel'))
+box('shield_boss', 'shield', (2, 4, 4), (1.6, -2, -2), vis=[S], paint=('metal', 'rune'))
+
+# --- Кузнец
+box('apron', 'body', (7, 13, 1), (-3.5, 0, -0.5), (0, 1.5, -2.7), vis=[M], paint=('leather', 'apron'))
+box('strap_l', 'body', (1, 3, 1), (1.5, -1, -2.6), vis=[M], paint=('leather', 'leather'))
+box('strap_r', 'body', (1, 3, 1), (-2.5, -1, -2.6), vis=[M], paint=('leather', 'leather'))
+box('bracer_r', 'r_arm', (4, 4, 4), (-3, 6, -2), deform=0.45, vis=[M], paint=('leather', 'leather'))
+box('bracer_l', 'l_arm', (4, 4, 4), (-1, 6, -2), deform=0.45, vis=[M], paint=('leather', 'leather'))
+box('goggles', 'head', (8, 2, 1), (-4, -7, -4.7), deform=0.35, vis=[M], paint=('leather', 'leather'))
+box('lens_l', 'head', (2, 2, 1), (1, -7, -5.3), deform=0.1, vis=[M], paint=('fire', 'fire'))
+box('lens_r', 'head', (2, 2, 1), (-3, -7, -5.3), deform=0.1, vis=[M], paint=('fire', 'fire'))
+box('hammer', 'r_arm', (2, 18, 2), (-1, -4, -1), (-1, 10, -3), vis=[M], paint=('wood', 'wood'))
+box('hammer_head', 'hammer', (10, 6, 6), (-5, -10, -3), vis=[M], paint=('metal', 'steel'))
+box('hammer_core', 'hammer', (10, 2, 2), (-5, -8, -1), deform=0.3, vis=[M], paint=('fire', 'fire'))
+box('tongs', 'body', (1, 8, 1), (-0.5, 0, -0.5), (-4.8, 9, -1), (0, 0, 0.1), vis=[M], paint=('metal', 'steel'))
+box('pad_r', 'r_arm', (5, 3, 5), (-3.5, -3.2, -2.5), deform=0.2, vis=[M], paint=('leather', 'leather'))
+box('pad_l', 'l_arm', (5, 3, 5), (-1.5, -3.2, -2.5), deform=0.2, vis=[M], paint=('leather', 'leather'))
+
+NAMES = {b.name for b in B}
+BY = {b.name: b for b in B}
+
+
+def visible(b, variant):
+    return b.vis is None or variant in b.vis
+
+
+def spec_for(b, variant):
+    p = b.paint
+    if isinstance(p, dict):
+        return p.get(variant)
+    return p
+
+
+# ---------------------------------------------------------------- раскладка UV
+def pack():
+    items = [b for b in B if b.size]
+    items.sort(key=lambda b: -(b.size[1] + b.size[2]))
+    x = y = rowh = 0
+    for b in items:
+        w, h, d = b.size
+        w, h, d = int(w), int(h), int(d)
+        bw, bh = 2 * (d + w), d + h
+        if x + bw > TEX_W:
+            x, y, rowh = 0, y + rowh, 0
+        b.uv = (x, y)
+        x += bw
+        rowh = max(rowh, bh)
+    if y + rowh > TEX_H:
+        raise SystemExit('текстура не влезла: нужно %d строк' % (y + rowh))
+    return y + rowh
+
+
+def face_rects(b):
+    u, v = b.uv
+    w, h, d = (int(n) for n in b.size)
+    return {'top': (u + d, v, w, d), 'bottom': (u + d + w, v, w, d), 'right': (u, v + d, d, h),
+            'front': (u + d, v + d, w, h), 'left': (u + d + w, v + d, d, h),
+            'back': (u + 2 * d + w, v + d, w, h)}
+
+
+# ---------------------------------------------------------------- рисование
+def fill_face(px, rect, face, style, cols, rnd, seed):
+    x0, y0, w, h = rect
+    base, dark, light = cols
+    sh = SHADE[face]
+    for y in range(h):
+        for x in range(w):
+            c = base
+            if style == 'cloth':
+                if (x + seed) % 3 == 0:
+                    c = mix(base, dark, 0.32)
+                r = rnd.random()
+                if r < 0.09:
+                    c = mix(base, light, 0.5)
+                elif r < 0.15:
+                    c = mix(base, dark, 0.55)
+                if y == h - 1:
+                    c = mix(c, dark, 0.5)
+            elif style == 'metal':
+                c = mix(base, light, 0.16) if y % 3 == 0 else base
+                if x == 0 or y == 0:
+                    c = mix(c, light, 0.55)
+                if x == w - 1 or y == h - 1:
+                    c = mix(c, dark, 0.6)
+                if w > 3 and h > 3 and x in (1, w - 2) and y in (1, h - 2):
+                    c = dark
+                if rnd.random() < 0.06:
+                    c = mix(c, dark, 0.45)
+            elif style == 'leather':
+                c = mix(base, dark, rnd.random() * 0.35)
+                if w >= 7 and h >= 7 and (x in (1, w - 2) or y in (1, h - 2)) and (x + y) % 3 == 0:
+                    c = mix(base, light, 0.45)
+            elif style == 'skin':
+                c = mix(base, dark, rnd.random() * 0.22)
+                if rnd.random() < 0.05:
+                    c = mix(base, light, 0.5)
+            elif style == 'hair':
+                if (x * 3 + y + seed) % 4 == 0:
+                    c = mix(base, dark, 0.6)
+                elif rnd.random() < 0.22:
+                    c = mix(base, light, 0.7)
+            elif style == 'wood':
+                if (x + seed) % 2 == 0:
+                    c = mix(base, dark, 0.35)
+                if rnd.random() < 0.05:
+                    c = dark
+                elif rnd.random() < 0.06:
+                    c = light
+            elif style == 'bone':
+                c = mix(base, dark, rnd.random() * 0.4)
+                if y == 0 or x == 0:
+                    c = mix(c, light, 0.5)
+            elif style == 'gem':
+                t = (x + y) / float(max(1, w + h - 2))
+                c = mix(dark, light, 0.25 + 0.7 * (1 - abs(t - 0.5) * 1.4))
+                if (x + y) % 3 == 0:
+                    c = mix(c, light, 0.35)
+            elif style == 'fire':
+                t = rnd.random()
+                c = mix(dark, light, t * 0.9)
+            else:
+                c = base
+            if style not in ('gem', 'fire'):
+                if y == h - 1 or x == w - 1:
+                    c = mix(c, dark, 0.18)
+                c = mul(c, sh)
+            px[x0 + x, y0 + y] = c + (255,)
+
+
+def put(px, rect, x, y, col):
+    x0, y0, w, h = rect
+    if 0 <= x < w and 0 <= y < h:
+        px[x0 + x, y0 + y] = tuple(col) + (255,)
+
+
+def paint_head(px, b, variant, rnd):
+    r = face_rects(b)
+    pal = PAL[variant]
+    skin, skin_d, skin_l = pal['skin']
+    hair, hair_d, hair_l = pal['hair']
+    front = r['front']
+
+    def hair_px(rect, x, y, k=0):
+        put(px, rect, x, y, (hair, hair_d, hair_l)[(x * 3 + y * 5 + k) % 3 if rnd.random() < 0.5 else 0])
+
+    if variant == E:
+        for face in ('top', 'back'):
+            fx, fy, fw, fh = r[face]
+            for y in range(fh):
+                for x in range(fw):
+                    hair_px(r[face], x, y)
+        for face in ('right', 'left'):
+            for y in range(8):
+                for x in range(8):
+                    if y < 3 or x > 4 or (y < 6 and x > 2):
+                        hair_px(r[face], x, y)
+        for x in range(8):
+            for y in (0, 1):
+                hair_px(front, x, y)
+        for x in (0, 7):
+            for y in (2, 3, 4):
+                hair_px(front, x, y)
+        for x in (1, 2, 3, 4, 5, 6):
+            hair_px(front, x, 3)
+        for x in (2, 5):
+            put(px, front, x, 4, pal['gem'][0])
+        for x in (1, 6):
+            put(px, front, x, 4, skin_d)
+        put(px, front, 3, 5, skin_d)
+        put(px, front, 4, 5, skin_d)
+        for x in range(1, 7):
+            hair_px(front, x, 6)
+            hair_px(front, x, 7)
+    elif variant == S:
+        for face in ('top', 'back'):
+            fw, fh = r[face][2], r[face][3]
+            for y in range(fh):
+                for x in range(fw):
+                    if face == 'top' or y < 5:
+                        hair_px(r[face], x, y)
+        for face in ('right', 'left'):
+            for y in range(8):
+                for x in range(8):
+                    if y < 3 and x > 2:
+                        hair_px(r[face], x, y)
+        for x in range(8):
+            hair_px(front, x, 0)
+            if x in (0, 1, 6, 7):
+                hair_px(front, x, 1)
+        for x in (1, 2, 5, 6):
+            put(px, front, x, 3, hair_d)
+        put(px, front, 1, 4, (232, 232, 238))
+        put(px, front, 2, 4, (74, 52, 40))
+        put(px, front, 5, 4, (74, 52, 40))
+        put(px, front, 6, 4, (232, 232, 238))
+        put(px, front, 3, 5, skin_d)
+        put(px, front, 4, 5, skin_d)
+        for x in (3, 4):
+            put(px, front, x, 6, (126, 78, 66))
+        for (x, y) in ((6, 2), (6, 3), (5, 4), (5, 5), (4, 6)):
+            put(px, front, x, y, (156, 78, 74))
+        for (x, y) in ((1, 6), (2, 7), (5, 7), (6, 6), (3, 7)):
+            put(px, front, x, y, mix(skin, hair_d, 0.4))
+    else:  # кузнец
+        for face in ('top', 'back'):
+            fw, fh = r[face][2], r[face][3]
+            for y in range(fh):
+                for x in range(fw):
+                    if face == 'top' or y < 3:
+                        hair_px(r[face], x, y)
+        for face in ('right', 'left'):
+            for y in range(8):
+                for x in range(8):
+                    if y < 2 or (y >= 5 and x > 0):
+                        hair_px(r[face], x, y)
+        for x in range(8):
+            hair_px(front, x, 0)
+        for x in (1, 2, 3, 4, 5, 6):
+            hair_px(front, x, 3)
+        put(px, front, 1, 4, (226, 224, 224))
+        put(px, front, 2, 4, (60, 40, 30))
+        put(px, front, 5, 4, (60, 40, 30))
+        put(px, front, 6, 4, (226, 224, 224))
+        put(px, front, 3, 5, skin_d)
+        put(px, front, 4, 5, skin_d)
+        put(px, front, 3, 4, skin_d)
+        put(px, front, 4, 4, skin_d)
+        for y in (6, 7):
+            for x in range(8):
+                hair_px(front, x, y, 1)
+        for x in (3, 4):
+            put(px, front, x, 6, (110, 52, 40))
+        for (x, y) in ((6, 2), (7, 3), (0, 3)):
+            put(px, front, x, y, mix(skin, (30, 26, 26), 0.55))
+
+
+def paint_variant(variant):
+    img = Image.new('RGBA', (TEX_W, TEX_H), (0, 0, 0, 0))
+    px = img.load()
+    pal = PAL[variant]
+    for i, b in enumerate(B):
+        if not b.size or not visible(b, variant):
+            continue
+        spec = spec_for(b, variant)
+        if not spec:
+            continue
+        style, role = spec
+        if role not in pal:
+            raise SystemExit('нет роли %s у %s (часть %s)' % (role, variant, b.name))
+        rnd = random.Random(sum(map(ord, variant + b.name)))
+        for face, rect in face_rects(b).items():
+            fill_face(px, rect, face, style, pal[role], rnd, i)
+        if b.name == 'head':
+            paint_head(px, b, variant, rnd)
+    paint_details(px, variant)
+    return img
+
+
+def paint_details(px, variant):
+    """Рисунки поверх: руны, пряжки, ожоги, швы."""
+    pal = PAL[variant]
+
+    def part(name):
+        return face_rects(BY[name])
+
+    if variant == E:
+        t, td, tl = pal['trim']
+        f = part('robe')['front']
+        for y in range(f[3]):
+            put(px, f, 4, y, td)
+        for x in range(f[2]):
+            put(px, f, x, f[3] - 1, t)
+            put(px, f, x, f[3] - 2, td)
+        for face in ('front', 'back', 'right', 'left'):
+            rr = part('mantle')[face]
+            for x in range(rr[2]):
+                put(px, rr, x, rr[3] - 1, t)
+        g = pal['gem'][0]
+        f = part('body_wear')['front']
+        for (x, y) in ((3, 2), (4, 2), (3, 3), (4, 3)):
+            put(px, f, x, y, g)
+        for (x, y) in ((3, 1), (4, 1), (2, 2), (5, 2)):
+            put(px, f, x, y, t)
+        f = part('belt')['front']
+        for x in (3, 4):
+            put(px, f, x, 0, t)
+            put(px, f, x, 1, t)
+    elif variant == S:
+        r = pal['rune'][2]
+        f = part('plate_rune')['front']
+        for (x, y) in ((1, 0), (2, 0), (0, 1), (3, 1), (1, 2), (2, 2), (1, 3), (2, 3)):
+            put(px, f, x, y, pal['gem'][0])
+        for face in ('right', 'left'):
+            f = part('shield')[face]
+            for (x, y) in ((4, 2), (5, 2), (3, 3), (6, 3), (4, 5), (5, 5), (4, 7), (5, 7), (3, 9), (6, 9)):
+                put(px, f, x, y, r)
+        f = part('tabard')['front']
+        for y in range(f[3]):
+            put(px, f, 2, y, pal['rune'][2])
+            put(px, f, 3, y, pal['rune'][2])
+        f = part('helmet')['front']
+        for x in range(f[2]):
+            put(px, f, x, f[3] - 1, pal['rune'][0])
+    else:
+        a = pal['apron']
+        f = part('apron')['front']
+        for (x, y) in ((1, 3), (2, 3), (3, 3), (4, 3), (5, 3)):
+            put(px, f, x, y, a[1])
+        for y in (9, 10):
+            for x in (1, 5):
+                put(px, f, x, y, a[1])
+        for (x, y) in ((2, 6), (4, 8), (3, 11)):
+            put(px, f, x, y, (36, 30, 28))
+        f = part('hammer_head')['front']
+        for x in range(f[2]):
+            put(px, f, x, 0, PAL[M]['steel'][2])
+        for face in ('front', 'back', 'right', 'left'):
+            f = part('body_wear')[face]
+            for (x, y) in ((1, 4), (5, 7), (2, 9)):
+                put(px, f, x, y, (30, 26, 28))
+
+
+# ---------------------------------------------------------------- светящийся слой
+def paint_glow(variant):
+    img = Image.new('RGBA', (TEX_W, TEX_H), (0, 0, 0, 0))
+    px = img.load()
+    pal = PAL[variant]
+
+    def whole(name, col):
+        for face, rect in face_rects(BY[name]).items():
+            for y in range(rect[3]):
+                for x in range(rect[2]):
+                    px[rect[0] + x, rect[1] + y] = tuple(col) + (255,)
+
+    def dots(name, face, pts, col):
+        rect = face_rects(BY[name])[face]
+        for (x, y) in pts:
+            put(px, rect, x, y, col)
+
+    if variant == E:
+        whole('staff_gem', pal['gem'][2])
+        dots('head', 'front', [(2, 4), (5, 4)], pal['gem'][2])
+        dots('body_wear', 'front', [(3, 2), (4, 2), (3, 3), (4, 3)], pal['gem'][2])
+    elif variant == S:
+        dots('plate_rune', 'front', [(1, 0), (2, 0), (0, 1), (3, 1), (1, 2), (2, 2), (1, 3), (2, 3)], pal['gem'][2])
+        for face in ('right', 'left'):
+            dots('shield', face, [(4, 2), (5, 2), (3, 3), (6, 3), (4, 5), (5, 5), (4, 7), (5, 7), (3, 9), (6, 9)],
+                 pal['gem'][0])
+        whole('shield_boss', pal['gem'][0])
+    else:
+        whole('hammer_core', pal['fire'][2])
+        whole('lens_l', pal['fire'][0])
+        whole('lens_r', pal['fire'][0])
+        rect = face_rects(BY['hammer_head'])['right']
+        for y in range(rect[3]):
+            for x in range(rect[2]):
+                if 1 < x < rect[2] - 2 and 1 < y < rect[3] - 1:
+                    px[rect[0] + x, rect[1] + y] = pal['fire'][1] + (255,)
+    return img
+
+
+# ---------------------------------------------------------------- Java
+JAVA_HEAD = '''// Сгенерировано tools/gen_npc.py, править там
+package dev.echoes.client;
+
+import dev.echoes.EchoesMod;
+import dev.echoes.NpcEntity;
+import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.util.Mth;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Общая модель NPC: части и текстурная раскладка описаны в tools/gen_npc.py, отличия персонажей в видимости частей. */
+public class NpcModel extends HierarchicalModel<NpcEntity> {
+    public static final ModelLayerLocation LAYER = new ModelLayerLocation(EchoesMod.id("npc"), "main");
+    public static final int TEX_W = %(w)d;
+    public static final int TEX_H = %(h)d;
+
+    private final ModelPart root;
+    private final Map<String, ModelPart> parts = new HashMap<>();
+
+    public NpcModel(ModelPart root) {
+        this.root = root;
+        ModelPart b_root = root;
+%(bind)s
+    }
+
+    public static LayerDefinition createLayer() {
+        MeshDefinition mesh = new MeshDefinition();
+        PartDefinition d_root = mesh.getRoot();
+%(defs)s
+        return LayerDefinition.create(mesh, TEX_W, TEX_H);
+    }
+
+    private ModelPart p(String name) {
+        return parts.get(name);
+    }
+
+    private void applyVariant(String v) {
+        switch (v) {
+%(variants)s
+            default -> { }
+        }
+    }
+
+    @Override
+    public ModelPart root() {
+        return root;
+    }
+
+'''
+
+JAVA_ANIM = '''    @Override
+    public void setupAnim(NpcEntity e, float limbSwing, float limbSwingAmount, float age, float yaw, float pitch) {
+        root.getAllParts().forEach(ModelPart::resetPose);
+        String v = e.variant();
+        applyVariant(v);
+
+        ModelPart torso = p("torso");
+        ModelPart head = p("head");
+        ModelPart ra = p("r_arm");
+        ModelPart la = p("l_arm");
+        ModelPart rl = p("r_leg");
+        ModelPart ll = p("l_leg");
+
+        boolean talk = e.isTalking();
+        float breathe = Mth.sin(age * 0.07f);
+        float walk = limbSwing * 0.6662f;
+        float swing = limbSwingAmount;
+        float arms = Mth.cos(walk) * 0.9f * swing;
+
+        float lean;
+        switch (v) {
+            case "elder" -> lean = 0.22f;
+            case "smith" -> lean = 0.08f;
+            default -> lean = -0.02f;
+        }
+        torso.xRot = lean + breathe * 0.012f;
+        head.xRot = -lean * 0.8f + Mth.clamp(pitch, -30f, 30f) * 0.0174533f;
+        head.yRot = Mth.clamp(yaw, -50f, 50f) * 0.0174533f;
+        if (talk) {
+            head.xRot += Mth.sin(age * 0.33f) * 0.05f;
+            head.yRot += Mth.sin(age * 0.11f) * 0.08f;
+        }
+
+        rl.xRot = Mth.cos(walk) * 1.2f * swing;
+        ll.xRot = -Mth.cos(walk) * 1.2f * swing;
+        ra.xRot = arms;
+        la.xRot = -arms;
+        ra.zRot = 0.04f + breathe * 0.01f;
+        la.zRot = -0.04f - breathe * 0.01f;
+
+        switch (v) {
+            case "elder" -> {
+                ra.xRot = -0.35f + arms * 0.3f;
+                p("staff").xRot = -ra.xRot - lean;
+                la.xRot = -0.12f - arms;
+                if (talk) {
+                    la.xRot = -0.95f + Mth.sin(age * 0.26f) * 0.32f;
+                    la.zRot = -0.25f;
+                }
+                p("beard_b").xRot = Mth.sin(age * 0.05f) * 0.05f + swing * 0.3f;
+                p("cape").xRot = 0.06f + swing * 0.7f + breathe * 0.02f;
+                p("robe").xRot = Mth.cos(walk) * 0.12f * swing;
+                p("hood_tip").xRot = 0.55f + Mth.sin(age * 0.04f) * 0.04f;
+            }
+            case "sentinel" -> {
+                ra.xRot = -0.18f + arms * 0.3f;
+                p("spear").xRot = -ra.xRot - lean;
+                la.xRot = -0.55f;
+                la.zRot = -0.05f;
+                p("tabard").xRot = swing * 0.5f + Mth.sin(age * 0.04f) * 0.02f;
+                if (talk) {
+                    ra.zRot = 0.2f + Mth.sin(age * 0.3f) * 0.05f;
+                }
+            }
+            case "smith" -> {
+                float c = (age % 72f) / 72f;
+                float arm;
+                if (talk) {
+                    arm = -0.5f;
+                } else if (c < 0.5f) {
+                    arm = -0.5f - 1.5f * Mth.sin(c / 0.5f * 1.5708f);
+                } else if (c < 0.62f) {
+                    arm = -2.0f + (c - 0.5f) / 0.12f * 1.6f;
+                } else {
+                    arm = -0.4f;
+                }
+                ra.xRot = arm + arms * 0.2f;
+                p("hammer").xRot = 0.0f;
+                la.xRot = -0.2f - arms;
+                if (talk) {
+                    la.xRot = -0.9f + Mth.sin(age * 0.28f) * 0.3f;
+                    la.zRot = -0.2f;
+                }
+                p("apron").xRot = swing * 0.4f + breathe * 0.01f;
+            }
+            default -> { }
+        }
+    }
+}
+'''
+
+
+def jname(n):
+    return n
+
+
+def gen_java():
+    defs, bind, variants = [], ['        parts.put("root", b_root);'], []
+    for b in B:
+        pv = 'd_' + b.parent
+        cubes = 'CubeListBuilder.create()'
+        if b.size:
+            w, h, d = (int(n) for n in b.size)
+            cubes += '.texOffs(%d, %d).addBox(%sF, %sF, %sF, %dF, %dF, %dF, new CubeDeformation(%sF))' % (
+                b.uv[0], b.uv[1], b.off[0], b.off[1], b.off[2], w, h, d, b.deform)
+        defs.append('        PartDefinition d_%s = %s.addOrReplaceChild("%s", %s, PartPose.offsetAndRotation(%sF, %sF, %sF, %sF, %sF, %sF));'
+                    % (b.name, pv, b.name, cubes, b.pivot[0], b.pivot[1], b.pivot[2], b.rot[0], b.rot[1], b.rot[2]))
+        bind.append('        ModelPart b_%s = b_%s.getChild("%s");' % (b.name, b.parent, b.name))
+        bind.append('        parts.put("%s", b_%s);' % (b.name, b.name))
+    for v in VARIANTS:
+        lines = []
+        for b in B:
+            if b.vis is not None:
+                lines.append('                p("%s").visible = %s;' % (b.name, 'true' if v in b.vis else 'false'))
+        variants.append('            case "%s" -> {\n%s\n            }' % (v, '\n'.join(lines)))
+    head = JAVA_HEAD % {'w': TEX_W, 'h': TEX_H, 'bind': '\n'.join(bind), 'defs': '\n'.join(defs),
+                        'variants': '\n'.join(variants)}
+    anim = JAVA_ANIM
+    # защита от опечаток: все имена в p("...") должны быть в таблице
+    for name in set(re.findall(r'p\("([a-z_]+)"\)', anim)):
+        if name not in NAMES:
+            raise SystemExit('в анимации нет такой части: ' + name)
+    return head + anim
+
+
+# ---------------------------------------------------------------- превью (грубая ортографическая проекция)
+def abs_pos():
+    pos = {'root': (0.0, 0.0, 0.0)}
+    for b in B:
+        p = pos[b.parent]
+        pos[b.name] = (p[0] + b.pivot[0], p[1] + b.pivot[1], p[2] + b.pivot[2])
+    return pos
+
+
+def preview(variant, img, path, scale=6):
+    pos = abs_pos()
+    W, H = 70, 54
+    out = Image.new('RGBA', (W * scale * 2 + 20, H * scale), (44, 44, 60, 255))
+    for side in (0, 1):
+        items = []
+        for b in B:
+            if not b.size or not visible(b, variant):
+                continue
+            ax, ay, az = pos[b.name]
+            w, h, d = (float(n) for n in b.size)
+            x0, y0, z0 = ax + b.off[0] - b.deform, ay + b.off[1] - b.deform, az + b.off[2] - b.deform
+            x1, y1, z1 = x0 + w + 2 * b.deform, y0 + h + 2 * b.deform, z0 + d + 2 * b.deform
+            items.append((b, x0, y0, z0, x1, y1, z1, B.index(b)))
+        # дальние рисуем первыми
+        items.sort(key=lambda t: (-round((t[3] + t[6]) / 2, 1) if side == 0 else -round((t[1] + t[4]) / 2, 1), t[7]))
+        for (b, x0, y0, z0, x1, y1, z1, _i) in items:
+            rects = face_rects(b)
+            if side == 0:
+                rect, sx0, sx1 = rects['front'], x0, x1
+            else:
+                rect, sx0, sx1 = rects['right'], -z1, -z0
+            tex = img.crop((rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]))
+            wpx = max(1, int(round((sx1 - sx0) * scale)))
+            hpx = max(1, int(round((y1 - y0) * scale)))
+            tex = tex.resize((wpx, hpx), Image.NEAREST)
+            ox = int((sx0 + 35) * scale) + side * (W * scale + 20)
+            oy = int((y0 + 16) * scale)
+            if ox >= 0 and oy >= 0:
+                out.alpha_composite(tex, (ox, oy))
+    out.save(path)
+
+
+def main():
+    used = pack()
+    print('текстура: занято строк %d из %d, частей %d' % (used, TEX_H, len(B)))
+    os.makedirs(OUT_TEX, exist_ok=True)
+    prev_dir = sys.argv[1] if len(sys.argv) > 1 else None
+    if prev_dir:
+        os.makedirs(prev_dir, exist_ok=True)
+    for v in VARIANTS:
+        img = paint_variant(v)
+        img.save('%s/npc_%s.png' % (OUT_TEX, v))
+        paint_glow(v).save('%s/npc_%s_glow.png' % (OUT_TEX, v))
+        if prev_dir:
+            preview(v, img, '%s/preview_%s.png' % (prev_dir, v))
+            img.resize((TEX_W * 3, TEX_H * 3), Image.NEAREST).save('%s/atlas_%s.png' % (prev_dir, v))
+    with open(OUT_JAVA, 'w', encoding='utf-8') as f:
+        f.write(gen_java())
+    print('готово')
+
+
+if __name__ == '__main__':
+    main()
