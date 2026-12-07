@@ -102,7 +102,7 @@ public class HangingLoad extends Entity {
         double top = getY() + HEIGHT - before + 3.2;
         AABB swept = new AABB(getX() - 1.6, bottom, getZ() - 1.6, getX() + 1.6, top, getZ() + 1.6);
         for (AshenArchitectEntity boss : level.getEntitiesOfClass(AshenArchitectEntity.class, swept)) {
-            boss.hurt(damageSources().fallingAnvil(this), 70);
+            boss.hurt(damageSources().anvil(this), 70);
             boss.stagger();
             impact(level);
             return;
@@ -121,7 +121,7 @@ public class HangingLoad extends Entity {
                 e -> e.isAlive() && !(e instanceof AshenArchitectEntity))) {
             Vec3 away = victim.position().subtract(position());
             if (away.horizontalDistance() > 4.2) continue;
-            victim.hurt(damageSources().fallingAnvil(this), 16);
+            victim.hurt(damageSources().anvil(this), 16);
             Vec3 push = new Vec3(away.x, 0, away.z).normalize();
             victim.push(push.x * 0.9, 0.5, push.z * 0.9);
             victim.hurtMarked = true;
