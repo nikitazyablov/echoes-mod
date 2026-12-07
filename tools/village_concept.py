@@ -315,7 +315,7 @@ def shade(c, f, tint):
     return tuple(max(0, min(255, int(c[i] * f * tint[i]))) for i in range(3))
 
 
-def render(view=0, S=13, tint=(0.80, 0.82, 1.0), ss=2, size=(1500, 1000)):
+def render(view=0, oyf=0.2, S=13, tint=(0.80, 0.82, 1.0), ss=2, size=(1500, 1000)):
     def rot(x, z):
         for _ in range(view):
             x, z = z, N - 1 - x
@@ -341,7 +341,7 @@ def render(view=0, S=13, tint=(0.80, 0.82, 1.0), ss=2, size=(1500, 1000)):
     img = base
     dr = ImageDraw.Draw(img)
     k = S * ss
-    ox, oy = Wd / 2, Hd * 0.2
+    ox, oy = Wd / 2, Hd * oyf
     glow = Image.new('RGB', (Wd, Hd), (0, 0, 0))
     gd = ImageDraw.Draw(glow)
 
@@ -380,7 +380,7 @@ def render(view=0, S=13, tint=(0.80, 0.82, 1.0), ss=2, size=(1500, 1000)):
     return img
 
 
-def plan(cell=14):
+def plan(cell=14, labels=None, legend=None):
     img = Image.new('RGB', (N * cell + 400, N * cell), (24, 22, 36))
     d = ImageDraw.Draw(img)
     top = {}
@@ -396,23 +396,216 @@ def plan(cell=14):
         fs = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
     except OSError:
         f = fs = ImageFont.load_default()
-    labels = [
+    labels_default = [
         (28, 11, '1 Архив Старца'), (46, 26, '2 Кузница'), (28, 49, '3 Ворота и пост Часового'),
         (28, 30, '4 Площадь с осколком'), (10, 22, '5 Огороды'), (28, 41, '6 Кольцо окопов'),
         (10, 12, 'дом'), (10, 34, 'дом'), (17, 43, 'дом'), (43, 41, 'дом'), (45, 14, 'дом'),
     ]
+    labels = labels or labels_default
     for (x, z, t) in labels:
         w = d.textlength(t, font=f)
         d.rectangle([x * cell - w / 2 - 4, z * cell - 11, x * cell + w / 2 + 4, z * cell + 9], fill=(20, 18, 30))
         d.text((x * cell - w / 2, z * cell - 9), t, font=f, fill=(255, 232, 170))
     lx = N * cell + 18
-    legend = ['Деревня «Окопы» (план, север сверху)', '', '1 Архив: Старец, журнал, лор', '2 Кузница: Кузнец, ковка',
+    legend_default = ['Деревня «Окопы» (план, север сверху)', '', '1 Архив: Старец, журнал, лор', '2 Кузница: Кузнец, ковка',
               '3 Ворота: Часовой, боевые задания', '4 Площадь: осколок-монумент,', '   лавки, знамёна',
               '5 Огороды жителей', '6 Кольцо окопов вокруг площади:', '   жилые норы и крытые ходы',
               '', 'Частокол снаружи, вышки по углам,', 'за ним лес и руины Разлома.']
+    legend = legend or legend_default
     for i, t in enumerate(legend):
         d.text((lx, 20 + i * 24), t, font=fs if i else f, fill=(230, 226, 240))
     return img
+
+
+
+# ---------------------------------------------------------------- большая деревня
+M = 96
+OFF = 20   # старое убежище (56x56) переезжает в центр большого участка
+
+
+def small_house(x0, z0, w, d, rc, wall, door, axis=None, awning=None, rnd=None):
+    rnd = rnd or random.Random(5)
+    for x in range(x0, x0 + w):
+        for z in range(z0, z0 + d):
+            W[(x, SURF, z)] = 'plank'
+    walls(x0, z0, w, d, SURF + 1, 3, wall, door=door, rnd=rnd, win_lit=0.5)
+    roof(x0, z0, w, d, SURF + 4, rc, axis or ('x' if w >= d else 'z'), over=1)
+    if awning:  # 'e' — дверь на восточной стене, 'w' — на западной
+        zs = range(z0 + 1, z0 + d - 1)
+        xs = (x0 + w, x0 + w + 1) if awning == 'e' else (x0 - 2, x0 - 1)
+        for i, z in enumerate(zs):
+            for x in xs:
+                put(x, SURF + 3, z, 'wool_p' if i % 2 == 0 else 'wool_c')
+        for x in (xs[-1] if awning == 'e' else xs[0],):
+            for z in (z0 + 1, z0 + d - 2):
+                put(x, SURF + 1, z, 'fence'); put(x, SURF + 2, z, 'fence')
+
+
+def plot(x0, z0, size, side, built, rnd, rc='roof_d'):
+    """Участок игрока 9x9. side: 'e' — выход на восток, 'w' — на запад."""
+    for x in range(x0, x0 + size):
+        for z in range(z0, z0 + size):
+            if x in (x0, x0 + size - 1) or z in (z0, z0 + size - 1):
+                gate = z == z0 + size // 2 and ((side == 'e' and x == x0 + size - 1) or (side == 'w' and x == x0))
+                if not gate:
+                    put(x, SURF + 1, z, 'fence')
+    gx = x0 + size - 1 if side == 'e' else x0
+    gz = z0 + size // 2
+    for dz in (-1, 1):
+        for y in (SURF + 1, SURF + 2):
+            put(gx, y, gz + dz, 'fence')
+    put(gx, SURF + 3, gz - 1, 'lantern')
+    put(gx, SURF + 3, gz + 1, 'wool_p' if not built else 'lantern')
+    if built:
+        hx0, hz0 = x0 + 1, z0 + 1
+        door = (hx0 + size - 3 if side == 'e' else hx0, hz0 + (size - 2) // 2)
+        small_house(hx0, hz0, size - 2, size - 2, rc, 'plank_d', door, rnd=rnd)
+    else:
+        for x in range(x0 + 2, x0 + size - 2):
+            for z in range(z0 + 2, z0 + size - 2):
+                W[(x, SURF, z)] = 'dirt' if (x + z) % 2 else 'grass'
+        put(x0 + size // 2, SURF + 1, z0 + size // 2, 'fence')
+        put(x0 + size // 2, SURF + 2, z0 + size // 2, 'wool_p')
+
+
+def windmill(cx, cz):
+    for y in range(SURF + 1, SURF + 9):
+        r = 2 if y < SURF + 6 else 1
+        for x in range(cx - r, cx + r + 1):
+            for z in range(cz - r, cz + r + 1):
+                if abs(x - cx) == r or abs(z - cz) == r:
+                    put(x, y, z, 'stone' if y < SURF + 4 else 'plank')
+    fill(cx - 2, SURF + 9, cz - 2, cx + 2, SURF + 9, cz + 2, 'roof_d')
+    fill(cx - 1, SURF + 10, cz - 1, cx + 1, SURF + 10, cz + 1, 'roof_d')
+    put(cx, SURF + 11, cz, 'roof_d')
+    zc = cz + 3   # лопасти на южной стороне
+    put(cx, SURF + 7, cz + 2, 'log'); put(cx, SURF + 7, zc, 'log')
+    for i in range(1, 6):
+        for (dx, dy) in ((i, 0), (-i, 0), (0, i), (0, -i)):
+            put(cx + dx, SURF + 7 + dy, zc, 'plank' if i < 5 else 'wool_c')
+        if i % 2 == 0:
+            for (dx, dy) in ((i, 1), (-i, -1), (1, -i), (-1, i)):
+                put(cx + dx, SURF + 7 + dy, zc, 'wool_c')
+
+
+def build_big():
+    global N
+    build_world()
+    base = dict(W)
+    W.clear()
+    N = M
+    rnd = random.Random(11)
+    for x in range(M):
+        for z in range(M):
+            for y in range(SURF + 1):
+                W[(x, y, z)] = 'dirt'
+            W[(x, SURF, z)] = 'grass' if rnd.random() > 0.08 else 'dirt'
+    for (x, y, z), n in base.items():
+        W[(x + OFF, y, z + OFF)] = n
+    for x in range(OFF, OFF + 56):
+        for z in range(OFF, OFF + 56):
+            for y in range(SURF + 1, SURF + 14):
+                pass
+    # --- внешний частокол и вышки
+    for x in range(4, 92):
+        for z in range(4, 92):
+            if x in (4, 91) or z in (4, 91):
+                if z == 91 and 45 <= x <= 51:
+                    continue
+                for y in range(SURF + 1, SURF + 4):
+                    put(x, y, z, 'log')
+                if (x + z) % 2 == 0:
+                    put(x, SURF + 4, z, 'log')
+    for (tx, tz) in ((4, 4), (91, 4), (4, 91), (91, 91), (48, 4), (4, 48), (91, 48), (4, 26), (91, 26), (4, 70), (91, 70)):
+        for y in range(SURF + 1, SURF + 6):
+            put(tx, y, tz, 'log')
+        fill(tx - 1, SURF + 6, tz - 1, tx + 1, SURF + 6, tz + 1, 'plank')
+        fill(tx - 1, SURF + 7, tz - 1, tx + 1, SURF + 7, tz + 1, 'roof_s')
+        put(tx, SURF + 8, tz, 'lantern')
+    # главные ворота
+    for gx0 in (43, 50):
+        for x in (gx0, gx0 + 2):
+            for z in (89, 91):
+                for y in range(SURF + 1, SURF + 7):
+                    put(x, y, z, 'log')
+        fill(gx0 - 1, SURF + 7, 88, gx0 + 3, SURF + 7, 92, 'plank')
+        fill(gx0, SURF + 8, 89, gx0 + 2, SURF + 8, 91, 'roof_s')
+        put(gx0 + 1, SURF + 9, 90, 'roof_s')
+        put(gx0 + 1, SURF + 5, 92, 'lantern')
+    fill(44, SURF + 6, 91, 52, SURF + 6, 91, 'log')
+    for bx in (46, 48, 50):
+        for y in (SURF + 3, SURF + 4, SURF + 5):
+            put(bx, y, 91, 'wool_p')
+    # --- главная улица: ворота -> старое убежище
+    for z in range(72, 92):
+        for x in range(45, 52):
+            W[(x, SURF, z)] = 'cobble' if (x + z) % 3 else 'stone'
+    for z in range(72, 92, 4):
+        lamp(44, z); lamp(52, z)
+    # западная и восточная улицы к кварталам
+    for z in range(22, 74):
+        for x in (16, 17, 18):
+            W[(x, SURF, z)] = 'path'
+        for x in (77, 78, 79):
+            W[(x, SURF, z)] = 'path'
+    for z in range(24, 72, 6):
+        lamp(15, z, h=2); lamp(80, z, h=2)
+    # --- торговая улица: лавки по обе стороны
+    small_house(33, 74, 10, 8, 'roof_w', 'plank_d', (42, 78), awning='e', rnd=rnd)     # лавка торговца
+    small_house(31, 83, 12, 8, 'roof_d', 'stone', (42, 87), awning='e', rnd=rnd)       # таверна
+    small_house(53, 74, 8, 7, 'roof_s', 'plank_d', (53, 77), awning='w', rnd=rnd)      # пекарня
+    small_house(53, 83, 9, 7, 'roof_w', 'plank_d', (53, 86), awning='w', rnd=rnd)      # дом строителя
+    for x in range(64, 77):                                                              # конюшня-загон
+        for z in range(76, 90):
+            if x in (64, 76) or z in (76, 89):
+                put(x, SURF + 1, z, 'fence')
+    small_house(66, 78, 8, 5, 'roof_d', 'plank_d', (66, 80), rnd=rnd)
+    for (x, z) in ((70, 85), (72, 86), (68, 86)):
+        put(x, SURF + 1, z, 'hay')
+    # прилавки торговца на улице
+    for (lx, lz) in ((45, 77), (49, 81)):
+        pass
+    # --- кварталы участков игроков
+    for i, z0 in enumerate(range(24, 72, 10)):
+        plot(6, z0, 9, 'e', built=i in (0, 3), rnd=rnd, rc='roof_d' if i % 2 else 'roof_s')
+        plot(81, z0, 9, 'w', built=i in (1, 4), rnd=rnd, rc='roof_w' if i % 2 else 'roof_d')
+    # --- поля, ветряк, амбар
+    for z in range(7, 18):
+        for x in range(26, 72):
+            if x in range(55, 66):
+                continue
+            if z % 3 == 0:
+                W[(x, SURF, z)] = 'path'
+            else:
+                W[(x, SURF, z)] = 'farmland'
+                if rnd.random() < 0.9:
+                    put(x, SURF + 1, z, 'wheat')
+    small_house(56, 8, 9, 8, 'roof_w', 'plank_d', (60, 15), rnd=rnd)                    # амбар
+    for (x, z) in ((58, 17), (60, 17), (62, 17)):
+        put(x, SURF + 1, z, 'hay')
+    windmill(20, 12)
+    for x in range(20, 26):
+        W[(x, SURF, 14)] = 'path'
+    # --- деревья вокруг
+    for (tx, tz) in ((1, 10), (2, 30), (1, 55), (2, 80), (94, 12), (93, 40), (94, 65), (93, 88), (10, 94), (28, 93),
+                     (70, 94), (84, 93), (20, 1), (40, 2), (60, 1), (80, 2), (10, 8), (86, 9), (12, 84), (84, 84)):
+        tree(tx, tz, rnd)
+    # --- кольцо за старым валом: фонари
+    for (lx, lz) in ((19, 20), (75, 20), (19, 76), (75, 76)):
+        lamp(lx, lz, 'soul')
+
+
+PLAN_LABELS = [
+    (48, 50, '4 Площадь с осколком'), (48, 30, '1 Архив Старца'), (66, 41, '2 Кузница'),
+    (48, 71, 'Старый вал'), (48, 90, '3 Главные ворота'), (36, 78, 'Лавка торговца'),
+    (36, 87, 'Таверна'), (57, 78, 'Пекарня'), (57, 87, 'Дом строителя'), (70, 83, 'Конюшня'),
+    (11, 47, 'Участки'), (86, 47, 'Участки'), (48, 12, 'Поля'), (60, 12, 'Амбар'), (20, 17, 'Ветряк'),
+]
+PLAN_LEGEND = ['Деревня «Окопы» после отстройки', '(план, север сверху)', '',
+               'Старое убежище в центре: частокол,', 'площадь с осколком, окопы.', '',
+               'Вокруг выросла деревня:', ' · торговая улица с лавками', ' · дом строителя',
+               ' · 10 участков игроков по бокам', ' · поля, амбар, ветряк', ' · внешний частокол, 11 вышек',
+               '', 'Участки: 4 построены, 6 свободны', '(флажок = свободный участок)']
 
 
 if __name__ == '__main__':
@@ -423,4 +616,9 @@ if __name__ == '__main__':
     render(0).save(os.path.join(out, 'village_view_se.png'))
     render(1).save(os.path.join(out, 'village_view_sw.png'))
     plan().save(os.path.join(out, 'village_plan.png'))
+    build_big()
+    print('большая деревня, блоков:', len(W))
+    render(0, oyf=0.10, S=8).save(os.path.join(out, 'village_big_view_se.png'))
+    render(1, oyf=0.10, S=8).save(os.path.join(out, 'village_big_view_sw.png'))
+    plan(cell=9, labels=PLAN_LABELS, legend=PLAN_LEGEND).save(os.path.join(out, 'village_big_plan.png'))
     print('готово')
