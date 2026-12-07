@@ -5,10 +5,11 @@ import math, random, sys, os
 from PIL import Image, ImageDraw
 random.seed(7)
 TW = TH = 64
+CUBES0 = None
 CUBES = []   # (glow, mat, x,y,z, w,h,d, pivot, rot)
 
 def box(mat, x, y, z, w, h, d, pivot=(0, 0, 0), rot=(0, 0, 0)):
-    CUBES.append((mat in ('ember',), mat, x, y, z, w, h, d, pivot, rot))
+    CUBES.append((mat in ('eye',), mat, x, y, z, w, h, d, pivot, rot))
 
 def rotm(p, rot):
     a, b, g = rot; x, y, z = p
@@ -17,88 +18,46 @@ def rotm(p, rot):
     x, y = x * math.cos(g) - y * math.sin(g), x * math.sin(g) + y * math.cos(g)
     return (x, y, z)
 
-# ---------------- модель (кадр головы: x вбок, y вниз, z назад; оболочка шлема ±5) ----------------
-# надбровье и глазные щели
-box('iron', -5.5, -6.5, -6, 11, 2, 1)
-box('brass', -5.5, -6.9, -6.1, 11, 1, 1)
-box('dark', -4.5, -4.6, -5.6, 9, 2, 1)
+# ---------------- модель: тот же голова-череп, что у босса, только в размер игрока (оболочка шлема ±5) ----------------
+box('hide', -5.5, -8.5, -5.6, 11, 3, 10)            # надбровная плита
+box('trim', -6, -5.6, -6.3, 12, 1, 11)             # ржавая полоса, как у босса
+box('plate', -1, -5.5, -6.3, 2, 8, 1)              # носовая планка
 for s in (-1, 1):
-    box('ember', 0.8 if s > 0 else -3.8, -4.2, -5.9, 3, 1, 1)
-box('iron', -0.5, -4.6, -6.2, 1, 5, 1)           # носовая планка
-# решётка рта
-box('dark', -3.5, -1.8, -5.6, 7, 3, 1)
-for x in (-2.6, -0.5, 1.6): box('ember', x, -1.3, -5.9, 1, 2, 1)
-box('brass', -3.5, 1.2, -5.7, 7, 1, 1)
-# щёки и заклёпки
-for s in (-1, 1):
-    x = 5.0 if s > 0 else -6.0
-    box('iron', x, -4, -4.5, 1, 5, 5)
-    box('brass', x + (0.6 if s > 0 else -0.6), -2.5, -3.2, 1, 1, 1)
-    box('brass', x + (0.6 if s > 0 else -0.6), -0.5, -1.0, 1, 1, 1)
-# центральный гребень по темени и боковые плавники
-hs = [2, 3, 4, 3, 2]
-for i, h in enumerate(hs):
-    box('plate', -0.5, -9 - h, -5 + i * 2, 1, h, 2)
-box('brass', -0.5, -13.6, -1, 1, 1, 2)
-for s in (-1, 1):
-    for i in range(3):
-        box('iron', (2.2 if s > 0 else -3.2), -9 - (1 + (i == 1)), -3 + i * 2.6, 1, 1 + (i == 1), 2)
-# камень на лбу в четырёх когтях
-GEMY = -8.0
-box('ember', -1, -1, -0.5, 2, 2, 1, (0, GEMY, -5.7), (0, 0, math.pi / 4))
-for sx in (1, -1):
-    for sy in (1, -1):
-        box('brass', -0.5, -1.25, -0.5, 1, 2, 1, (sx * 1.6, GEMY + sy * 1.6, -5.5), (0, 0, -sx * sy * math.pi / 4))
-# рога: загибающаяся цепочка сегментов
+    x = 5.0 if s > 0 else -7.0
+    box('plate', x, -4.6, -5.2, 2, 6, 5)            # скуловые пластины
+    # злые глаза: нижний внутренний и верхний внешний ярус
+    box('eye', 1.2 if s > 0 else -4.2, -4.2, -5.9, 3, 2, 1)
+    box('eye', 3.5 if s > 0 else -5.0, -5.4, -5.9, 1.5 if False else 2, 1, 1)
+box('plate', -1, -13, -4.5, 2, 4, 7)                # гребень по темени
+# рога: в стороны, потом вверх и вперёд
 def horn(s):
     pos = (s * 5.3, -6.5, -0.5)
-    chain = [(1.25, 0.0, 3, 4, 'iron'), (0.85, 0.2, 3, 3, 'horn'), (0.35, 0.5, 3, 3, 'horn'), (-0.2, 0.85, 3, 2, 'horn')]
+    chain = [(1.3, 0.0, 4, 4, 'plate'), (0.8, 0.2, 4, 3, 'bone'), (0.3, 0.5, 4, 3, 'bone'), (-0.2, 0.9, 3, 2, 'bone')]
     for th, pitch, L, w, mat in chain:
         rot = (pitch, 0, s * th)
         box(mat, -w / 2, -L, -w / 2, w, L, w, pos, rot)
         v = rotm((0, -L, 0), rot)
-        end = tuple(pos[i] + v[i] for i in range(3))
-        if mat == 'horn' and L == 3:
-            box('ember', -0.5, -1.2, -0.5, 1, 1, 1, end, rot)
-        elif mat != 'horn' or L == 4:
-            # латунное кольцо на стыке
-            box('brass', -w / 2 - 0.4, -0.5, -w / 2 - 0.4, w + 1 if w % 1 == 0 else w, 1, w + 1, end, rot) if False else None
-        pos = end
+        pos = tuple(pos[i] + v[i] for i in range(3))
 for s in (-1, 1): horn(s)
-for s in (-1, 1):
-    box('brass', (5.1 if s > 0 else -6.1), -7.6, -1.6, 1, 2, 3)   # основание рога
-# трубы-дымоходы кузни на затылке
-for s in (-1, 1):
-    x = s * 2.6 - 1.5
-    box('iron', x, -13, 1.5, 3, 4, 3)
-    box('brass', x - 0.5, -13.8, 1.0, 4, 1, 4)
-    box('ember', x + 0.5, -14.2, 2.0, 2, 1, 2)
-# затыльная пластина шеи
-box('iron', -4.5, -2.5, 5.0, 9, 5, 1)
-box('brass', -4.5, 2.5, 5.0, 9, 1, 1)
-box('ember', -0.5, -1.5, 6.0, 1, 3, 1)
 
 # ---------------- текстуры ----------------
-PAL = {'iron': [(116, 102, 104), (82, 72, 74), (58, 50, 52), (36, 30, 32)],
-       'dark': [(64, 54, 56), (40, 33, 35), (28, 22, 24), (14, 11, 12)],
-       'plate': [(150, 136, 130), (112, 100, 98), (82, 72, 72), (54, 46, 46)],
-       'brass': [(255, 232, 160), (226, 178, 86), (182, 122, 50), (112, 70, 30)],
-       'horn': [(168, 142, 122), (126, 104, 92), (92, 74, 66), (58, 46, 44)],
-       'ember': [(255, 244, 170), (255, 176, 56), (255, 112, 24), (205, 62, 10)]}
+PAL = {'hide': [(54, 42, 44), (37, 29, 33), (25, 20, 24), (16, 12, 15)],
+       'plate': [(112, 100, 112), (74, 66, 80), (50, 45, 57), (30, 27, 36)],
+       'trim': [(134, 78, 50), (92, 50, 36), (62, 34, 28), (38, 22, 22)],
+       'bone': [(210, 198, 178), (168, 154, 140), (124, 110, 106), (80, 68, 70)],
+       'eye': [(255, 224, 140), (255, 150, 36), (255, 96, 12), (196, 48, 6)]}
 def jit(c, n=5):
     d = random.randint(-n, n); return tuple(max(0, min(255, v + d)) for v in c)
 def face(mat, w, h):
     P = PAL[mat]; im = Image.new('RGBA', (w, h))
     for x in range(w):
         for y in range(h):
-            if mat == 'ember':
-                i = 0 if (x, y) == (0, 0) else (2 if (x == w - 1 and w > 1) or (y == h - 1 and h > 1) else 1)
-                if (x, y) == (w - 1, h - 1) and w > 1 and h > 1: i = 3
+            if mat == 'eye': i = 0 if (0 < x < w - 1 or w == 1) and y == h // 2 else 1
             else:
-                i = 1 if random.random() < 0.62 else 2
-                if y == 0 or x == 0: i = 0
-                if (y == h - 1 and h > 1) or (x == w - 1 and w > 2): i = 3
-            im.putpixel((x, y), jit(P[i], 3) + (255,))
+                i = 1
+                if (y == 0 and h > 1) or (x == 0 and w > 2): i = 0
+                if (y == h - 1 and h > 1) or (x == w - 1 and w > 2): i = 2
+            im.putpixel((x, y), P[i] + (255,))
     return im
 def faces_uv(u, v, w, h, d):
     return {'up': (u + d, v, w, d), 'down': (u + d + w, v, w, d), 'west': (u, v + d, d, h), 'north': (u + d, v + d, w, h),
@@ -116,25 +75,21 @@ for i, c in enumerate(CUBES):
 ROOT = 'src/main/resources/assets/echoes/textures/'
 tex.save(ROOT + 'entity/architect_helm.png')
 
-# базовый слой: кованые пластины с заклёпками и швами (голова: 0..32 x 0..16)
+# базовый слой: гладкие тёмные плиты, как у босса, без шума
 layer = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
-I = PAL['iron']; Dk = PAL['dark']; Br = PAL['brass']; Em = PAL['ember']; Pl = PAL['plate']
+Pl = PAL['plate']; Hd = PAL['hide']; Tr = PAL['trim']; Ey = PAL['eye']
 def plate_face(kind):
-    f = Image.new('RGBA', (8, 8))
+    f = Image.new('RGBA', (8, 8), Pl[2] + (255,))
     for x in range(8):
-        for y in range(8):
-            c = I[1] if (x + y * 2) % 5 else I[2]
-            if x == 0 or y == 0: c = I[0]
-            if x == 7 or y == 7: c = I[3]
-            f.putpixel((x, y), jit(c, 3) + (255,))
-    for (x, y) in ((1, 1), (6, 1), (1, 6), (6, 6)): f.putpixel((x, y), Br[1] + (255,))
-    if kind == 'front':
-        for x in range(8): f.putpixel((x, 3), Dk[2] + (255,)); f.putpixel((x, 4), Dk[3] + (255,))
-        for x in (2, 3, 4, 5): f.putpixel((x, 4), Em[2] + (255,))
+        f.putpixel((x, 0), Pl[1] + (255,)); f.putpixel((x, 7), Pl[3] + (255,))
+    for y in range(8):
+        f.putpixel((0, y), Pl[1] + (255,)); f.putpixel((7, y), Pl[3] + (255,))
+    if kind in ('front', 'side', 'back'):
+        for x in range(8):
+            f.putpixel((x, 1), Hd[1] + (255,)); f.putpixel((x, 2), Hd[1] + (255,))
+            f.putpixel((x, 3), Tr[2] + (255,))
     if kind == 'top':
-        for y in range(8): f.putpixel((3, y), Dk[2] + (255,)); f.putpixel((4, y), Dk[2] + (255,))
-    if kind in ('side', 'back'):
-        for x in range(8): f.putpixel((x, 4), Dk[2] + (255,))
+        for y in range(8): f.putpixel((3, y), Pl[3] + (255,)); f.putpixel((4, y), Pl[3] + (255,))
     return f
 layer.alpha_composite(plate_face('top'), (8, 0)); layer.alpha_composite(plate_face('bottom'), (16, 0))
 layer.alpha_composite(plate_face('side'), (0, 8)); layer.alpha_composite(plate_face('front'), (8, 8))
@@ -145,8 +100,8 @@ layer.save(ROOT + 'models/armor/ashen_architect_layer_1.png')
 ICON = ["................", ".GB..........BG.", ".BBK........KBB.", "..BBKKKKKKKKBB..", "...KKMLLLLMKK...",
         "..KMLHHLLLLDMK..", "..KMLLLLLLLDDK..", "..KDKKKKKKKKDK..", "..KDKOYOOYOKDK..", "..KDKKKDDKKKDK..",
         "..KMLLKDDKLDDK..", "..KMLDKDDKDDDK..", "..KDDDKDDKDDEK..", "...KKKKDDKKKK...", "................", "................"]
-IC = {'K': (13, 8, 9), 'D': (47, 39, 41), 'M': (74, 66, 68), 'L': (110, 98, 94), 'H': (168, 154, 142), 'B': (197, 138, 58),
-      'G': (255, 217, 138), 'O': (255, 122, 26), 'Y': (255, 242, 160), 'E': (122, 79, 28)}
+IC = {'K': (16, 12, 15), 'D': (30, 27, 36), 'M': (50, 45, 57), 'L': (74, 66, 80), 'H': (112, 100, 112), 'B': (210, 198, 178),
+      'G': (232, 220, 200), 'O': (255, 150, 36), 'Y': (255, 224, 140), 'E': (92, 50, 36)}
 ic = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
 for y, r in enumerate(ICON):
     for x, ch in enumerate(r):
