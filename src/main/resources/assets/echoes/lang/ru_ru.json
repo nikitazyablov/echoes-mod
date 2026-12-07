@@ -31,6 +31,7 @@
   "item.echoes.rift_shard.found": "Ключ тянется к алтарю: X %s, Z %s (около %s блоков)",
   "block.echoes.rift_altar": "Алтарь Разлома",
   "block.echoes.rift_altar.need": "Нужен Ключ Разлома",
+  "entity.echoes.hanging_load": "Груз на цепи",
   "entity.echoes.ashen_architect": "Пепельный Архитектор",
   "item.echoes.ashen_architect_spawn_egg": "Яйцо призыва Пепельного Архитектора"
 }

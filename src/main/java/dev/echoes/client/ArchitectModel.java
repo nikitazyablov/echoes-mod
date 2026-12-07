@@ -764,6 +764,44 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
             jaws = at(-1, st, 0, 0, bf - 4, 0.7f, bt, 0.7f, bl, 0);
             for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += (st > bf && st < bt ? Mth.sin(st * 2.3f) * 1.2f : 0);
             coming = bl - st;
+        } else if (state == AshenArchitectEntity.STATE_STUN) {
+            // оглушён: упал на колено, голова и руки обвисли, горнило нараспашку
+            final int ul = AshenArchitectEntity.STUN_LEN;
+            float k = at(-1, st, 0, 0, 10, 1, ul - 10, 1, ul, 0);
+            hips.y += 9.0f * k;
+            leftLeg.xRot -= 0.9f * k;
+            rightLeg.xRot -= 0.9f * k;
+            leftFoot.xRot += 0.72f * k;
+            rightFoot.xRot += 0.72f * k;
+            leftLeg.y += 9.3f * k;
+            rightLeg.y += 9.3f * k;
+            torso.xRot += 0.55f * k;
+            head.xRot += 0.65f * k + Mth.sin(st * 0.15f) * 0.03f;
+            leftArm.xRot += 0.5f * k;
+            rightArm.xRot += 0.4f * k;
+            hammer.xRot += 0.3f * k;
+            jaws = -0.3f * k;
+            for (ModelPart stack : new ModelPart[]{stackL, stackM, stackR}) stack.y += Mth.sin(st * 0.7f) * 0.6f * k;
+            coming = ul - st;
+        } else if (state == AshenArchitectEntity.STATE_FORGE) {
+            // кует: присел, левой держит заготовку, правой колотит молотом по наковальне перед собой
+            final int fl = AshenArchitectEntity.FORGE_LEN;
+            final int fp = AshenArchitectEntity.FORGE_PERIOD;
+            float on = at(-1, st, 0, 0, 12, 1, fl - 10, 1, fl, 0);
+            // 1 = молот поднят, 0 = ударил; падает с ускорением, поднимается плавно
+            float h = at(10, st % fp, 0, 1, 10, 0, fp, 1);
+            rightArm.xRot += Mth.lerp(h, -1.35f, -2.74f) * on;
+            rightArm.yRot += Mth.lerp(h, 0.37f, -0.05f) * on;
+            rightArm.zRot += Mth.lerp(h, 0.15f, -0.11f) * on;
+            rightForearm.xRot += Mth.lerp(h, 0.08f, 0.1f) * on;
+            hammer.xRot += Mth.lerp(h, -0.29f, -0.34f) * on;
+            torso.xRot += Mth.lerp(h, 0.45f, 0.1f) * on;
+            hips.y += (4.0f + (1 - h) * 2.0f) * on;
+            leftArm.xRot -= 0.8f * on;
+            leftArm.zRot -= 0.1f * on;
+            head.xRot += 0.3f * on;
+            jaws = -0.5f * on;
+            coming = fl - st;
         } else if (state == AshenArchitectEntity.STATE_RAIN) {
             // шлак с неба: поднял руки к потолку и держит, пока падает
             final int rl = AshenArchitectEntity.RAIN_LEN;
@@ -793,6 +831,8 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
                 + (state == AshenArchitectEntity.STATE_HOLD ? at(-1, st, 0, 0, 24, 0.05f, 38, 0.3f, smash, 0.05f, holdLen, 0) : 0)
                 + (state == AshenArchitectEntity.STATE_ROAR ? at(-1, st, 0, 0, 14, 0.35f, 40, 0.35f, roarLen, 0) : 0)
                 + (state == AshenArchitectEntity.STATE_BLAST ? at(-1, st, 0, 0, AshenArchitectEntity.BLAST_FROM - 4, 0.45f, AshenArchitectEntity.BLAST_TO, 0.45f, AshenArchitectEntity.BLAST_LEN, 0) : 0)
+                + (state == AshenArchitectEntity.STATE_STUN ? at(-1, st, 0, 0, 10, 0.5f, AshenArchitectEntity.STUN_LEN - 10, 0.5f, AshenArchitectEntity.STUN_LEN, 0) : 0)
+                + (state == AshenArchitectEntity.STATE_FORGE ? 0.25f : 0)
                 + (state == AshenArchitectEntity.STATE_RAIN ? at(-1, st, 0, 0, 16, 0.4f, AshenArchitectEntity.RAIN_LEN - 24, 0.4f, AshenArchitectEntity.RAIN_LEN, 0) : 0);
         for (ModelPart rib : new ModelPart[]{ribL0, ribL1, ribL2}) rib.yRot -= open;
         for (ModelPart rib : new ModelPart[]{ribR0, ribR1, ribR2}) rib.yRot += open;

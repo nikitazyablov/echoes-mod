@@ -44,6 +44,7 @@ public class EchoesMod {
     public static EntityType<EchoOrb> ORB;
     public static EntityType<AshenArchitectEntity> ARCHITECT;
     public static EntityType<EchoPlatform> PLATFORM;
+    public static EntityType<HangingLoad> HANGING_LOAD;
     public static SimpleParticleType SPARK, FLAME, RUNE, SHARD_BIT, MARK;
     public static Block ALTAR;
     public static StructureType<EchoArenaStructure> ARENA_TYPE;
@@ -84,6 +85,9 @@ public class EchoesMod {
         ENTITIES.register("echo_orb", () -> ORB = EntityType.Builder
                 .<EchoOrb>of(EchoOrb::new, MobCategory.MISC)
                 .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(20).noSave().build("echo_orb"));
+        ENTITIES.register("hanging_load", () -> HANGING_LOAD = EntityType.Builder
+                .<HangingLoad>of(HangingLoad::new, MobCategory.MISC)
+                .sized(1.4f, 2.0f).clientTrackingRange(10).updateInterval(1).fireImmune().noSave().build("hanging_load"));
         ENTITIES.register("echo_platform", () -> PLATFORM = EntityType.Builder
                 .<EchoPlatform>of(EchoPlatform::new, MobCategory.MISC)
                 .sized(1.0f, 1.0f).clientTrackingRange(10).updateInterval(20).fireImmune().build("echo_platform"));

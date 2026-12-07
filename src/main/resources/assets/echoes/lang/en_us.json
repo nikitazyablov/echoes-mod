@@ -31,6 +31,7 @@
   "item.echoes.rift_shard.found": "The key pulls toward an altar: X %s, Z %s (about %s blocks)",
   "block.echoes.rift_altar": "Rift Altar",
   "block.echoes.rift_altar.need": "A Rift Key is needed",
+  "entity.echoes.hanging_load": "Chained Anvil",
   "entity.echoes.ashen_architect": "The Ashen Architect",
   "item.echoes.ashen_architect_spawn_egg": "Ashen Architect Spawn Egg"
 }

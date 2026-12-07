@@ -29,6 +29,7 @@ public class EchoesClient {
             event.registerEntityRenderer(EchoesMod.ARCHITECT, ArchitectRenderer::new);
             event.registerEntityRenderer(EchoesMod.ORB, EchoOrbRenderer::new);
             event.registerEntityRenderer(EchoesMod.PLATFORM, EchoPlatformRenderer::new);
+            event.registerEntityRenderer(EchoesMod.HANGING_LOAD, HangingLoadRenderer::new);
         });
         bus.addListener((RegisterParticleProvidersEvent event) -> {
             event.registerSpriteSet(EchoesMod.SPARK, s -> EchoParticle.provider(s, EchoParticle.Style.SPARK));
