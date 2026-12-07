@@ -18,15 +18,54 @@ public final class BossBars {
     private static final int WIDTH = 264;
     private static final int HEIGHT = 14;
 
-    private record Style(float[] marks, int top, int bottom, int glow, int frame, int rim, int text, boolean charge) {
+    private record Style(float[] marks, int top, int bottom, int glow, int frame, int rim, int text, boolean charge,
+                         String[] emblem, int[] palette, int maxHp) {
     }
 
+    /** 16x16 пиксель-арт эмблемы: '.' прозрачно, остальные буквы по палитре стиля */
+    private static final String[] HELM = {
+            "................",
+            "..B..........B..",
+            "..BB........BB..",
+            "..BKK......KKB..",
+            "...KDKKKKKKDK...",
+            "..KDLDDDDDDLDK..",
+            "..KDDDDDDDDDDK..",
+            "..KDOYDDDDYODK..",
+            "..KDOODDDDOODK..",
+            "..KDDDDKKDDDDK..",
+            "..KDLDDKKDDLDK..",
+            "...KDDDRRDDDK...",
+            "...KDLDRRDLDK...",
+            "....KDDRRDDK....",
+            "....KKDDDDKK....",
+            ".....KKKKKK....."};
+    private static final String[] CRYSTAL = {
+            "................",
+            "...L........L...",
+            "...LL......LL...",
+            "..KLDK....KDLK..",
+            "..KDDK.LL.KDDK..",
+            "...KDDKLLKDDK...",
+            "...KMMDDDDMMK...",
+            "..KMMDDDDDDMMK..",
+            "..KMDOODDOODMK..",
+            "..KMDOYDDYODMK..",
+            "..KMMDDDDDDMMK..",
+            "...KMMDKKDMMK...",
+            "...KMDKMMKDMK...",
+            "....KMMKKMMK....",
+            ".....KKMMKK.....",
+            "......KKKK......"};
+
     private static final Style ARCHITECT = new Style(new float[]{600 / 950f, 250 / 950f, 95 / 950f},
-            0xFFFFC15A, 0xFFC8300A, 0xFFFF7A1A, 0xFF140E10, 0xFF4A3B3C, 0xFFFFD9A8, false);
+            0xFFFFC15A, 0xFFC8300A, 0xFFFF7A1A, 0xFF140E10, 0xFF4A3B3C, 0xFFFFD9A8, false,
+            HELM, new int[]{0xFF0E0B0C, 0xFF2A2528, 0xFF4A4244, 0xFFCFC6B0, 0xFFFFA21F, 0xFFFFF2A0, 0xFFD2380C}, 950);
     private static final Style ECHO = new Style(new float[]{500 / 800f, 250 / 800f, 160 / 800f},
-            0xFFE2A8FF, 0xFF5E1BA6, 0xFFB45CFF, 0xFF0D0B18, 0xFF3C3556, 0xFFEBD3FF, false);
+            0xFFE2A8FF, 0xFF5E1BA6, 0xFFB45CFF, 0xFF0D0B18, 0xFF3C3556, 0xFFEBD3FF, false,
+            CRYSTAL, new int[]{0xFF0A0814, 0xFF32185C, 0xFF58F0E8, 0xFF7A35C9, 0xFFFF9CF0, 0xFFFFFFFF, 0xFF6A1FB0}, 800);
     private static final Style FORGE = new Style(new float[0],
-            0xFFFFF2B0, 0xFFE08A12, 0xFFFFD04A, 0xFF140E10, 0xFF4A3B3C, 0xFFFFE9A0, true);
+            0xFFFFF2B0, 0xFFE08A12, 0xFFFFD04A, 0xFF140E10, 0xFF4A3B3C, 0xFFFFE9A0, true, null, null, 0);
 
     /** хвост урона: {сколько показываем, до какого момента держим, прошлое значение} */
     private static final Map<UUID, float[]> GHOST = new HashMap<>();
@@ -38,7 +77,7 @@ public final class BossBars {
         Style style = styleOf(event.getBossEvent().getName());
         if (style == null) return;
         event.setCanceled(true);
-        event.setIncrement(32);
+        event.setIncrement(style.emblem != null ? 42 : 32);
         GuiGraphics g = event.getGuiGraphics();
         Minecraft mc = Minecraft.getInstance();
         int cx = event.getX() + 91;
@@ -111,8 +150,57 @@ public final class BossBars {
             String text = Math.round(progress * 100) + "%";
             g.drawCenteredString(mc.font, text, cx, y + 3, 0xFFFFFFFF);
         }
+        if (style.emblem != null) decorate(g, mc, style, x, y, cx, progress, time);
         // чистим хвосты закончившихся боёв понемногу
         if (GHOST.size() > 16) GHOST.keySet().removeIf(id -> !id.equals(event.getBossEvent().getId()));
+    }
+
+    /** крылья-шипы по краям, эмблема босса слева, число ХП снизу */
+    private static void decorate(GuiGraphics g, Minecraft mc, Style st, int x, int y, int cx, float progress, float time) {
+        int dark = st.frame, rim = st.rim, glow = st.glow;
+        // ступенчатые шипы на обоих концах рамки
+        for (int side = 0; side < 2; side++) {
+            int dir = side == 0 ? -1 : 1;
+            int edge = side == 0 ? x - 3 : x + WIDTH + 3;
+            for (int i = 0; i < 6; i++) {
+                int len = 26 - i * 4;
+                int ty = y - 3 - i;
+                int by = y + HEIGHT + 3 + i;
+                int x0 = dir < 0 ? edge - len : edge;
+                int x1 = dir < 0 ? edge : edge + len;
+                int off = dir < 0 ? 0 : 0;
+                g.fill(x0 + off + (dir < 0 ? 0 : 0), ty, x1, ty + 1, i == 0 ? rim : dark);
+                g.fill(x0, by, x1, by + 1, i == 0 ? rim : dark);
+            }
+            // светящийся камешек на конце
+            int gx = dir < 0 ? edge - 8 : edge + 7;
+            float pulse = 0.6f + 0.4f * Mth.sin(time * 3.0f + side * 1.7f);
+            g.fill(gx, y + 5, gx + 2, y + 9, ((int) (200 * pulse) << 24) | (glow & 0xFFFFFF));
+        }
+        // эмблема 16x16 -> 32x32 поверх левого края
+        int ex = x - 22, ey = y + HEIGHT / 2 - 16;
+        g.fill(ex - 2, ey - 2, ex + 34, ey + 34, 0xAA000000);
+        g.fill(ex - 2, ey - 2, ex + 34, ey - 1, rim);
+        g.fill(ex - 2, ey + 33, ex + 34, ey + 34, rim);
+        g.fill(ex - 2, ey - 2, ex - 1, ey + 34, rim);
+        g.fill(ex + 33, ey - 2, ex + 34, ey + 34, rim);
+        for (int row = 0; row < 16; row++) {
+            String line = st.emblem[row];
+            for (int col = 0; col < 16; col++) {
+                char c = line.charAt(col);
+                if (c == '.') continue;
+                int idx = switch (c) {
+                    case 'K' -> 0; case 'D' -> 1; case 'L' -> 2; case 'M', 'B' -> 3;
+                    case 'O' -> 4; case 'Y' -> 5; default -> 6;
+                };
+                int color = st.palette[idx];
+                if (idx == 4 || idx == 5) color = shade(color, Mth.sin(time * 4.0f) * 0.12f);
+                g.fill(ex + col * 2, ey + row * 2, ex + col * 2 + 2, ey + row * 2 + 2, color);
+            }
+        }
+        // число ХП
+        String hp = Math.round(progress * st.maxHp) + " / " + st.maxHp + " HP";
+        g.drawCenteredString(mc.font, hp, cx, y + HEIGHT + 5, st.text);
     }
 
     private static Style styleOf(Component name) {
