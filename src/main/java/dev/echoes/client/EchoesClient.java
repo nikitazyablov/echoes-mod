@@ -72,6 +72,7 @@ public class EchoesClient {
             for (PlayerSkin.Model skin : event.getSkins()) {
                 if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
                     renderer.addLayer(new CuirassCrystalsFeature(renderer));
+                    renderer.addLayer(new ArchitectHelmFeature(renderer));
                 }
             }
         });

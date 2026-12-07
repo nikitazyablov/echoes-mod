@@ -79,7 +79,25 @@ def layer():
     put(bk, 24, 8)
     return L
 
+def solid_tex():
+    L = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
+    import random
+    random.seed(5)
+    def zone(x0, y0, w, h, base, alt, lite):
+        for y in range(h):
+            for x in range(w):
+                col = base
+                r = random.random()
+                if r < 0.18: col = alt
+                elif r < 0.26: col = lite
+                L.putpixel((x0 + x, y0 + y), col)
+    zone(0, 0, 32, 16, P['M'], P['D'], P['L'])            # железо
+    zone(32, 0, 32, 16, P['B'], P['E'], P['G'])           # рог/латунь
+    zone(0, 16, 32, 16, P['O'], P['R'], P['Y'])           # свечение
+    return L
+
 if __name__ == '__main__':
+    solid_tex().save(os.path.join(ROOT, 'entity/architect_helm.png'))
     icon().save(os.path.join(ROOT, 'item/ashen_architect_helmet.png'))
     layer().save(os.path.join(ROOT, 'models/armor/ashen_architect_layer_1.png'))
     if len(sys.argv) > 1:

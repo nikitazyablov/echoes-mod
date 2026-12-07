@@ -125,7 +125,6 @@ def frame(name, st):
         img.alpha_composite(feathers(st, s)) if st['wings'] else None
     img.alpha_composite(frame_bar(st))
     for s in (-1, 1):
-        img.alpha_composite(horn(st, s))
         if st['orn']: img.alpha_composite(ornament(st, s))
     if st['wings']:
         for s in (-1, 1):
