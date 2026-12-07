@@ -44,5 +44,8 @@
   "bossbar.echoes.forge": "Forging the hammer: break it!",
   "bossbar.echoes.collapse": " - the arena is collapsing",
   "entity.echoes.hanging_load": "Chained Anvil",
-  "item.echoes.foundry_egg": "Foundry Egg"
+  "item.echoes.foundry_egg": "Foundry Egg",
+  "item.echoes.ashen_architect_helmet": "Ashen Architect's Helm",
+  "item.echoes.ashen_architect_helmet.legendary": "Legendary",
+  "item.echoes.ashen_architect_helmet.fire": "Fire and lava cannot harm the wearer"
 }
