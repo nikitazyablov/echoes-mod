@@ -85,7 +85,7 @@ def frame(name, st):
             paint(img, xx, 15 - w, rimlt)
             paint(img, xx, 15 + w, rimdk)
         # рога: загибаются вверх на краях
-        pts = [(9, 13), (7, 10), (6, 7), (7, 4), (9, 2), (11, 1)]
+        pts = []
         for px, py in pts:
             x = px if side == 0 else 255 - px
             rect(img, x, py, x + (1 if side == 0 else -1), py + 1, rim)
@@ -97,10 +97,9 @@ def frame(name, st):
     # украшения по бокам над жёлобом
     ow = len(st['orn'][0]) * 2
     oy = 15 - len(st['orn']) 
-    sprite(img, st['orn'], 50, oy, st, scale=2)
-    sprite(img, st['orn'], 256 - 50 - ow, oy, st, scale=2, mirror=True)
+    pass
     # центр: эмблема 2x с крыльями и подвесной пластиной
-    if st['center']:
+    if False:
         # крылья-перья
         for side in (-1, 1):
             for i in range(6):

@@ -46,7 +46,7 @@ public final class BossBars {
         Style st = styleOf(event.getBossEvent().getName());
         if (st == null) return;
         event.setCanceled(true);
-        event.setIncrement(st.maxHp > 0 ? 56 : 40);
+        event.setIncrement(36);
         GuiGraphics g = event.getGuiGraphics();
         Minecraft mc = Minecraft.getInstance();
         int cx = event.getX() + 91;
@@ -106,7 +106,7 @@ public final class BossBars {
 
         if (st.maxHp > 0) {
             String hp = Math.round(progress * st.maxHp) + " / " + st.maxHp;
-            g.drawCenteredString(mc.font, hp, cx, ty + 34, st.text);
+            g.drawCenteredString(mc.font, hp, cx, ty + 22, st.text);
         } else if (st.charge) {
             g.drawCenteredString(mc.font, Math.round(progress * 100) + "%", cx, y - 1, 0xFFFFFFFF);
         }
