@@ -720,13 +720,14 @@ def build_organic():
     built = {0, 3, 8}
     buildings = {
         'archive': (41, 16, 17, 11), 'smithy': (64, 60, 10, 10), 'shop': (40, 68, 10, 8), 'tavern': (62, 72, 12, 9),
-        'bakery': (44, 82, 8, 7), 'builder': (62, 86, 9, 8), 'tower_w': (50, 98, 4, 4), 'tower_e': (62, 98, 4, 4),
-        'h1': (30, 62, 6, 6), 'h2': (32, 76, 7, 6), 'h3': (70, 82, 6, 6), 'h4': (22, 62, 6, 5),
+        'bakery': (44, 82, 8, 7), 'builder': (62, 86, 15, 8), 'tower_w': (50, 98, 4, 4), 'tower_e': (62, 98, 4, 4),
+        'h1': (30, 62, 6, 6), 'h2': (32, 76, 7, 6), 'h4': (22, 62, 6, 5),
         'barn': (66, 6, 9, 8), 'mill': (84, 6, 5, 5), 'h5': (72, 44, 6, 6), 'h6': (36, 40, 6, 6),
     }
     lv = {}
     for k, (x0, z0, w, d) in buildings.items():
         lv[k] = pad(x0, z0, w, d, mat='path' if k.startswith('tower') else None)
+    tl = pad(36, 16, 5, 9, level=lv['archive'])
     plot_lv = [pad(x, z, 9, 9, margin=0) for (x, z) in plots]
     # --- дороги
     roads = [
@@ -843,64 +844,36 @@ def build_organic():
     put(wx, SURF + 2, wz, 'fence'); put(wx + 1, SURF + 2, wz + 1, 'fence')
     fill(wx, SURF + 3, wz, wx + 1, SURF + 3, wz + 1, 'roof_w')
 
-    # архив
+    # архив: каменный зал с башней
     x0, z0, w, d = at('archive')
-    walls(x0, z0, w, d, SURF + 1, 4, 'stone', door=(x0 + w // 2, z0 + d - 1), win_lit=0.5, rnd=rnd)
-    for x in range(x0 + 1, x0 + w - 1):
-        for z in range(z0 + 1, z0 + d - 1):
-            put(x, SURF + 1, z, 'plank')
-    for x in range(x0, x0 + w):
-        for z in range(z0, z0 + d):
-            if x in (x0, x0 + w - 1) or z in (z0, z0 + d - 1):
-                put(x, SURF + 5, z, 'plank_d')
-    roof(x0, z0, w, d, SURF + 6, 'roof_d', 'x', over=1)
-    for y in range(SURF + 6, SURF + 12):
-        put(x0 + 3, y, z0 + 3, 'stone')
-    put(x0 + 3, SURF + 12, z0 + 3, 'stone_d')
-    fill(x0 + w // 2 - 2, SURF, z0 + d, x0 + w // 2 + 2, SURF, z0 + d + 1, 'stone')
-    for dx in (-3, 3):
-        lamp(x0 + w // 2 + dx, z0 + d + 1)
-    put(x0 + w // 2, SURF + 5, z0 + d - 1, 'soul')
-    # кузница
-    sx0, sz0, sw, sd = at('smithy')
-    for (qx, qz) in ((sx0, sz0), (sx0 + sw - 1, sz0), (sx0, sz0 + sd - 1), (sx0 + sw - 1, sz0 + sd - 1)):
-        for y in range(SURF + 1, SURF + 5):
-            put(qx, y, qz, 'log')
-    for x in range(sx0, sx0 + sw):
-        for z in range(sz0, sz0 + sd):
-            W[(x, SURF, z)] = 'cobble' if (x + z) % 3 else 'stone'
-    for z in range(sz0 + 1, sz0 + sd - 1):
-        for y in range(SURF + 1, SURF + 4):
-            put(sx0 + sw - 1, y, z, 'plank_d')
-    for x in range(sx0 + 1, sx0 + sw - 1):
-        for y in range(SURF + 1, SURF + 4):
-            put(x, y, sz0, 'plank_d')
-    roof(sx0, sz0, sw, sd, SURF + 5, 'roof_w', 'z', over=1)
-    fill(sx0 + 5, SURF + 1, sz0 + 1, sx0 + 8, SURF + 2, sz0 + 2, 'stone')
-    fill(sx0 + 6, SURF + 2, sz0 + 1, sx0 + 7, SURF + 2, sz0 + 2, 'forge')
-    for y in range(SURF + 3, SURF + 12):
-        put(sx0 + 7, y, sz0 + 1, 'stone')
-    put(sx0 + 7, SURF + 12, sz0 + 1, 'stone_d')
-    put(sx0 + 3, SURF + 1, sz0 + 3, 'iron'); put(sx0 + 3, SURF + 2, sz0 + 3, 'iron')
-    fill(sx0 + 1, SURF + 1, sz0 + 6, sx0 + 2, SURF + 1, sz0 + 7, 'coal')
-    fill(sx0 + 5, SURF + 1, sz0 + 6, sx0 + 7, SURF + 1, sz0 + 6, 'water')
-    lamp(sx0 - 1, sz0 + 4)
-    lamp(sx0 - 1, sz0 + 8, 'forge')
+    archive_v2(x0, z0, w, d, 'w')
+    # кузница: открытый горн
+    x0, z0, w, d = at('smithy')
+    smithy_v2(x0, z0, w, d, 'W', rnd)
     # лавки и дома
     shop = [('shop', 'terra', 'plaster_w', 'E', 1, 'x'), ('tavern', 'roof_w', 'plaster_y', 'W', 2, 'x'),
             ('bakery', 'terra', 'plaster_p', 'E', 1, 'z'), ('builder', 'slate_p', 'plaster_b', 'W', 2, 'z')]
     for (k, rc, wl, fc, fl_, rg) in shop:
         x0, z0, w, d = at(k)
+        if k == 'builder':
+            w = 9
         cottage(x0, z0, w, d, fc, wl, rc, fl_, rg, balcony=(k == 'tavern'), rnd=rnd)
         if k == 'shop':
-            SURF = lv[k]
+            shop_decor(x0, z0, w, d, fc, rnd)
             stall(x0 + w + 1, z0 + 1, 4, 3, 'wool_o', 'wool_c')
             stall(x0 + w + 1, z0 + 5, 4, 3, 'wool_t', 'wool_c')
-    homes = [('h1', 'terra', 'plaster_w', 1, 'x'), ('h2', 'slate_p', 'plaster_b', 2, 'z'), ('h3', 'roof_w', 'plaster_p', 1, 'z'),
-             ('h4', 'terra', 'plaster_y', 1, 'x'), ('h5', 'slate_p', 'plaster_w', 1, 'x'), ('h6', 'roof_w', 'plaster_b', 2, 'x')]
+        elif k == 'tavern':
+            tavern_decor(x0, z0, w, d, fc, rnd)
+        elif k == 'bakery':
+            bakery_decor(x0, z0, w, d, fc, rnd)
+        elif k == 'builder':
+            builder_site(x0, z0, w, d, x0 + 10, z0, 5, 8, rnd)
+    homes = [('h1', 'terra', 'plaster_w', 1, 'x'), ('h2', 'slate_p', 'plaster_b', 2, 'z'), ('h4', 'terra', 'plaster_y', 1, 'x'), ('h5', 'slate_p', 'plaster_w', 1, 'x'), ('h6', 'roof_w', 'plaster_b', 2, 'x')]
     for (k, rc, wl, fl_, rg) in homes:
         x0, z0, w, d = at(k)
-        cottage(x0, z0, w, d, facing_toward(x0, z0, w, d, PC[0], PC[1]), wl, rc, fl_, rg, rnd=rnd)
+        fc = facing_toward(x0, z0, w, d, PC[0], PC[1])
+        cottage(x0, z0, w, d, fc, wl, rc, fl_, rg, rnd=rnd)
+        house_extra(('wood', 'laundry', 'coop', 'garden', 'well')[len(k) * hash(k) % 5 if False else (int(k[1]) % 5)], x0, z0, w, d, fc, rnd)
     # сторожевые башенки у южного въезда и обрывки частокола
     for k in ('tower_w', 'tower_e'):
         x0, z0, w, d = at(k)
@@ -1222,12 +1195,359 @@ def build_gallery():
     cottage(24, 47, 10, 9, 'S', 'plaster_w', 'slate_p', 2, 'x', rnd=rnd)
     cottage(42, 47, 9, 8, 'S', 'plaster_p', 'terra', 1, 'x', rnd=rnd)
 
+# ---------------------------------------------------------------- узнаваемые здания
+def LM(x0, z0, w, d, facing):
+    """Локальные координаты здания: фасад на lz = Dl-1, поворот под facing. Возвращает (Q, Wl, Dl, mp)."""
+    Wl, Dl = (w, d) if facing in 'NS' else (d, w)
+
+    def mp(lx, lz):
+        if facing == 'S':
+            return x0 + lx, z0 + lz
+        if facing == 'N':
+            return x0 + w - 1 - lx, z0 + d - 1 - lz
+        if facing == 'E':
+            return x0 + lz, z0 + lx
+        return x0 + w - 1 - lz, z0 + d - 1 - lx
+
+    def Q(lx, y, lz, name):
+        x, z = mp(lx, lz)
+        put(x, y, z, name)
+    return Q, Wl, Dl, mp
+
+
+ICONS = {   # (рамка, нижний ряд, верхний ряд)
+    'mug': ('plank_d', ('hay', 'hay', 'hay'), ('wool_c', 'wool_c', 'wool_c')),
+    'anvil': ('plank_d', ('iron', 'iron', 'iron'), (None, 'iron', None)),
+    'bread': ('plank_d', ('hay', 'terra', 'hay'), (None, 'hay', None)),
+    'coin': ('plank_d', ('hay', 'hay', 'hay'), ('hay', 'wool_c', 'hay')),
+    'saw': ('plank_d', ('iron', 'log', 'iron'), ('iron', 'iron', 'iron')),
+    'book': ('plank_d', ('wool_r', 'wool_r', 'wool_r'), ('wool_p', 'wool_c', 'wool_p')),
+}
+
+
+def signpost(x, z, icon, base=None, face='z'):
+    """Вывеска на столбе: по ней сразу видно, что за здание. face — вдоль какой оси стоит доска."""
+    b = SURF if base is None else base
+    for y in range(b + 1, b + 4):
+        put(x, y, z, 'fence')
+    frame, low, up = ICONS[icon]
+    for i, dx in enumerate((-1, 0, 1)):
+        px, pz = (x + dx, z) if face == 'z' else (x, z + dx)
+        put(px, b + 4, pz, low[i] or frame)
+        put(px, b + 5, pz, up[i] or frame)
+        if i != 1:
+            put(px, b + 6 - 0, pz, None) if False else None
+    for dx in (-1, 1):
+        px, pz = (x + dx, z) if face == 'z' else (x, z + dx)
+        put(px, b + 3, pz, 'fence') if False else None
+    put(x, b + 6, z, 'lantern')
+
+
+def tavern_decor(x0, z0, w, d, facing, rnd):
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    door = Wl // 2
+    # столы со стульями из бочек
+    for (lx, lz) in ((2, Dl + 3), (Wl - 3, Dl + 3), (Wl // 2, Dl + 5)):
+        Q(lx, b + 1, lz, 'fence')
+        Q(lx, b + 2, lz, 'plank_d'); Q(lx + 1, b + 2, lz, 'plank_d') if False else None
+        Q(lx - 1, b + 1, lz, 'barrel'); Q(lx + 1, b + 1, lz, 'barrel')
+        Q(lx, b + 3, lz, 'flower_y')
+    # пирамида из бочек
+    for (lx, lz, h) in ((Wl - 1, Dl + 1, 2), (Wl, Dl + 1, 1)):
+        for y in range(h):
+            Q(lx, b + 1 + y, lz, 'barrel')
+    # вывеска-кружка
+    x, z = mp(door - 3, Dl + 2)
+    signpost(x, z, 'mug', face='z' if facing in 'NS' else 'x')
+    # фонари по сторонам двери
+    Q(door + 2, b + 1, Dl + 1, 'fence'); Q(door + 2, b + 2, Dl + 1, 'lantern')
+
+
+def smithy_v2(x0, z0, w, d, facing='S', rnd=None):
+    """Открытая кузница: каменные стены с трёх сторон, огромная труба с огнём, наковальня, закалочная бочка."""
+    rnd = rnd or random.Random(9)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    for lx in range(Wl):
+        for lz in range(Dl):
+            Q(lx, b, lz, 'cobble' if (lx + lz) % 3 else 'stone')
+    for lx in range(Wl):
+        for y in range(b + 1, b + 5):
+            Q(lx, y, 0, 'stone' if (lx % 4 != 0) else 'log')
+    for lz in range(Dl):
+        for lx in (0, Wl - 1):
+            for y in range(b + 1, b + 3):
+                Q(lx, y, lz, 'stone')
+    for (lx, lz) in ((0, 0), (Wl - 1, 0), (0, Dl - 1), (Wl - 1, Dl - 1), (Wl // 2, Dl - 1)):
+        for y in range(b + 1, b + 5):
+            Q(lx, y, lz, 'log')
+    for lx in range(Wl):
+        Q(lx, b + 5, Dl - 1, 'log'); Q(lx, b + 5, 0, 'log')
+    for lz in range(Dl):
+        Q(0, b + 5, lz, 'log'); Q(Wl - 1, b + 5, lz, 'log')
+    # крыша тёмным сланцем
+    i = 0
+    while True:
+        bb, ff = -1 + i, Dl - 1 + 1 - i
+        if bb > ff:
+            break
+        for lx in range(-1, Wl + 1):
+            Q(lx, b + 6 + i, bb, 'roof_s' if (lx + i) % 2 == 0 else 'slate_pd')
+            if ff != bb:
+                Q(lx, b + 6 + i, ff, 'roof_s' if (lx + i) % 2 == 0 else 'slate_pd')
+        for lx in (0, Wl - 1):
+            for lz in range(bb + 1, ff):
+                Q(lx, b + 6 + i, lz, 'stone')
+        i += 1
+    top = b + 6 + i
+    # огромная труба с горном
+    cx_ = Wl - 4
+    for y in range(b + 1, top + 4):
+        wdt = 1 if y > b + 3 else 2
+        for dx in range(-wdt, wdt + 1):
+            for dz in range(0, wdt + 2):
+                Q(cx_ + dx, y, 1 + dz - 1, 'chimney' if (dx + dz + y) % 5 else 'stone')
+    for dx in (-1, 0, 1):
+        Q(cx_ + dx, top + 4, 0, 'stone_d')
+    Q(cx_, top + 5, 0, 'forge')
+    # горн и наковальня
+    for dx in (-1, 0, 1):
+        Q(cx_ + dx, b + 1, 2, 'stone')
+        Q(cx_ + dx, b + 1, 3, 'forge')
+        Q(cx_ + dx, b + 2, 3, 'forge') if dx == 0 else None
+    Q(cx_ - 4, b + 1, 4, 'log'); Q(cx_ - 4, b + 2, 4, 'iron'); Q(cx_ - 5, b + 2, 4, 'iron')
+    # закалочная бочка, уголь, стойка с оружием
+    for dx in (-1, 0):
+        Q(2 + dx, b + 1, 2, 'water')
+    for dx in (-1, 0):
+        Q(2 + dx, b + 1, 1, 'barrel'); Q(2 + dx, b + 1, 3, 'barrel')
+    for (lx, lz) in ((1, 5), (2, 5), (1, 6)):
+        Q(lx, b + 1, lz, 'coal')
+    Q(1, b + 2, 5, 'coal')
+    for lx in range(3, 7):
+        Q(lx, b + 3, 1, 'iron') if lx % 2 else Q(lx, b + 3, 1, 'fence')
+    Q(Wl // 2, b + 4, Dl - 1, 'lantern'); Q(2, b + 4, Dl - 1, 'forge'); Q(Wl - 3, b + 4, Dl - 1, 'forge')
+    x, z = mp(Wl // 2 - 3, Dl + 2)
+    signpost(x, z, 'anvil', face='z' if facing in 'NS' else 'x')
+    # дрова и закопчённая земля
+    for lz in range(Dl + 1, Dl + 3):
+        for lx in range(Wl // 2 + 2, Wl // 2 + 6):
+            Q(lx, b, lz, 'coal') if (lx + lz) % 2 else None
+
+
+def bakery_decor(x0, z0, w, d, facing, rnd):
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    # хлебная печь с трубой на боковой стене
+    for dx in range(3):
+        for dz in range(3):
+            Q(Wl + dx, b + 1, 2 + dz, 'stone')
+    for dx in range(1, 2):
+        for dz in range(1, 2):
+            Q(Wl + dx, b + 2, 2 + dz, 'stone')
+    Q(Wl, b + 2, 3, 'forge'); Q(Wl, b + 1, 3, 'forge')
+    for y in range(b + 3, b + 8):
+        Q(Wl + 1, y, 3, 'chimney')
+    Q(Wl + 1, b + 8, 3, 'stone_d')
+    # прилавок с хлебом и мешки муки
+    for dx in range(4):
+        Q(1 + dx, b + 1, Dl + 1, 'plank_d')
+        Q(1 + dx, b + 2, Dl + 1, 'hay' if dx % 2 == 0 else 'terra')
+    for (lx, lz, h) in ((Wl - 1, Dl + 1, 2), (Wl - 2, Dl + 1, 1)):
+        for y in range(h):
+            Q(lx, b + 1 + y, lz, 'wool_c')
+    x, z = mp(Wl // 2 - 3, Dl + 3)
+    signpost(x, z, 'bread', face='z' if facing in 'NS' else 'x')
+
+
+def shop_decor(x0, z0, w, d, facing, rnd):
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    for lx in range(1, Wl - 1, 2):
+        Q(lx, b + 1, Dl + 1, 'plank_d')
+        Q(lx, b + 2, Dl + 1, rnd.choice(('hay', 'flower_r', 'barrel', 'wool_o', 'flower_b')))
+    for (lx, h) in ((0, 3), (Wl, 2)):
+        for y in range(h):
+            Q(lx, b + 1 + y, Dl + 1, 'plank')
+    x, z = mp(Wl // 2 + 3, Dl + 3)
+    signpost(x, z, 'coin', face='z' if facing in 'NS' else 'x')
+
+
+def builder_site(x0, z0, w, d, ex0, ez0, ew, ed, rnd):
+    """Дом строителя: достроенный дом + недостроенная пристройка с лесами, брёвна и доски."""
+    b = SURF
+    for x in range(ex0, ex0 + ew):
+        for z in range(ez0, ez0 + ed):
+            W[(x, b, z)] = 'plank'
+    for (x, z) in ((ex0, ez0), (ex0 + ew - 1, ez0), (ex0, ez0 + ed - 1), (ex0 + ew - 1, ez0 + ed - 1),
+                   (ex0 + ew // 2, ez0), (ex0 + ew // 2, ez0 + ed - 1)):
+        for y in range(b + 1, b + 5):
+            put(x, y, z, 'log')
+    for x in range(ex0, ex0 + ew):
+        for z in (ez0, ez0 + ed - 1):
+            put(x, b + 1, z, 'plank'); put(x, b + 2, z, 'plank')
+    for z in range(ez0, ez0 + ed):
+        put(ex0 + ew - 1, b + 1, z, 'plank'); put(ex0 + ew - 1, b + 2, z, 'plank')
+    for x in range(ex0, ex0 + ew):
+        for z in (ez0, ez0 + ed - 1):
+            put(x, b + 5, z, 'log')
+    # стропила без кровли
+    for z in range(ez0, ez0 + ed, 2):
+        for k, x in enumerate(range(ex0, ex0 + ew)):
+            put(x, b + 6 + min(k, ew - 1 - k) // 2, z, 'log')
+    # леса и подъёмный блок
+    for y in range(b + 1, b + 6):
+        put(ex0 + ew, y, ez0 + 1, 'fence'); put(ex0 + ew, y, ez0 + 4, 'fence')
+    for z in range(ez0 + 1, ez0 + 5):
+        put(ex0 + ew, b + 3, z, 'plank'); put(ex0 + ew, b + 5, z, 'plank')
+    for x in range(ex0 - 1, ex0 + 2):
+        put(x, b + 7, ez0 + 2, 'log')
+    put(ex0 - 1, b + 6, ez0 + 2, 'fence'); put(ex0 - 1, b + 5, ez0 + 2, 'fence'); put(ex0 - 1, b + 4, ez0 + 2, 'plank_d')
+    # штабеля
+    for (x, z, h) in ((ex0 - 3, ez0 + 6, 3), (ex0 - 2, ez0 + 6, 3), (ex0 - 3, ez0 + 7, 2)):
+        for y in range(h):
+            put(x, b + 1 + y, z, 'log')
+    for (x, z) in ((ex0 + 2, ez0 + ed + 1), (ex0 + 3, ez0 + ed + 1), (ex0 + 4, ez0 + ed + 1)):
+        put(x, b + 1, z, 'plank'); put(x, b + 2, z, 'plank')
+    put(ex0 + 6, b + 1, ez0 + ed + 1, 'barrel')
+    signpost(ex0 - 4, ez0 + 3, 'saw', face='x')
+
+
+def archive_v2(x0, z0, w, d, tower_side='w'):
+    """Архив: каменный зал с пологой крышей и высокая башня с острым шпилем, баннеры, ступени, книги."""
+    b = SURF
+    walls(x0, z0, w, d, b + 1, 4, 'stone', door=(x0 + w // 2, z0 + d - 1), win_lit=0.6, rnd=random.Random(3))
+    for x in range(x0 + 1, x0 + w - 1):
+        for z in range(z0 + 1, z0 + d - 1):
+            put(x, b + 1, z, 'plank')
+    for x in range(x0, x0 + w):
+        for z in range(z0, z0 + d):
+            if x in (x0, x0 + w - 1) or z in (z0, z0 + d - 1):
+                put(x, b + 5, z, 'plank_d')
+    roof(x0, z0, w, d, b + 6, 'slate_p', 'x', over=1)
+    for dx in range(-3, 4):
+        for dz in range(2):
+            put(x0 + w // 2 + dx, b, z0 + d + dz, 'stone')
+    for dx in (-2, 2):
+        for y in (b + 1, b + 2):
+            put(x0 + w // 2 + dx, y, z0 + d, 'plank_d')
+        put(x0 + w // 2 + dx, b + 3, z0 + d, 'lantern')
+    for dx in (-1, 1):
+        for y in (b + 3, b + 4, b + 5):
+            put(x0 + w // 2 + dx * 4, y, z0 + d - 1, 'wool_p')
+    # башня
+    tx = x0 - 5 if tower_side == 'w' else x0 + w
+    for x in range(tx, tx + 5):
+        for z in range(z0 + 2, z0 + 7):
+            edge = x in (tx, tx + 4) or z in (z0 + 2, z0 + 6)
+            if edge and not ((x in (tx, tx + 4)) and (z in (z0 + 2, z0 + 6))):
+                for y in range(b + 1, b + 13):
+                    put(x, y, z, 'stone' if y % 4 else 'stone_d')
+            elif edge:
+                for y in range(b + 1, b + 13):
+                    put(x, y, z, 'log')
+    for y in (b + 4, b + 8, b + 11):
+        for (x, z) in ((tx + 2, z0 + 2), (tx + 2, z0 + 6), (tx, z0 + 4), (tx + 4, z0 + 4)):
+            put(x, y, z, 'win')
+    for i in range(4):
+        for x in range(tx - 1 + i, tx + 6 - i):
+            for z in range(z0 + 1 + i, z0 + 8 - i):
+                if x in (tx - 1 + i, tx + 5 - i) or z in (z0 + 1 + i, z0 + 7 - i):
+                    put(x, b + 13 + i, z, 'slate_p' if (x + z) % 2 else 'slate_pd')
+    for y in range(b + 17, b + 20):
+        put(tx + 2, y, z0 + 4, 'slate_pd')
+    put(tx + 2, b + 20, z0 + 4, 'crystal')
+    for y in (b + 6, b + 7):
+        put(tx - 1, y, z0 + 4, 'wool_p')
+    signpost(x0 + w // 2 + 5, z0 + d + 3, 'book', face='z')
+
+
+def house_extra(kind, x0, z0, w, d, facing, rnd):
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    if kind == 'wood':
+        for lx in range(1, 5):
+            for y in range(2 if lx % 2 else 3):
+                Q(lx, b + 1 + y, -2, 'log')
+        Q(5, b + 1, -2, 'iron')
+    elif kind == 'laundry':
+        for lx in (1, Wl - 2):
+            for y in range(1, 4):
+                Q(lx, b + y, Dl + 3, 'fence')
+        for lx in range(2, Wl - 2):
+            Q(lx, b + 3, Dl + 3, 'fence')
+            Q(lx, b + 2, Dl + 3, ('wool_c', 'wool_r', 'wool_t', 'wool_p')[lx % 4])
+    elif kind == 'coop':
+        for (lx, lz) in ((Wl + 1, 1), (Wl + 2, 1), (Wl + 1, 2), (Wl + 2, 2)):
+            Q(lx, b + 1, lz, 'fence'); Q(lx, b + 2, lz, 'plank'); Q(lx, b + 3, lz, 'roof_w')
+        for lz in range(0, 4):
+            for lx in range(Wl, Wl + 4):
+                if lx in (Wl, Wl + 3) or lz in (0, 3):
+                    Q(lx, b + 1, lz, 'fence') if not (lx in (Wl + 1, Wl + 2) and lz in (1, 2)) else None
+        Q(Wl + 1, b + 1, 2, 'hay')
+    elif kind == 'garden':
+        for lz in range(Dl + 2, Dl + 5):
+            for lx in range(1, Wl - 1):
+                x, z = mp(lx, lz)
+                if (x, SURF, z) in W:
+                    W[(x, SURF, z)] = 'farmland' if lz % 2 == 0 else 'path'
+                    if lz % 2 == 0:
+                        put(x, SURF + 1, z, rnd.choice(('wheat', 'flower_r', 'flower_y', 'flower_b')))
+    elif kind == 'well':
+        for dx, dz in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            Q(Wl + 1 + dx, b, Dl + 1 + dz, 'stone')
+        Q(Wl + 1, b + 1, Dl + 1, 'stone'); Q(Wl + 2, b + 1, Dl + 1, 'stone'); Q(Wl + 1, b + 1, Dl + 2, 'stone')
+        Q(Wl + 2, b + 1, Dl + 2, 'water')
+
+
+def build_landmarks():
+    global N, SURF
+    N = 100
+    W.clear()
+    SURF = 2
+    rnd = random.Random(8)
+    for x in range(N):
+        for z in range(N):
+            for y in range(3):
+                W[(x, y, z)] = 'dirt'
+            W[(x, 2, z)] = 'grass' if rnd.random() > 0.06 else 'dirt'
+    for x in range(N):
+        for z in (30, 31, 32, 62, 63, 64):
+            W[(x, 2, z)] = 'path'
+    # ряд 1
+    archive_v2(14, 8, 17, 11, 'w')
+    smithy_v2(48, 10, 12, 10, 'S', rnd)
+    cottage(74, 10, 12, 9, 'S', 'plaster_y', 'terra', 2, 'x', balcony=True, rnd=rnd)
+    tavern_decor(74, 10, 12, 9, 'S', rnd)
+    # ряд 2
+    cottage(8, 40, 9, 8, 'S', 'plaster_p', 'roof_w', 1, 'z', rnd=rnd)
+    bakery_decor(8, 40, 9, 8, 'S', rnd)
+    cottage(34, 40, 11, 8, 'S', 'plaster_b', 'slate_p', 1, 'x', rnd=rnd)
+    shop_decor(34, 40, 11, 8, 'S', rnd)
+    stall(50, 41, 5, 3, 'wool_o', 'wool_c'); stall(57, 41, 5, 3, 'wool_t', 'wool_c')
+    cottage(70, 40, 9, 8, 'S', 'plaster_w', 'terra', 1, 'x', rnd=rnd)
+    builder_site(0, 0, 9, 8, 80, 40, 6, 8, rnd)
+    # ряд 3: жилые дома с разными двориками
+    for i, (kind, wl, rc, fl_, rg) in enumerate((('wood', 'plaster_w', 'terra', 1, 'x'), ('laundry', 'plaster_b', 'slate_p', 2, 'z'),
+                                                  ('coop', 'plaster_y', 'roof_w', 1, 'z'), ('garden', 'plaster_p', 'terra', 1, 'x'),
+                                                  ('well', 'plaster_w', 'slate_p', 2, 'x'))):
+        x0 = 6 + i * 19
+        cottage(x0, 72, 8, 8, 'S', wl, rc, fl_, rg, rnd=rnd)
+        house_extra(kind, x0, 72, 8, 8, 'S', rnd)
+
 
 if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'gallery':
     os.makedirs(sys.argv[1], exist_ok=True)
     build_gallery()
     print('блоков:', len(W))
     render(0, oyf=0.07, S=14, size=(1700, 1150)).save(os.path.join(sys.argv[1], 'houses_gallery.png'))
+    print('готово')
+elif __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'landmarks':
+    os.makedirs(sys.argv[1], exist_ok=True)
+    build_landmarks()
+    print('блоков:', len(W))
+    render(0, oyf=0.16, S=12, size=(1700, 1150)).save(os.path.join(sys.argv[1], 'landmarks.png'))
     print('готово')
 elif __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'docs/village'
