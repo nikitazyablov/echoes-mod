@@ -44,8 +44,10 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcModel> {
     /** Размер как у игрока (0.9375), кузнец чуть шире и крупнее. */
     @Override
     protected void scale(NpcEntity entity, PoseStack pose, float partialTick) {
-        float s = "smith".equals(entity.variant()) ? 1.04f : 0.9375f;
+        float s = ("smith".equals(entity.variant()) ? 1.04f : 0.9375f) / NpcModel.RES;
         pose.scale(s, s, s);
+        // модель нарисована в RES раз крупнее: опускаем ноги на землю (ModelPart делит на 16, ниже ещё идёт -1.501)
+        pose.translate(0.0f, -1.5f * (NpcModel.RES - 1), 0.0f);
     }
 
     /** Светящиеся детали (посох, руны, горячий металл) поверх основной модели. */

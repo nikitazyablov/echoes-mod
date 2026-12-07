@@ -10,7 +10,8 @@ import sys
 
 from PIL import Image
 
-TEX_W, TEX_H = 256, 256
+K = 2                       # разрешение: 1 единица прежней модели = K единиц и K текселей
+TEX_W, TEX_H = 256 * K, 256 * K
 VARIANTS = ['elder', 'sentinel', 'smith']
 OUT_TEX = 'src/main/resources/assets/echoes/textures/entity'
 OUT_JAVA = 'src/main/java/dev/echoes/client/NpcModel.java'
@@ -86,7 +87,11 @@ B = []
 
 
 def box(name, parent, size=None, off=(0, 0, 0), pivot=(0, 0, 0), rot=(0, 0, 0), deform=0.0, vis=None, paint=None):
-    B.append(Box(name, parent, size, off, pivot, rot, deform, vis, paint))
+    """Размеры пишутся в «старых» единицах (как у игрока), здесь умножаются на K."""
+    size = tuple(int(round(n * K)) for n in size) if size else None
+    off = tuple(n * K for n in off)
+    pivot = tuple(n * K for n in pivot)
+    B.append(Box(name, parent, size, off, pivot, rot, deform * K, vis, paint))
 
 
 E, S, M = 'elder', 'sentinel', 'smith'
@@ -358,9 +363,13 @@ def fill_face(px, rect, face, style, cols, rnd, seed):
 
 
 def put(px, rect, x, y, col):
+    """x, y — в «старых» пикселях (сетка 1/K), рисуется блок K x K."""
     x0, y0, w, h = rect
-    if 0 <= x < w and 0 <= y < h:
-        px[x0 + x, y0 + y] = tuple(col) + (255,)
+    if 0 <= x * K < w and 0 <= y * K < h:
+        for dy in range(K):
+            for dx in range(K):
+                if x * K + dx < w and y * K + dy < h:
+                    px[x0 + x * K + dx, y0 + y * K + dy] = tuple(col) + (255,)
 
 
 def paint_head(px, b, variant, rnd):
@@ -376,6 +385,7 @@ def paint_head(px, b, variant, rnd):
     if variant == E:
         for face in ('top', 'back'):
             fx, fy, fw, fh = r[face]
+            fw //= K; fh //= K
             for y in range(fh):
                 for x in range(fw):
                     hair_px(r[face], x, y)
@@ -403,7 +413,7 @@ def paint_head(px, b, variant, rnd):
             hair_px(front, x, 7)
     elif variant == S:
         for face in ('top', 'back'):
-            fw, fh = r[face][2], r[face][3]
+            fw, fh = r[face][2] // K, r[face][3] // K
             for y in range(fh):
                 for x in range(fw):
                     if face == 'top' or y < 5:
@@ -433,7 +443,7 @@ def paint_head(px, b, variant, rnd):
             put(px, front, x, y, mix(skin, hair_d, 0.4))
     else:  # кузнец
         for face in ('top', 'back'):
-            fw, fh = r[face][2], r[face][3]
+            fw, fh = r[face][2] // K, r[face][3] // K
             for y in range(fh):
                 for x in range(fw):
                     if face == 'top' or y < 3:
@@ -496,15 +506,15 @@ def paint_details(px, variant):
     if variant == E:
         t, td, tl = pal['trim']
         f = part('robe')['front']
-        for y in range(f[3]):
+        for y in range(f[3] // K):
             put(px, f, 4, y, td)
-        for x in range(f[2]):
-            put(px, f, x, f[3] - 1, t)
-            put(px, f, x, f[3] - 2, td)
+        for x in range(f[2] // K):
+            put(px, f, x, f[3] // K - 1, t)
+            put(px, f, x, f[3] // K - 2, td)
         for face in ('front', 'back', 'right', 'left'):
             rr = part('mantle')[face]
-            for x in range(rr[2]):
-                put(px, rr, x, rr[3] - 1, t)
+            for x in range(rr[2] // K):
+                put(px, rr, x, rr[3] // K - 1, t)
         g = pal['gem'][0]
         f = part('body_wear')['front']
         for (x, y) in ((3, 2), (4, 2), (3, 3), (4, 3)):
@@ -525,12 +535,12 @@ def paint_details(px, variant):
             for (x, y) in ((4, 2), (5, 2), (3, 3), (6, 3), (4, 5), (5, 5), (4, 7), (5, 7), (3, 9), (6, 9)):
                 put(px, f, x, y, r)
         f = part('tabard')['front']
-        for y in range(f[3]):
+        for y in range(f[3] // K):
             put(px, f, 2, y, pal['rune'][2])
             put(px, f, 3, y, pal['rune'][2])
         f = part('helmet')['front']
-        for x in range(f[2]):
-            put(px, f, x, f[3] - 1, pal['rune'][0])
+        for x in range(f[2] // K):
+            put(px, f, x, f[3] // K - 1, pal['rune'][0])
     else:
         a = pal['apron']
         f = part('apron')['front']
@@ -542,7 +552,7 @@ def paint_details(px, variant):
         for (x, y) in ((2, 6), (4, 8), (3, 11)):
             put(px, f, x, y, (36, 30, 28))
         f = part('hammer_head')['front']
-        for x in range(f[2]):
+        for x in range(f[2] // K):
             put(px, f, x, 0, PAL[M]['steel'][2])
         for face in ('front', 'back', 'right', 'left'):
             f = part('body_wear')[face]
@@ -619,6 +629,7 @@ import java.util.Map;
 /** Общая модель NPC: части и текстурная раскладка описаны в tools/gen_npc.py, отличия персонажей в видимости частей. */
 public class NpcModel extends HierarchicalModel<NpcEntity> {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(EchoesMod.id("npc"), "main");
+    public static final int RES = %(k)d;
     public static final int TEX_W = %(w)d;
     public static final int TEX_H = %(h)d;
 
@@ -718,9 +729,9 @@ JAVA_ANIM = '''    @Override
                 for (int i = 0; i < 3; i++) {
                     ModelPart shard = p("shard_" + i);
                     float ang = age * 0.06f + i * 2.0944f;
-                    shard.x = Mth.cos(ang) * 4.5f;
-                    shard.z = Mth.sin(ang) * 4.5f;
-                    shard.y = -31f + Mth.sin(age * 0.1f + i) * 1.2f;
+                    shard.x = Mth.cos(ang) * 4.5f * RES;
+                    shard.z = Mth.sin(ang) * 4.5f * RES;
+                    shard.y = (-31f + Mth.sin(age * 0.1f + i) * 1.2f) * RES;
                     shard.yRot = ang;
                 }
             }
@@ -794,7 +805,7 @@ def gen_java():
             if b.vis is not None:
                 lines.append('                p("%s").visible = %s;' % (b.name, 'true' if v in b.vis else 'false'))
         variants.append('            case "%s" -> {\n%s\n            }' % (v, '\n'.join(lines)))
-    head = JAVA_HEAD % {'w': TEX_W, 'h': TEX_H, 'bind': '\n'.join(bind), 'defs': '\n'.join(defs),
+    head = JAVA_HEAD % {'k': K, 'w': TEX_W, 'h': TEX_H, 'bind': '\n'.join(bind), 'defs': '\n'.join(defs),
                         'variants': '\n'.join(variants)}
     anim = JAVA_ANIM
     # защита от опечаток: все имена в p("...") должны быть в таблице

@@ -41,7 +41,7 @@ def pose_for(variant):
         p['hood_tip'] = {'rot': (0.55, 0, 0)}
         for i in range(3):
             ang = i * 2.0944
-            p['shard_%d' % i] = {'pos': (math.cos(ang) * 4.5, -31, math.sin(ang) * 4.5), 'rot': (0, ang, 0)}
+            p['shard_%d' % i] = {'pos': (math.cos(ang) * 9, -62, math.sin(ang) * 9), 'rot': (0, ang, 0)}
     elif variant == 'sentinel':
         p['r_arm'] = {'rot': (-0.18, 0, 0.04)}
         p['spear'] = {'rot': (0.18 - lean, 0, 0)}
@@ -92,7 +92,7 @@ def world_matrices(variant):
     return mats
 
 
-def render(variant, img_tex, yaw_deg=0.0, pitch_deg=0.0, scale=11, size=(560, 720)):
+def render(variant, img_tex, yaw_deg=0.0, pitch_deg=0.0, scale=5.5, size=(560, 720)):
     mats = world_matrices(variant)
     W, H = size
     color = np.zeros((H, W, 3), dtype=float)
@@ -117,7 +117,7 @@ def render(variant, img_tex, yaw_deg=0.0, pitch_deg=0.0, scale=11, size=(560, 72
                 continue
             pts = []
             for c in corners:
-                p = V @ (R @ c + t - np.array([0, 12, 0]))
+                p = V @ (R @ c + t - np.array([0, 24, 0]))
                 pts.append(p)
             u0, v0, fw, fh = rects[face]
             # два треугольника по четырём углам: (c00,c10,c01) и (c10,c11,c01)
