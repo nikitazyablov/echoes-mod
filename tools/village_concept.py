@@ -607,6 +607,382 @@ PLAN_LEGEND = ['Деревня «Окопы» после отстройки', '(
                ' · 10 участков игроков по бокам', ' · поля, амбар, ветряк', ' · внешний частокол, 11 вышек',
                '', 'Участки: 4 построены, 6 свободны', '(флажок = свободный участок)']
 
+# ---------------------------------------------------------------- органичная деревня (v2)
+M2 = 110
+PC = (52, 58)   # центр площади v2
+
+
+def _noise(x, z):
+    return (0.8 * math.sin(x * 0.09 + 0.5) * math.sin(z * 0.08 + 1.0) + 0.5 * math.sin(x * 0.17 + z * 0.11)
+            + 0.3 * math.sin(x * 0.05 - z * 0.13))
+
+
+def _seg_dist(px, pz, ax, az, bx, bz):
+    dx, dz = bx - ax, bz - az
+    t = max(0.0, min(1.0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz or 1)))
+    return math.hypot(px - (ax + t * dx), pz - (az + t * dz))
+
+
+def _poly_dist(px, pz, pts):
+    return min(_seg_dist(px, pz, *pts[i], *pts[i + 1]) for i in range(len(pts) - 1))
+
+
+def _smooth(pts, n=6):
+    """Сглаживание ломаной (Catmull-Rom), чтобы дороги и река были плавными."""
+    out = []
+    P = [pts[0]] + list(pts) + [pts[-1]]
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(n):
+            t = k / n
+            out.append(tuple(0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t ** 3) for j in range(2)))
+    out.append(pts[-1])
+    return out
+
+
+def build_organic():
+    global N, SURF
+    N = M2
+    W.clear()
+    rnd = random.Random(21)
+    H = {}
+    T = {}
+    busy = set()
+    # --- рельеф
+    hills = [(22, 52, 24, 3.0), (50, 20, 20, 3.4), (96, 20, 14, 1.6), (14, 96, 18, 2.0), (98, 92, 12, 1.4)]
+    for x in range(N):
+        for z in range(N):
+            h = 2 + max(0.0, _noise(x, z)) * 0.9
+            for (hx, hz, hr, hh) in hills:
+                d = math.hypot(x - hx, z - hz)
+                if d < hr:
+                    h += hh * 1.6 * (1 - d / hr) ** 1.2
+            H[(x, z)] = max(2, min(9, int(round(h))))
+            T[(x, z)] = 'grass' if rnd.random() > 0.07 else 'dirt'
+    # --- река
+    river = _smooth([(60, -2), (64, 14), (72, 30), (80, 46), (79, 62), (86, 78), (91, 96), (96, 112)], 8)
+    riverc = set()
+    for x in range(N):
+        for z in range(N):
+            d = _poly_dist(x, z, river)
+            if d < 2.8:
+                H[(x, z)] = 0
+                T[(x, z)] = 'sand'
+                riverc.add((x, z))
+            elif d < 4.6:
+                H[(x, z)] = min(H[(x, z)], 2)
+                T[(x, z)] = 'sand' if rnd.random() < 0.6 else T[(x, z)]
+    # --- площадки
+    def pad(x0, z0, w, d, margin=1, level=None, mat=None):
+        cxp, czp = x0 + w // 2, z0 + d // 2
+        lv = level if level is not None else max(2, H[(min(N - 1, cxp), min(N - 1, czp))])
+        for x in range(x0 - margin - 3, x0 + w + margin + 3):
+            for z in range(z0 - margin - 3, z0 + d + margin + 3):
+                if not (0 <= x < N and 0 <= z < N) or (x, z) in riverc:
+                    continue
+                inside = x0 - margin <= x < x0 + w + margin and z0 - margin <= z < z0 + d + margin
+                if inside:
+                    H[(x, z)] = lv
+                    if mat:
+                        T[(x, z)] = mat
+                    busy.add((x, z))
+                else:
+                    H[(x, z)] = max(lv - 1, min(lv + 1, H[(x, z)]))
+        return lv
+
+    def ellipse_pad(cx, cz, rx, rz, level, mat):
+        for x in range(int(cx - rx - 3), int(cx + rx + 4)):
+            for z in range(int(cz - rz - 3), int(cz + rz + 4)):
+                if not (0 <= x < N and 0 <= z < N) or (x, z) in riverc:
+                    continue
+                q = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2
+                if q <= 1:
+                    H[(x, z)] = level
+                    T[(x, z)] = mat(x, z) if callable(mat) else mat
+                    busy.add((x, z))
+                elif q <= 1.5:
+                    H[(x, z)] = max(level - 1, min(level + 1, H[(x, z)]))
+
+    PL = 2
+    ellipse_pad(PC[0], PC[1], 11, 9, PL, lambda x, z: ('stone_d' if 5.6 <= math.hypot((x - PC[0]) / 1.2, z - PC[1]) <= 6.4
+                                                       else ('stone' if rnd.random() < 0.5 else 'cobble')))
+    plots = [(8, 34), (10, 48), (9, 62), (11, 76), (26, 34), (27, 76), (22, 88), (96, 62), (96, 76), (95, 90)]
+    built = {0, 3, 8}
+    buildings = {
+        'archive': (41, 16, 17, 11), 'smithy': (64, 60, 10, 10), 'shop': (40, 68, 10, 8), 'tavern': (62, 72, 12, 9),
+        'bakery': (44, 82, 8, 7), 'builder': (62, 86, 9, 8), 'tower_w': (50, 98, 4, 4), 'tower_e': (62, 98, 4, 4),
+        'h1': (30, 62, 6, 6), 'h2': (32, 76, 7, 6), 'h3': (70, 82, 6, 6), 'h4': (22, 62, 6, 5),
+        'barn': (66, 6, 9, 8), 'mill': (84, 6, 5, 5), 'h5': (72, 44, 6, 6), 'h6': (36, 40, 6, 6),
+    }
+    lv = {}
+    for k, (x0, z0, w, d) in buildings.items():
+        lv[k] = pad(x0, z0, w, d, mat='path' if k.startswith('tower') else None)
+    plot_lv = [pad(x, z, 9, 9, margin=0) for (x, z) in plots]
+    # --- дороги
+    roads = [
+        ([(58, 109), (57, 100), (60, 91), (55, 81), (58, 71), (53, 65)], 3),
+        ([(52, 51), (48, 43), (53, 35), (50, 28)], 3),
+        ([(42, 58), (34, 57), (28, 51), (21, 47), (17, 40)], 2),
+        ([(28, 51), (24, 62), (21, 72), (22, 84)], 2),
+        ([(63, 57), (70, 53), (76, 50)], 2),
+        ([(82, 50), (90, 47), (96, 40)], 2),
+        ([(60, 91), (68, 90), (64, 78)], 2),
+        ([(36, 62), (40, 70)], 2),
+        ([(85, 80), (92, 76), (96, 70)], 2),
+        ([(89, 88), (94, 92)], 2),
+    ]
+    rpts = []
+    for pts, wd in roads:
+        sm = _smooth(pts, 8)
+        rpts += [(p, wd) for p in sm]
+        for (px, pz) in sm:
+            for x in range(int(px - wd), int(px + wd) + 2):
+                for z in range(int(pz - wd), int(pz + wd) + 2):
+                    if (x, z) in riverc or not (0 <= x < N and 0 <= z < N):
+                        continue
+                    if math.hypot(x - px, z - pz) <= wd / 2 + 0.4:
+                        if (x, z) not in busy or T[(x, z)] in ('grass', 'dirt'):
+                            T[(x, z)] = 'path' if rnd.random() < 0.82 else 'cobble'
+                        busy.add((x, z))
+    # --- остатки окопов (дуга с запада)
+    trench = set()
+    for x in range(N):
+        for z in range(N):
+            d = math.hypot(x - PC[0], z - PC[1])
+            ang = math.degrees(math.atan2(z - PC[1], x - PC[0])) % 360
+            if 12.3 <= d <= 14.6 and 140 < ang < 250 and (x, z) not in riverc and T[(x, z)] not in ('path', 'cobble'):
+                trench.add((x, z))
+    for (x, z) in trench:
+        H[(x, z)] = 0
+        T[(x, z)] = 'plank'
+        busy.add((x, z))
+    # --- колонки земли
+    for (x, z), h in H.items():
+        for y in range(h + 1):
+            W[(x, y, z)] = 'dirt'
+        if (x, z) in riverc:
+            W[(x, 1, z)] = 'water'
+            W[(x, 0, z)] = 'sand'
+        else:
+            W[(x, h, z)] = T[(x, z)]
+    # крытые участки окопа
+    for (x, z) in trench:
+        ang = math.degrees(math.atan2(z - PC[1], x - PC[0])) % 360
+        if 165 < ang < 200:
+            W[(x, 2, z)] = 'plank_d'
+            if (x + z) % 4 == 0:
+                put(x, 3, z, 'lantern')
+        elif rnd.random() < 0.5:
+            put(x, 3, z, 'sand')
+    # --- мосты
+    def bridge(x0, x1, z, level=2):
+        for x in range(x0, x1 + 1):
+            for zz in (z - 1, z, z + 1):
+                W[(x, level, zz)] = 'plank'
+            for zz in (z - 1, z + 1):
+                put(x, level + 1, zz, 'fence')
+        for x in (x0, x1):
+            for zz in (z - 1, z + 1):
+                put(x, level + 2, zz, 'lantern')
+    bridge(75, 84, 50)
+    bridge(84, 93, 88)
+
+    # --- постройки
+    def at(k):
+        global SURF
+        SURF = lv[k]
+        return buildings[k]
+
+    def door_toward(x0, z0, w, d, tx, tz):
+        cxh, czh = x0 + w / 2, z0 + d / 2
+        dx, dz = tx - cxh, tz - czh
+        if abs(dx) > abs(dz):
+            return (x0 + w - 1 if dx > 0 else x0, z0 + d // 2)
+        return (x0 + w // 2, z0 + d - 1 if dz > 0 else z0)
+
+    # монумент на площади
+    SURF = PL
+    px, pz = PC
+    fill(px - 1, SURF + 1, pz - 1, px + 1, SURF + 1, pz + 1, 'obsidian')
+    fill(px, SURF + 2, pz, px, SURF + 3, pz, 'obsidian')
+    for y in range(SURF + 4, SURF + 9):
+        put(px, y, pz, 'crystal')
+    for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        put(px + dx, SURF + 5, pz + dz, 'crystal')
+    put(px, SURF + 9, pz, 'crystal')
+    for dx, dz in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        put(px + dx * 2, SURF + 1, pz + dz * 2, 'soul')
+    for (lx, lz) in ((px - 7, pz + 3), (px + 4, pz - 5)):
+        put(lx, SURF + 1, lz, 'fence'); put(lx + 2, SURF + 1, lz, 'fence')
+        put(lx, SURF + 2, lz, 'fence'); put(lx + 2, SURF + 2, lz, 'fence')
+        for i in range(3):
+            put(lx + i, SURF + 3, lz, 'wool_p' if i % 2 == 0 else 'wool_c')
+            put(lx + i, SURF + 3, lz + 1, 'wool_p' if i % 2 == 0 else 'wool_c')
+        put(lx + 1, SURF + 1, lz, 'plank_d')
+    for (bx, bz) in ((px - 8, pz - 2), (px + 8, pz + 2)):
+        for y in range(SURF + 1, SURF + 5):
+            put(bx, y, bz, 'fence')
+        for y in (SURF + 3, SURF + 4):
+            put(bx + 1, y, bz, 'wool_p')
+    # колодец
+    wx, wz = px + 5, pz + 6
+    for dx, dz in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        W[(wx + dx, SURF, wz + dz)] = 'stone'
+    put(wx, SURF + 1, wz, 'stone'); put(wx + 1, SURF + 1, wz, 'stone'); put(wx, SURF + 1, wz + 1, 'stone')
+    put(wx + 1, SURF + 1, wz + 1, 'water')
+    put(wx, SURF + 2, wz, 'fence'); put(wx + 1, SURF + 2, wz + 1, 'fence')
+    fill(wx, SURF + 3, wz, wx + 1, SURF + 3, wz + 1, 'roof_w')
+
+    # архив
+    x0, z0, w, d = at('archive')
+    walls(x0, z0, w, d, SURF + 1, 4, 'stone', door=(x0 + w // 2, z0 + d - 1), win_lit=0.5, rnd=rnd)
+    for x in range(x0 + 1, x0 + w - 1):
+        for z in range(z0 + 1, z0 + d - 1):
+            put(x, SURF + 1, z, 'plank')
+    for x in range(x0, x0 + w):
+        for z in range(z0, z0 + d):
+            if x in (x0, x0 + w - 1) or z in (z0, z0 + d - 1):
+                put(x, SURF + 5, z, 'plank_d')
+    roof(x0, z0, w, d, SURF + 6, 'roof_d', 'x', over=1)
+    for y in range(SURF + 6, SURF + 12):
+        put(x0 + 3, y, z0 + 3, 'stone')
+    put(x0 + 3, SURF + 12, z0 + 3, 'stone_d')
+    fill(x0 + w // 2 - 2, SURF, z0 + d, x0 + w // 2 + 2, SURF, z0 + d + 1, 'stone')
+    for dx in (-3, 3):
+        lamp(x0 + w // 2 + dx, z0 + d + 1)
+    put(x0 + w // 2, SURF + 5, z0 + d - 1, 'soul')
+    # кузница
+    sx0, sz0, sw, sd = at('smithy')
+    for (qx, qz) in ((sx0, sz0), (sx0 + sw - 1, sz0), (sx0, sz0 + sd - 1), (sx0 + sw - 1, sz0 + sd - 1)):
+        for y in range(SURF + 1, SURF + 5):
+            put(qx, y, qz, 'log')
+    for x in range(sx0, sx0 + sw):
+        for z in range(sz0, sz0 + sd):
+            W[(x, SURF, z)] = 'cobble' if (x + z) % 3 else 'stone'
+    for z in range(sz0 + 1, sz0 + sd - 1):
+        for y in range(SURF + 1, SURF + 4):
+            put(sx0 + sw - 1, y, z, 'plank_d')
+    for x in range(sx0 + 1, sx0 + sw - 1):
+        for y in range(SURF + 1, SURF + 4):
+            put(x, y, sz0, 'plank_d')
+    roof(sx0, sz0, sw, sd, SURF + 5, 'roof_w', 'z', over=1)
+    fill(sx0 + 5, SURF + 1, sz0 + 1, sx0 + 8, SURF + 2, sz0 + 2, 'stone')
+    fill(sx0 + 6, SURF + 2, sz0 + 1, sx0 + 7, SURF + 2, sz0 + 2, 'forge')
+    for y in range(SURF + 3, SURF + 12):
+        put(sx0 + 7, y, sz0 + 1, 'stone')
+    put(sx0 + 7, SURF + 12, sz0 + 1, 'stone_d')
+    put(sx0 + 3, SURF + 1, sz0 + 3, 'iron'); put(sx0 + 3, SURF + 2, sz0 + 3, 'iron')
+    fill(sx0 + 1, SURF + 1, sz0 + 6, sx0 + 2, SURF + 1, sz0 + 7, 'coal')
+    fill(sx0 + 5, SURF + 1, sz0 + 6, sx0 + 7, SURF + 1, sz0 + 6, 'water')
+    lamp(sx0 - 1, sz0 + 4)
+    lamp(sx0 - 1, sz0 + 8, 'forge')
+    # лавки и дома
+    shop = [('shop', 'roof_w', 'plank_d', 'e'), ('tavern', 'roof_d', 'stone', 'w'), ('bakery', 'roof_s', 'plank_d', 'e'),
+            ('builder', 'roof_w', 'plank_d', 'w')]
+    for (k, rc, wl, aw) in shop:
+        x0, z0, w, d = at(k)
+        door = (x0 + w - 1, z0 + d // 2) if aw == 'e' else (x0, z0 + d // 2)
+        small_house(x0, z0, w, d, rc, wl, door, awning=aw, rnd=rnd)
+    for (k, rc) in (('h1', 'roof_d'), ('h2', 'roof_s'), ('h3', 'roof_w'), ('h4', 'roof_d'), ('h5', 'roof_s'), ('h6', 'roof_w')):
+        x0, z0, w, d = at(k)
+        small_house(x0, z0, w, d, rc, 'plank_d' if rc != 'roof_s' else 'stone',
+                    door_toward(x0, z0, w, d, PC[0], PC[1]), rnd=rnd)
+    # сторожевые башенки у южного въезда и обрывки частокола
+    for k in ('tower_w', 'tower_e'):
+        x0, z0, w, d = at(k)
+        for (qx, qz) in ((x0, z0), (x0 + w - 1, z0), (x0, z0 + d - 1), (x0 + w - 1, z0 + d - 1)):
+            for y in range(SURF + 1, SURF + 7):
+                put(qx, y, qz, 'log')
+        fill(x0 - 1, SURF + 7, z0 - 1, x0 + w, SURF + 7, z0 + d, 'plank')
+        fill(x0, SURF + 8, z0, x0 + w - 1, SURF + 8, z0 + d - 1, 'roof_s')
+        put(x0 + 1, SURF + 9, z0 + 1, 'roof_s')
+        put(x0 + 1, SURF + 5, z0 - 1, 'lantern')
+    SURF = lv['tower_w']
+    fill(54, SURF + 6, 99, 61, SURF + 6, 99, 'log')
+    for bx in (56, 58):
+        for y in (SURF + 3, SURF + 4, SURF + 5):
+            put(bx, y, 99, 'wool_p')
+    for (x0, x1, z) in ((36, 49, 100), (65, 78, 101), (40, 48, 104), (66, 74, 106)):
+        for x in range(x0, x1):
+            if rnd.random() < 0.8:
+                sl = H[(x, z)]
+                for y in range(sl + 1, sl + 1 + rnd.randint(2, 4)):
+                    put(x, y, z, 'log')
+    # амбар, поля, ветряк
+    x0, z0, w, d = at('barn')
+    small_house(x0, z0, w, d, 'roof_w', 'plank_d', door_toward(x0, z0, w, d, 80, 30), rnd=rnd)
+    for (x, z) in ((x0 + 1, z0 + d), (x0 + 3, z0 + d), (x0 + 5, z0 + d)):
+        put(x, lv['barn'] + 1, z, 'hay')
+    x0, z0, w, d = at('mill')
+    windmill(x0 + 2, z0 + 2)
+    for (fx, fz, rx, rz) in ((90, 24, 14, 9), (92, 42, 9, 7), (72, 22, 5, 4)):
+        for x in range(int(fx - rx), int(fx + rx) + 1):
+            for z in range(int(fz - rz), int(fz + rz) + 1):
+                if (x, z) in riverc or not (0 <= x < N and 0 <= z < N):
+                    continue
+                q = ((x - fx) / rx) ** 2 + ((z - fz) / rz) ** 2
+                if q <= 1 and (x, z) not in busy:
+                    sl = H[(x, z)]
+                    if z % 3 == 0:
+                        W[(x, sl, z)] = 'path'
+                    else:
+                        W[(x, sl, z)] = 'farmland'
+                        if rnd.random() < 0.9:
+                            put(x, sl + 1, z, 'wheat')
+                    busy.add((x, z))
+    # участки игроков
+    for i, (x, z) in enumerate(plots):
+        SURF = plot_lv[i]
+        side = 'e' if x < 50 else 'w'
+        plot(x, z, 9, side, built=i in built, rnd=rnd, rc='roof_d' if i % 2 else 'roof_s')
+    # фонари вдоль дорог
+    for idx in range(0, len(rpts), 7):
+        (px_, pz_), wd = rpts[idx]
+        for sgn in ((1, 0), (-1, 0)):
+            if rnd.random() < 0.5:
+                lx, lz = int(px_ + sgn[0] * (wd / 2 + 1.5)), int(pz_)
+                if (lx, lz) in H and (lx, lz) not in riverc and (lx, H[(lx, lz)] + 1, lz) not in W:
+                    SURF = H[(lx, lz)]
+                    lamp(lx, lz)
+    # деревья
+    occupied = set(busy) | riverc
+    tries = 0
+    count = 0
+    while count < 85 and tries < 4000:
+        tries += 1
+        tx, tz = rnd.randint(1, N - 2), rnd.randint(1, N - 2)
+        d = math.hypot(tx - PC[0], tz - PC[1])
+        dens = 0.25 if d < 30 else (0.7 if d < 42 else 1.0)
+        if rnd.random() > dens or any((tx + a, tz + b) in occupied for a in range(-2, 3) for b in range(-2, 3)):
+            continue
+        if (tx, H[(tx, tz)] + 1, tz) in W:
+            continue
+        SURF = H[(tx, tz)]
+        tree(tx, tz, rnd)
+        for a in range(-1, 2):
+            for b in range(-1, 2):
+                occupied.add((tx + a, tz + b))
+        count += 1
+    # осколки-руины на краю карты
+    for (rx, rz) in ((8, 8), (100, 8), (6, 102)):
+        SURF = H[(rx, rz)]
+        for y in range(SURF + 1, SURF + 3 + rnd.randint(0, 2)):
+            put(rx, y, rz, 'stone')
+        put(rx + 1, SURF + 1, rz, 'crystal')
+
+
+PLAN2_LABELS = [
+    (52, 58, '4 Площадь с осколком'), (49, 22, '1 Архив Старца'), (69, 65, '2 Кузница'),
+    (45, 73, 'Лавка'), (68, 76, 'Таверна'), (48, 85, 'Пекарня'), (66, 90, 'Дом строителя'),
+    (57, 100, '3 Южный въезд'), (14, 55, 'Западные участки'), (96, 68, 'Участки у реки'),
+    (88, 22, 'Поля'), (71, 10, 'Амбар'), (86, 11, 'Ветряк'), (36, 58, 'Старые окопы'), (82, 44, 'Река'),
+]
+PLAN2_LEGEND = ['Деревня «Окопы»: органичная версия', '(план, север сверху)', '',
+                'Холмы и река, улицы вьются по рельефу.', 'Старые окопы остались дугой за площадью.', '',
+                'Участки игроков: 10, 3 застроены,', 'остальные со флажками.', '',
+                'Нет внешнего квадратного частокола:', 'только башенки и обрывки забора у въезда.']
+
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'docs/village'
@@ -616,9 +992,9 @@ if __name__ == '__main__':
     render(0).save(os.path.join(out, 'village_view_se.png'))
     render(1).save(os.path.join(out, 'village_view_sw.png'))
     plan().save(os.path.join(out, 'village_plan.png'))
-    build_big()
-    print('большая деревня, блоков:', len(W))
-    render(0, oyf=0.10, S=8).save(os.path.join(out, 'village_big_view_se.png'))
-    render(1, oyf=0.10, S=8).save(os.path.join(out, 'village_big_view_sw.png'))
-    plan(cell=9, labels=PLAN_LABELS, legend=PLAN_LEGEND).save(os.path.join(out, 'village_big_plan.png'))
+    build_organic()
+    print('органичная деревня, блоков:', len(W))
+    render(0, oyf=0.08, S=7).save(os.path.join(out, 'village_v2_view_se.png'))
+    render(1, oyf=0.08, S=7).save(os.path.join(out, 'village_v2_view_sw.png'))
+    plan(cell=8, labels=PLAN2_LABELS, legend=PLAN2_LEGEND).save(os.path.join(out, 'village_v2_plan.png'))
     print('готово')
