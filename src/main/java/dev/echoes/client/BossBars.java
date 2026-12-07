@@ -19,7 +19,7 @@ import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
  */
 public final class BossBars {
     // жёлоб внутри рамки 256x48 (см. gen_bars.py)
-    private static final int GX = 37, GY = 12, GW = 182, GH = 7;
+    private static final int GX = 37, GY = 11, GW = 182, GH = 5;
 
     private record Style(String tex, float[] marks, int glow, int text, boolean charge, int maxHp,
                          ResourceLocation frame, ResourceLocation fill) {
@@ -46,12 +46,12 @@ public final class BossBars {
         Style st = styleOf(event.getBossEvent().getName());
         if (st == null) return;
         event.setCanceled(true);
-        event.setIncrement(36);
+        event.setIncrement(st.maxHp > 0 ? 46 : 30);
         GuiGraphics g = event.getGuiGraphics();
         Minecraft mc = Minecraft.getInstance();
         int cx = event.getX() + 91;
         int tx = cx - 128;
-        int ty = event.getY() + 7;
+        int ty = event.getY() + 6;
         int x = tx + GX, y = ty + GY;
         long now = System.currentTimeMillis();
         float time = now / 1000.0f;
@@ -102,11 +102,11 @@ public final class BossBars {
         }
 
         // рамка поверх
-        g.blit(st.frame, tx, ty, 0, 0, 256, 48, 256, 48);
+        g.blit(st.frame, tx, ty, 0, 0, 256, 40, 256, 40);
 
         if (st.maxHp > 0) {
             String hp = Math.round(progress * st.maxHp) + " / " + st.maxHp;
-            g.drawCenteredString(mc.font, hp, cx, ty + 22, st.text);
+            g.drawCenteredString(mc.font, hp, cx, ty + 28, st.text);
         } else if (st.charge) {
             g.drawCenteredString(mc.font, Math.round(progress * 100) + "%", cx, y - 1, 0xFFFFFFFF);
         }
