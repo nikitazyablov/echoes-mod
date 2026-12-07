@@ -137,7 +137,7 @@ public class AshenArchitectEntity extends Monster {
             BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
 
     private final ServerBossEvent forgeBar = new ServerBossEvent(
-            Component.literal("Ковка молота: собьют — сорвётся"),
+            Component.translatable("bossbar.echoes.forge"),
             BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.PROGRESS);
     private float forgeDamage;
     private float forgeNeed;
@@ -1125,7 +1125,7 @@ public class AshenArchitectEntity extends Monster {
         collapse = true;
         collapseAge = 0;
         collapseCenter = position();
-        bossBar.setName(Component.literal("Пепельный Архитектор: арена рушится"));
+        bossBar.setName(Component.translatable("entity.echoes.ashen_architect").append(Component.translatable("bossbar.echoes.collapse")));
         for (int i = 0; i < cds.length; i++) cds[i] = Math.min(cds[i], 20 * 3);
         gap = Math.min(gap, 20);
         playSound(SoundEvents.WARDEN_ROAR, 5.0f, 0.5f);

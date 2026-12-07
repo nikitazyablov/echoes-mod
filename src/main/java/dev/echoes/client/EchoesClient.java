@@ -54,6 +54,7 @@ public class EchoesClient {
         NeoForge.EVENT_BUS.addListener(CinematicCamera::tick);
         NeoForge.EVENT_BUS.addListener(ArchitectCamera::tick);
         NeoForge.EVENT_BUS.addListener(ArchitectCamera::camera);
+        NeoForge.EVENT_BUS.addListener(BossBars::onBar);
         dev.echoes.AshenArchitectEntity.stepHook = ArchitectCamera::rumble;
         NeoForge.EVENT_BUS.addListener(CinematicCamera::hideHand);
         bus.addListener((EntityRenderersEvent.AddLayers event) -> {

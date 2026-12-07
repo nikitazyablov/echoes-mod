@@ -31,6 +31,8 @@
   "item.echoes.rift_shard.found": "Ключ тянется к алтарю: X %s, Z %s (около %s блоков)",
   "block.echoes.rift_altar": "Алтарь Разлома",
   "block.echoes.rift_altar.need": "Нужен Ключ Разлома",
+  "bossbar.echoes.forge": "Ковка молота: собьют — сорвётся",
+  "bossbar.echoes.collapse": " — арена рушится",
   "entity.echoes.hanging_load": "Груз на цепи",
   "entity.echoes.ashen_architect": "Пепельный Архитектор",
   "item.echoes.foundry_egg": "Яйцо кузницы",

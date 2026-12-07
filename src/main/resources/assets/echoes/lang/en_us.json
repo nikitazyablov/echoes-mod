@@ -31,6 +31,8 @@
   "item.echoes.rift_shard.found": "The key pulls toward an altar: X %s, Z %s (about %s blocks)",
   "block.echoes.rift_altar": "Rift Altar",
   "block.echoes.rift_altar.need": "A Rift Key is needed",
+  "bossbar.echoes.forge": "Forging the hammer: break it!",
+  "bossbar.echoes.collapse": " - the arena is collapsing",
   "entity.echoes.hanging_load": "Chained Anvil",
   "entity.echoes.ashen_architect": "The Ashen Architect",
   "item.echoes.foundry_egg": "Foundry Egg",
