@@ -10,7 +10,7 @@ import sys
 
 from PIL import Image
 
-TEX_W, TEX_H = 256, 128
+TEX_W, TEX_H = 256, 256
 VARIANTS = ['elder', 'sentinel', 'smith']
 OUT_TEX = 'src/main/resources/assets/echoes/textures/entity'
 OUT_JAVA = 'src/main/java/dev/echoes/client/NpcModel.java'
@@ -168,6 +168,83 @@ box('hammer_core', 'hammer', (10, 2, 2), (-5, -8, -1), deform=0.3, vis=[M], pain
 box('tongs', 'body', (1, 8, 1), (-0.5, 0, -0.5), (-4.8, 9, -1), (0, 0, 0.1), vis=[M], paint=('metal', 'steel'))
 box('pad_r', 'r_arm', (5, 3, 5), (-3.5, -3.2, -2.5), deform=0.2, vis=[M], paint=('leather', 'leather'))
 box('pad_l', 'l_arm', (5, 3, 5), (-1.5, -3.2, -2.5), deform=0.2, vis=[M], paint=('leather', 'leather'))
+
+# =============== второй проход: объём и мелкие детали ===============
+# --- лицо (у всех)
+box('nose', 'head', (2, 2, 1), (-1, -3.4, -5.0), vis=[E, S], paint=('skin', 'skin'))
+box('nose_big', 'head', (3, 3, 2), (-1.5, -4, -5.6), vis=[M], paint=('skin', 'skin'))
+box('brow', 'head', (6, 1, 1), (-3, -4.9, -4.8), paint={E: ('hair', 'hair'), S: ('skin', 'skin'), M: ('hair', 'hair')})
+box('ear_l', 'head', (1, 2, 2), (4, -4.5, -1), vis=[M], paint=('skin', 'skin'))
+box('ear_r', 'head', (1, 2, 2), (-5, -4.5, -1), vis=[M], paint=('skin', 'skin'))
+
+# --- Старец
+box('robe_hem', 'robe', (11, 3, 7), (-5.5, 9, -3.5), vis=[E], paint=('cloth', 'robe'))
+box('sash_tail', 'body', (2, 10, 1), (-1, 0, -0.5), (2.6, 11, -2.8), vis=[E], paint=('cloth', 'mantle'))
+box('hair_l', 'head', (1, 6, 1), (3.4, -4, -4.8), vis=[E], paint=('hair', 'hair'))
+box('hair_r', 'head', (1, 6, 1), (-4.4, -4, -4.8), vis=[E], paint=('hair', 'hair'))
+box('hump', 'body', (8, 4, 2), (-4, -1, 2), deform=0.3, vis=[E], paint=('cloth', 'mantle'))
+box('pendant_frame', 'body', (4, 5, 1), (-2, 2, -3.0), vis=[E], paint=('bone', 'trim'))
+box('pendant_gem', 'body', (2, 3, 1), (-1, 3, -3.4), vis=[E], paint=('gem', 'gem'))
+for _i in range(5):
+    box('bead_%d' % _i, 'body', (1, 2, 1), (0, 0, 0), (-3.2 + _i * 1.6, 10.8 + (_i % 2) * 0.6, -2.9), vis=[E],
+        paint=('bone', 'trim') if _i % 2 == 0 else ('gem', 'gem'))
+box('staff_ring_a', 'staff', (3, 1, 3), (-1.5, -8, -1.5), vis=[E], paint=('bone', 'trim'))
+box('staff_ring_b', 'staff', (3, 1, 3), (-1.5, 2, -1.5), vis=[E], paint=('bone', 'trim'))
+box('prong_f', 'staff', (1, 5, 1), (-0.5, -28, -2.6), rot=(-0.25, 0, 0), vis=[E], paint=('bone', 'trim'))
+box('prong_b', 'staff', (1, 5, 1), (-0.5, -28, 1.6), rot=(0.25, 0, 0), vis=[E], paint=('bone', 'trim'))
+box('staff_tassel', 'staff', (1, 6, 1), (0, 0, -0.5), (1.4, -8, 0), vis=[E], paint=('cloth', 'mantle'))
+for _i in range(3):
+    box('shard_%d' % _i, 'staff', (2, 3, 2), (-1, -1.5, -1), (4.5, -31, 0), vis=[E], paint=('gem', 'gem'))
+box('satchel_flap', 'satchel', (3, 2, 5), (0, -0.5, -2.5), deform=0.15, vis=[E], paint=('leather', 'leather'))
+
+# --- Часовой
+box('horn_l', 'head', (1, 5, 1), (-0.5, -5, -0.5), (4.6, -8.5, 0), (0, 0, -0.7), vis=[S], paint=('bone', 'bone'))
+box('horn_r', 'head', (1, 5, 1), (-0.5, -5, -0.5), (-4.6, -8.5, 0), (0, 0, 0.7), vis=[S], paint=('bone', 'bone'))
+box('horn_tip_l', 'horn_l', (1, 3, 1), (-0.5, -3, -0.5), (0, -5, 0), (0, 0, -0.45), vis=[S], paint=('bone', 'bone'))
+box('horn_tip_r', 'horn_r', (1, 3, 1), (-0.5, -3, -0.5), (0, -5, 0), (0, 0, 0.45), vis=[S], paint=('bone', 'bone'))
+box('gorget', 'body', (10, 2, 6), (-5, -1.6, -3), deform=0.1, vis=[S], paint=('metal', 'steel'))
+box('face_guard', 'head', (6, 2, 1), (-3, -2, -4.9), vis=[S], paint=('metal', 'steel'))
+box('r_pauldron_2', 'r_arm', (6, 2, 6), (-4.2, -0.9, -3), deform=0.1, vis=[S], paint=('metal', 'steel'))
+box('l_pauldron_2', 'l_arm', (6, 2, 6), (-1.8, -0.9, -3), deform=0.1, vis=[S], paint=('metal', 'steel'))
+for _i, _y in enumerate((3, 5, 7)):
+    box('rib_%d' % _i, 'body', (6, 1, 1), (-3, _y, -2.85), vis=[S], paint=('metal', 'steel'))
+box('tasset_r', 'r_leg', (5, 5, 1), (-2.5, -1, -2.6), deform=0.1, vis=[S], paint=('metal', 'steel'))
+box('tasset_l', 'l_leg', (5, 5, 1), (-2.5, -1, -2.6), deform=0.1, vis=[S], paint=('metal', 'steel'))
+box('knee_r', 'r_leg', (3, 3, 2), (-1.5, 6.5, -3.2), deform=0.1, vis=[S], paint=('metal', 'steel'))
+box('knee_l', 'l_leg', (3, 3, 2), (-1.5, 6.5, -3.2), deform=0.1, vis=[S], paint=('metal', 'steel'))
+box('knee_spike_r', 'r_leg', (1, 2, 1), (-0.5, 7, -4.4), vis=[S], paint=('metal', 'steel'))
+box('knee_spike_l', 'l_leg', (1, 2, 1), (-0.5, 7, -4.4), vis=[S], paint=('metal', 'steel'))
+box('bandolier', 'body', (2, 11, 1), (-1, -5.5, -0.5), (0, 5, -2.75), (0, 0, 0.65), vis=[S], paint=('leather', 'leather'))
+box('pouch_a', 'body', (3, 3, 2), (-1.5, 0, -1), (-3, 10.5, -3.1), vis=[S], paint=('leather', 'leather'))
+box('pouch_b', 'body', (3, 3, 2), (-1.5, 0, -1), (3, 10.5, -3.1), vis=[S], paint=('leather', 'leather'))
+box('banner', 'spear', (5, 7, 1), (0, 0, -0.5), (0.5, -24, 0), vis=[S], paint=('cloth', 'rune'))
+box('rim_t', 'shield', (2, 1, 10), (0, -6.6, -5), deform=0.1, vis=[S], paint=('metal', 'rune'))
+box('rim_b', 'shield', (2, 1, 10), (0, 5.6, -5), deform=0.1, vis=[S], paint=('metal', 'rune'))
+box('rim_f', 'shield', (2, 12, 1), (0, -6, -5.6), deform=0.1, vis=[S], paint=('metal', 'rune'))
+box('rim_k', 'shield', (2, 12, 1), (0, -6, 4.6), deform=0.1, vis=[S], paint=('metal', 'rune'))
+box('shield_gem', 'shield', (1, 3, 3), (3.5, -1.5, -1.5), vis=[S], paint=('gem', 'gem'))
+
+# --- Кузнец
+box('ponytail_a', 'head', (2, 4, 2), (-1, 0, 0), (0, -6, 4), (0.25, 0, 0), vis=[M], paint=('hair', 'hair'))
+box('ponytail_b', 'ponytail_a', (2, 4, 2), (-1, 0, 0), (0, 4, 0.3), (0.2, 0, 0), vis=[M], paint=('hair', 'hair'))
+box('beard_m', 'head', (6, 3, 2), (-3, -1.5, -4.9), vis=[M], paint=('hair', 'hair'))
+box('braid_l', 'head', (2, 6, 1), (-1, 0, -0.5), (1.8, 1.2, -4.6), vis=[M], paint=('hair', 'hair'))
+box('braid_r', 'head', (2, 6, 1), (-1, 0, -0.5), (-1.8, 1.2, -4.6), vis=[M], paint=('hair', 'hair'))
+box('braid_ring_l', 'braid_l', (2, 1, 1), (-1, 5, -0.5), deform=0.2, vis=[M], paint=('metal', 'steel'))
+box('braid_ring_r', 'braid_r', (2, 1, 1), (-1, 5, -0.5), deform=0.2, vis=[M], paint=('metal', 'steel'))
+box('l_plate', 'l_arm', (6, 5, 6), (-2, -4.4, -3), deform=0.2, vis=[M], paint=('metal', 'steel'))
+box('l_plate_spike', 'l_arm', (1, 2, 1), (0.5, -6.8, -0.5), vis=[M], paint=('metal', 'steel'))
+box('pocket', 'apron', (3, 3, 1), (-1.5, 6, -1.1), vis=[M], paint=('leather', 'leather'))
+box('mini_hammer_h', 'body', (1, 5, 1), (-0.5, 0, -0.5), (4.8, 9, -2.2), (0, 0, -0.12), vis=[M], paint=('wood', 'wood'))
+box('mini_hammer_head', 'mini_hammer_h', (3, 2, 2), (-1.5, -1.5, -1), vis=[M], paint=('metal', 'steel'))
+box('ember', 'body', (2, 2, 1), (-1, 2.4, -3.1), vis=[M], paint=('fire', 'fire'))
+box('hammer_spike', 'hammer', (2, 3, 2), (-1, -13, -1), vis=[M], paint=('metal', 'steel'))
+box('hammer_ring', 'hammer', (3, 1, 3), (-1.5, 1, -1.5), deform=0.1, vis=[M], paint=('metal', 'steel'))
+box('head_band_l', 'hammer', (1, 6, 6), (5.2, -10, -3), deform=0.15, vis=[M], paint=('metal', 'steel'))
+box('head_band_r', 'hammer', (1, 6, 6), (-6.2, -10, -3), deform=0.15, vis=[M], paint=('metal', 'steel'))
+box('goggle_strap', 'head', (8, 1, 8), (-4, -6, -4), deform=0.35, vis=[M], paint=('leather', 'leather'))
+
+PAL['sentinel']['bone'] = ((214, 202, 170), (160, 148, 120), (240, 230, 204))
 
 NAMES = {b.name for b in B}
 BY = {b.name: b for b in B}
@@ -492,6 +569,11 @@ def paint_glow(variant):
 
     if variant == E:
         whole('staff_gem', pal['gem'][2])
+        whole('pendant_gem', pal['gem'][2])
+        for i in range(3):
+            whole('shard_%d' % i, pal['gem'][0])
+        for i in (1, 3):
+            whole('bead_%d' % i, pal['gem'][0])
         dots('head', 'front', [(2, 4), (5, 4)], pal['gem'][2])
         dots('body_wear', 'front', [(3, 2), (4, 2), (3, 3), (4, 3)], pal['gem'][2])
     elif variant == S:
@@ -500,8 +582,10 @@ def paint_glow(variant):
             dots('shield', face, [(4, 2), (5, 2), (3, 3), (6, 3), (4, 5), (5, 5), (4, 7), (5, 7), (3, 9), (6, 9)],
                  pal['gem'][0])
         whole('shield_boss', pal['gem'][0])
+        whole('shield_gem', pal['gem'][2])
     else:
         whole('hammer_core', pal['fire'][2])
+        whole('ember', pal['fire'][2])
         whole('lens_l', pal['fire'][0])
         whole('lens_r', pal['fire'][0])
         rect = face_rects(BY['hammer_head'])['right']
@@ -625,6 +709,20 @@ JAVA_ANIM = '''    @Override
                 p("cape").xRot = 0.06f + swing * 0.7f + breathe * 0.02f;
                 p("robe").xRot = Mth.cos(walk) * 0.12f * swing;
                 p("hood_tip").xRot = 0.55f + Mth.sin(age * 0.04f) * 0.04f;
+                p("sash_tail").xRot = 0.1f + swing * 0.6f + Mth.sin(age * 0.05f) * 0.04f;
+                p("staff_tassel").zRot = Mth.sin(age * 0.09f) * 0.22f;
+                p("staff_tassel").xRot = Mth.sin(age * 0.07f + 1.0f) * 0.15f;
+                for (int i = 0; i < 5; i++) {
+                    p("bead_" + i).xRot = swing * 0.5f + Mth.sin(age * 0.06f + i) * 0.05f;
+                }
+                for (int i = 0; i < 3; i++) {
+                    ModelPart shard = p("shard_" + i);
+                    float ang = age * 0.06f + i * 2.0944f;
+                    shard.x = Mth.cos(ang) * 4.5f;
+                    shard.z = Mth.sin(ang) * 4.5f;
+                    shard.y = -31f + Mth.sin(age * 0.1f + i) * 1.2f;
+                    shard.yRot = ang;
+                }
             }
             case "sentinel" -> {
                 ra.xRot = -0.18f + arms * 0.3f;
@@ -632,6 +730,10 @@ JAVA_ANIM = '''    @Override
                 la.xRot = -0.55f;
                 la.zRot = -0.05f;
                 p("tabard").xRot = swing * 0.5f + Mth.sin(age * 0.04f) * 0.02f;
+                p("banner").yRot = Mth.sin(age * 0.08f) * 0.25f + swing * 0.4f;
+                p("banner").zRot = Mth.sin(age * 0.06f + 1.0f) * 0.08f;
+                p("pouch_a").xRot = swing * 0.3f + Mth.sin(age * 0.05f) * 0.02f;
+                p("pouch_b").xRot = swing * 0.3f + Mth.sin(age * 0.05f + 1.0f) * 0.02f;
                 if (talk) {
                     ra.zRot = 0.2f + Mth.sin(age * 0.3f) * 0.05f;
                 }
@@ -656,6 +758,11 @@ JAVA_ANIM = '''    @Override
                     la.zRot = -0.2f;
                 }
                 p("apron").xRot = swing * 0.4f + breathe * 0.01f;
+                p("ponytail_a").xRot = 0.25f + swing * 0.5f + Mth.sin(age * 0.06f) * 0.05f;
+                p("ponytail_b").xRot = 0.2f + swing * 0.3f + Mth.sin(age * 0.07f + 1.0f) * 0.06f;
+                p("braid_l").xRot = Mth.sin(age * 0.05f) * 0.04f + swing * 0.3f;
+                p("braid_r").xRot = Mth.sin(age * 0.05f + 1.5f) * 0.04f + swing * 0.3f;
+                p("mini_hammer_h").xRot = swing * 0.3f;
             }
             default -> { }
         }
