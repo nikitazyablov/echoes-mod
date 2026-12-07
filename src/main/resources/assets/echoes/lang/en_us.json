@@ -40,5 +40,9 @@
   "entity.echoes.smith": "The Smith",
   "item.echoes.smith_spawn_egg": "Smith Spawn Egg",
   "key.echoes.journal": "Quest Journal",
-  "key.categories.echoes": "Echoes"
+  "key.categories.echoes": "Echoes",
+  "bossbar.echoes.forge": "Forging the hammer: break it!",
+  "bossbar.echoes.collapse": " - the arena is collapsing",
+  "entity.echoes.hanging_load": "Chained Anvil",
+  "item.echoes.foundry_egg": "Foundry Egg"
 }

@@ -1,0 +1,218 @@
+package dev.echoes.world;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * Руины кузни над лавовым озером: платформа диаметром ~52 блока, вокруг неё яма с лавой, четыре моста,
+ * восемь обломанных колонн с балками и цепями, разломы в полу и основание для печи призыва в центре.
+ */
+public final class FoundryArena {
+    public static final int PLATFORM_R = 26;
+    public static final int PIT_R = 34;
+    private static final int DEPTH = 9;
+    private static final int CLEAR_H = 30;
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
+
+    private FoundryArena() {
+    }
+
+    /** floor: блок, в который ткнули яйцом; его верх станет верхом платформы, центр арены над ним */
+    public static void build(ServerLevel level, BlockPos floor) {
+        RandomSource random = RandomSource.create(floor.asLong());
+        int cx = floor.getX(), cz = floor.getZ(), fy = floor.getY();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        // 1. расчистка и яма с лавой
+        for (int dx = -PIT_R; dx <= PIT_R; dx++) {
+            for (int dz = -PIT_R; dz <= PIT_R; dz++) {
+                double r = Math.sqrt(dx * dx + dz * dz);
+                if (r > PIT_R) continue;
+                for (int y = fy - DEPTH; y <= fy + CLEAR_H; y++) {
+                    BlockState state;
+                    if (y == fy - DEPTH) state = Blocks.BASALT.defaultBlockState();
+                    else if (r > PIT_R - 2 && y <= fy) state = rim(random, y == fy);
+                    else if (y < fy - 4) state = Blocks.LAVA.defaultBlockState();
+                    else state = Blocks.AIR.defaultBlockState();
+                    set(level, pos.set(cx + dx, y, cz + dz), state);
+                }
+            }
+        }
+
+        // 2. платформа: три слоя, поверх узор, в центре диск основания
+        for (int dx = -PLATFORM_R; dx <= PLATFORM_R; dx++) {
+            for (int dz = -PLATFORM_R; dz <= PLATFORM_R; dz++) {
+                double r = Math.sqrt(dx * dx + dz * dz);
+                if (r > PLATFORM_R) continue;
+                set(level, pos.set(cx + dx, fy - 2, cz + dz), Blocks.BLACKSTONE.defaultBlockState());
+                set(level, pos.set(cx + dx, fy - 1, cz + dz), Blocks.BLACKSTONE.defaultBlockState());
+                set(level, pos.set(cx + dx, fy, cz + dz), floorBlock(random, dx, dz, r));
+            }
+        }
+
+        // 3. разломы: провалы до лавы, но не на мостах и не в центре
+        for (int i = 0; i < 16; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            if (nearAxis(angle, 0.3)) continue;
+            double dist = 9 + random.nextDouble() * 15;
+            double radius = 1.5 + random.nextDouble() * 2.2;
+            int hx = (int) Math.round(Math.cos(angle) * dist);
+            int hz = (int) Math.round(Math.sin(angle) * dist);
+            int reach = (int) Math.ceil(radius);
+            for (int dx = -reach; dx <= reach; dx++) {
+                for (int dz = -reach; dz <= reach; dz++) {
+                    double d = Math.sqrt(dx * dx + dz * dz);
+                    if (d > radius) continue;
+                    int x = hx + dx, z = hz + dz;
+                    double r = Math.sqrt(x * x + z * z);
+                    if (r > PLATFORM_R - 1 || r < 7) continue;
+                    for (int y = fy - 2; y <= fy; y++) set(level, pos.set(cx + x, y, cz + z), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+
+        // 4. мосты по сторонам света
+        for (int dir = 0; dir < 4; dir++) {
+            int sx = new int[]{1, 0, -1, 0}[dir];
+            int sz = new int[]{0, 1, 0, -1}[dir];
+            for (int along = PLATFORM_R - 1; along <= PIT_R + 1; along++) {
+                for (int across = -2; across <= 2; across++) {
+                    int x = cx + sx * along - sz * across;
+                    int z = cz + sz * along + sx * across;
+                    boolean edge = Math.abs(across) == 2;
+                    set(level, pos.set(x, fy - 1, z), Blocks.BLACKSTONE.defaultBlockState());
+                    set(level, pos.set(x, fy - 2, z), Blocks.BLACKSTONE.defaultBlockState());
+                    set(level, pos.set(x, fy, z), random.nextInt(5) == 0
+                            ? Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS.defaultBlockState()
+                            : Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+                    if (edge && along % 2 == 0 && random.nextInt(6) != 0) {
+                        set(level, pos.set(x, fy + 1, z), Blocks.POLISHED_BLACKSTONE_BRICK_WALL.defaultBlockState());
+                    }
+                }
+            }
+        }
+
+        // 5. низкие обломки стены по краю платформы
+        double angle = 0;
+        while (angle < 360) {
+            int length = 4 + random.nextInt(7);
+            int height = 2 + random.nextInt(2);
+            double span = Math.toDegrees(length / (double) PLATFORM_R);
+            double mid = angle + span / 2;
+            if (!nearAxis(Math.toRadians(mid), 0.32)) {
+                for (double a = angle; a < angle + span; a += 1.2) {
+                    int x = (int) Math.round(Math.cos(Math.toRadians(a)) * (PLATFORM_R - 1));
+                    int z = (int) Math.round(Math.sin(Math.toRadians(a)) * (PLATFORM_R - 1));
+                    int h = height - (random.nextInt(4) == 0 ? 1 : 0);
+                    for (int y = 1; y <= h; y++) {
+                        set(level, pos.set(cx + x, fy + y, cz + z), Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+                    }
+                }
+            }
+            angle += span + 14 + random.nextInt(20);
+        }
+
+        // 6. колонны с балками и цепями
+        int[] heights = new int[8];
+        for (int k = 0; k < 8; k++) {
+            double a = Math.toRadians(k * 45 + 22.5);
+            int x = (int) Math.round(Math.cos(a) * 19);
+            int z = (int) Math.round(Math.sin(a) * 19);
+            heights[k] = 11 + random.nextInt(8);
+            column(level, random, cx + x, fy, cz + z, heights[k]);
+        }
+        for (int k = 0; k < 8; k++) {
+            int next = (k + 1) % 8;
+            if (heights[k] < 12 || heights[next] < 12 || random.nextInt(4) == 0) continue;
+            double a1 = Math.toRadians(k * 45 + 22.5);
+            double a2 = Math.toRadians(next * 45 + 22.5);
+            int x1 = (int) Math.round(Math.cos(a1) * 19), z1 = (int) Math.round(Math.sin(a1) * 19);
+            int x2 = (int) Math.round(Math.cos(a2) * 19), z2 = (int) Math.round(Math.sin(a2) * 19);
+            int beamY = fy + Math.min(heights[k], heights[next]) - 2;
+            int steps = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1));
+            for (int s = 0; s <= steps; s++) {
+                int x = cx + x1 + Math.round((x2 - x1) * s / (float) steps);
+                int z = cz + z1 + Math.round((z2 - z1) * s / (float) steps);
+                if (random.nextInt(7) == 0 && s > 2 && s < steps - 2) continue;
+                set(level, pos.set(x, beamY, z), Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+                if (s % 4 == 2 && random.nextBoolean()) {
+                    int len = 3 + random.nextInt(4);
+                    for (int c = 1; c <= len; c++) set(level, pos.set(x, beamY - c, z), Blocks.CHAIN.defaultBlockState());
+                    set(level, pos.set(x, beamY - len - 1, z), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+                }
+            }
+        }
+
+        // 7. основание под печь призыва: метка в центре и резные камни по углам
+        set(level, pos.set(cx, fy, cz), Blocks.CRYING_OBSIDIAN.defaultBlockState());
+        for (int sx = -2; sx <= 2; sx += 4) {
+            for (int sz = -2; sz <= 2; sz += 4) {
+                set(level, pos.set(cx + sx, fy, cz + sz), Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState());
+            }
+        }
+    }
+
+    /** это центральная метка арены: рядом на расстоянии 2 по диагонали стоят резные камни */
+    public static boolean isMarker(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN)
+                && level.getBlockState(pos.offset(2, 0, 2)).is(Blocks.CHISELED_POLISHED_BLACKSTONE)
+                && level.getBlockState(pos.offset(-2, 0, -2)).is(Blocks.CHISELED_POLISHED_BLACKSTONE);
+    }
+
+    private static void column(ServerLevel level, RandomSource random, int x, int fy, int z, int height) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = 1; y <= height; y++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    boolean corner = dx != 0 && dz != 0;
+                    boolean top = y > height - 2;
+                    if (top && random.nextInt(5) < 2) continue;
+                    BlockState state;
+                    if (y % 6 == 0) state = Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
+                    else if (!corner && !(dx == 0 && dz == 0) && y % 6 == 3) state = Blocks.SHROOMLIGHT.defaultBlockState();
+                    else if (random.nextInt(8) == 0) state = Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+                    else state = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+                    set(level, pos.set(x + dx, fy + y, z + dz), state);
+                }
+            }
+        }
+    }
+
+    private static BlockState rim(RandomSource random, boolean top) {
+        if (top) return Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        return random.nextInt(6) == 0 ? Blocks.MAGMA_BLOCK.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState();
+    }
+
+    private static BlockState floorBlock(RandomSource random, int dx, int dz, double r) {
+        if (r <= 1.6) return Blocks.POLISHED_BASALT.defaultBlockState();
+        if (r <= 3.6) return Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+        if (r >= 13.5 && r <= 15) return Blocks.POLISHED_BASALT.defaultBlockState();
+        if (r >= 24.5) return random.nextInt(7) == 0 ? Blocks.GILDED_BLACKSTONE.defaultBlockState() : Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+        // восемь лучей из резного камня от центра к краю
+        double angle = Math.atan2(dz, dx);
+        double spoke = Math.abs(((Math.toDegrees(angle) % 45) + 45) % 45);
+        if (r > 4.5 && (spoke < 1.4 || spoke > 43.6) && r < 24) return Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
+        float roll = random.nextFloat();
+        if (roll < 0.58f) return Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        if (roll < 0.82f) return Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        if (roll < 0.93f) return Blocks.BLACKSTONE.defaultBlockState();
+        if (roll < 0.97f) return Blocks.BASALT.defaultBlockState();
+        return Blocks.MAGMA_BLOCK.defaultBlockState();
+    }
+
+    /** угол близок к одной из четырёх осей (там мосты) */
+    private static boolean nearAxis(double angle, double tolerance) {
+        double quarter = Math.PI / 2;
+        double d = Math.abs(((angle % quarter) + quarter) % quarter);
+        return d < tolerance || d > quarter - tolerance;
+    }
+
+    private static void set(ServerLevel level, BlockPos pos, BlockState state) {
+        level.setBlock(pos, state, FLAGS);
+    }
+}

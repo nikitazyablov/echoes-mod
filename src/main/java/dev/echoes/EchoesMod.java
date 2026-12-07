@@ -47,6 +47,7 @@ public class EchoesMod {
     public static EntityType<SentinelEntity> SENTINEL;
     public static EntityType<SmithEntity> SMITH;
     public static EntityType<EchoPlatform> PLATFORM;
+    public static EntityType<HangingLoad> HANGING_LOAD;
     public static SimpleParticleType SPARK, FLAME, RUNE, SHARD_BIT, MARK;
     public static Block ALTAR;
     public static StructureType<EchoArenaStructure> ARENA_TYPE;
@@ -102,6 +103,9 @@ public class EchoesMod {
         ENTITIES.register("echo_orb", () -> ORB = EntityType.Builder
                 .<EchoOrb>of(EchoOrb::new, MobCategory.MISC)
                 .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(20).noSave().build("echo_orb"));
+        ENTITIES.register("hanging_load", () -> HANGING_LOAD = EntityType.Builder
+                .<HangingLoad>of(HangingLoad::new, MobCategory.MISC)
+                .sized(1.4f, 2.0f).clientTrackingRange(10).updateInterval(1).fireImmune().noSave().build("hanging_load"));
         ENTITIES.register("echo_platform", () -> PLATFORM = EntityType.Builder
                 .<EchoPlatform>of(EchoPlatform::new, MobCategory.MISC)
                 .sized(1.0f, 1.0f).clientTrackingRange(10).updateInterval(20).fireImmune().build("echo_platform"));
@@ -144,6 +148,8 @@ public class EchoesMod {
             () -> new DeferredSpawnEggItem(SENTINEL_HOLDER, 0x4a4a62, 0xa060d8, new Item.Properties()));
     private static final Supplier<Item> SMITH_EGG = ITEMS.register("smith_spawn_egg",
             () -> new DeferredSpawnEggItem(SMITH_HOLDER, 0x6a4830, 0xff8e2c, new Item.Properties()));
+    private static final Supplier<Item> FOUNDRY_EGG = ITEMS.register("foundry_egg",
+            () -> new FoundryEggItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
     private static final Supplier<Item> HEART = ITEMS.register("echo_heart",
             () -> new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
     private static final Supplier<Item> CRYSTAL = ITEMS.register("rift_crystal",
@@ -171,6 +177,7 @@ public class EchoesMod {
         dev.echoes.dialogue.DialogueManager.init();
         NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onMount);
+        NeoForge.EVENT_BUS.addListener(ForgeSummon::onUse);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onLogout);
     }
 
@@ -187,6 +194,7 @@ public class EchoesMod {
             event.accept(ELDER_EGG.get());
             event.accept(SENTINEL_EGG.get());
             event.accept(SMITH_EGG.get());
+            event.accept(FOUNDRY_EGG.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SWORD.get());
             event.accept(CUIRASS_HOLDER.get());
