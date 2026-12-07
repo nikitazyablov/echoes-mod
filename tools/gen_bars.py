@@ -104,20 +104,6 @@ def ornament(st, s):
 
 def center(st):
     l = lay(); d = ImageDraw.Draw(l)
-    # подвесная решётка
-    d.rectangle((96, 26, 159, 37), fill=c(st['K']))
-    d.rectangle((97, 27, 158, 36), fill=c(st['body']))
-    d.rectangle((97, 27, 158, 27), fill=c(st['rimlt']))
-    d.rectangle((97, 36, 158, 36), fill=c(st['rimdk']))
-    for x in range(103, 154, 10):
-        d.rectangle((x, 29, x + 6, 34), fill=c(st['grate']))
-        d.rectangle((x + 1, 30, x + 5, 33), fill=c(st['ember']))
-        d.point((x + 1, 30), fill=c(st['rimlt']))
-    for x in range(102, 156, 10):
-        d.rectangle((x - 1, 28, x - 1, 35), fill=c(st['rim']))
-    for x in (95, 160):
-        d.rectangle((x, 24, x + 1, 38), fill=c(st['rim']))
-        d.point((x, 24), fill=c(st['rimlt']))
     # завитки
     for s in (-1, 1):
         for i in range(8):
