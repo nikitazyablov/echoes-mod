@@ -124,6 +124,8 @@ public class EchoesMod {
             () -> new DeferredSpawnEggItem(ECHO_HOLDER, 0x1a0f2e, 0xd04cff, new Item.Properties()));
     private static final Supplier<Item> ARCHITECT_EGG = ITEMS.register("ashen_architect_spawn_egg",
             () -> new DeferredSpawnEggItem(ARCHITECT_HOLDER, 0x2a2528, 0xff8a20, new Item.Properties()));
+    private static final Supplier<Item> FOUNDRY_EGG = ITEMS.register("foundry_egg",
+            () -> new FoundryEggItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
     private static final Supplier<Item> HEART = ITEMS.register("echo_heart",
             () -> new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
     private static final Supplier<Item> CRYSTAL = ITEMS.register("rift_crystal",
@@ -145,6 +147,7 @@ public class EchoesMod {
         EchoSwordItem.register();
         NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onMount);
+        NeoForge.EVENT_BUS.addListener(ForgeSummon::onUse);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onLogout);
     }
 
@@ -158,6 +161,7 @@ public class EchoesMod {
             event.accept(ALTAR_ITEM.get());
             event.accept(EGG.get());
             event.accept(ARCHITECT_EGG.get());
+            event.accept(FOUNDRY_EGG.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SWORD.get());
             event.accept(CUIRASS_HOLDER.get());

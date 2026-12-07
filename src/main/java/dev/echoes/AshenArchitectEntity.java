@@ -826,6 +826,11 @@ public class AshenArchitectEntity extends Monster {
 
     // ---------- рёв и фазы ----------
 
+    /** выходит из печи: сначала рёв, пока он неуязвим */
+    public void emerge() {
+        startRoar(1);
+    }
+
     private void startRoar(int newPhase) {
         swingTicks = 0;
         release();
