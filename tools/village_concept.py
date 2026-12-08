@@ -722,7 +722,7 @@ def build_organic():
         'archive': (41, 16, 17, 11), 'smithy': (64, 60, 10, 10), 'shop': (40, 68, 10, 8), 'tavern': (62, 72, 12, 9),
         'bakery': (44, 82, 8, 7), 'builder': (62, 86, 15, 8), 'tower_w': (50, 98, 4, 4), 'tower_e': (62, 98, 4, 4),
         'h1': (30, 62, 6, 6), 'h2': (32, 76, 7, 6), 'h4': (22, 62, 6, 5),
-        'barn': (66, 6, 9, 8), 'mill': (84, 6, 5, 5), 'h5': (72, 44, 6, 6), 'h6': (36, 40, 6, 6),
+        'barn': (66, 6, 9, 8), 'mill': (84, 6, 5, 5), 'fisher': (70, 38, 7, 7), 'chapel': (22, 20, 9, 12), 'woodc': (26, 6, 9, 8), 'mason': (32, 90, 9, 8), 'h6': (36, 40, 6, 6),
     }
     lv = {}
     for k, (x0, z0, w, d) in buildings.items():
@@ -868,12 +868,20 @@ def build_organic():
             bakery_decor(x0, z0, w, d, fc, rnd)
         elif k == 'builder':
             builder_site(x0, z0, w, d, x0 + 10, z0, 5, 8, rnd)
-    homes = [('h1', 'terra', 'plaster_w', 1, 'x'), ('h2', 'slate_p', 'plaster_b', 2, 'z'), ('h4', 'terra', 'plaster_y', 1, 'x'), ('h5', 'slate_p', 'plaster_w', 1, 'x'), ('h6', 'roof_w', 'plaster_b', 2, 'x')]
+    homes = [('h1', 'terra', 'plaster_w', 1, 'x'), ('h2', 'slate_p', 'plaster_b', 2, 'z'), ('h4', 'terra', 'plaster_y', 1, 'x'), ('h6', 'roof_w', 'plaster_b', 2, 'x')]
     for (k, rc, wl, fl_, rg) in homes:
         x0, z0, w, d = at(k)
         fc = facing_toward(x0, z0, w, d, PC[0], PC[1])
         cottage(x0, z0, w, d, fc, wl, rc, fl_, rg, rnd=rnd)
         house_extra(('wood', 'laundry', 'coop', 'garden', 'well')[len(k) * hash(k) % 5 if False else (int(k[1]) % 5)], x0, z0, w, d, fc, rnd)
+    x0, z0, w, d = at('fisher')
+    fisherman(x0, z0, w, d, 8, rnd)
+    x0, z0, w, d = at('chapel')
+    chapel(x0, z0, w, d, 'S', rnd)
+    x0, z0, w, d = at('woodc')
+    woodcutter(x0, z0, w, d, facing_toward(x0, z0, w, d, PC[0], PC[1]), rnd)
+    x0, z0, w, d = at('mason')
+    stonemason(x0, z0, w, d, facing_toward(x0, z0, w, d, PC[0], PC[1]), rnd)
     # сторожевые башенки у южного въезда и обрывки частокола
     for k in ('tower_w', 'tower_e'):
         x0, z0, w, d = at(k)
@@ -1091,7 +1099,7 @@ def cottage(x0, z0, w, d, facing='S', wall='plaster_w', roof='terra', floors=1, 
     over = 1
     rv = ROOFV.get(roof, roof)
     def roof_block(lx, y, lz, i):
-        Q(lx, y, lz, roof if (lx + i) % 2 == 0 else rv)
+        Q(lx, y, lz, 'moss' if rnd.random() < 0.045 else (roof if (lx + i) % 2 == 0 else rv))
     n_layers = 0
     if ridge == 'x':
         i = 0
@@ -1221,6 +1229,9 @@ ICONS = {   # (рамка, нижний ряд, верхний ряд)
     'bread': ('plank_d', ('hay', 'terra', 'hay'), (None, 'hay', None)),
     'coin': ('plank_d', ('hay', 'hay', 'hay'), ('hay', 'wool_c', 'hay')),
     'saw': ('plank_d', ('iron', 'log', 'iron'), ('iron', 'iron', 'iron')),
+    'pick': ('plank_d', ('stone', 'stone', 'stone'), ('iron', 'iron', 'iron')),
+    'fish': ('plank_d', ('water', 'water', 'water'), (None, 'wool_c', None)),
+    'cross': ('plank_d', ('wool_p', 'wool_p', 'wool_p'), (None, 'wool_c', None)),
     'book': ('plank_d', ('wool_r', 'wool_r', 'wool_r'), ('wool_p', 'wool_c', 'wool_p')),
 }
 
@@ -1500,10 +1511,127 @@ def house_extra(kind, x0, z0, w, d, facing, rnd):
         Q(Wl + 1, b + 1, Dl + 1, 'stone'); Q(Wl + 2, b + 1, Dl + 1, 'stone'); Q(Wl + 1, b + 1, Dl + 2, 'stone')
         Q(Wl + 2, b + 1, Dl + 2, 'water')
 
+def chapel(x0, z0, w, d, facing='S', rnd=None):
+    """Каменная часовня: нефа с высокой крышей, башня-колокольня со шпилем, кристалл вместо креста."""
+    rnd = rnd or random.Random(12)
+    cottage(x0, z0, w, d, facing, 'stone', 'slate_p', 1, 'z', chimney=False, flowers=False, rnd=rnd)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    tx0, tz0 = -5, Dl - 5
+    for lx in range(tx0, tx0 + 5):
+        for lz in range(tz0, tz0 + 5):
+            Q(lx, b, lz, 'stone')
+            edge = lx in (tx0, tx0 + 4) or lz in (tz0, tz0 + 4)
+            if edge:
+                corner = lx in (tx0, tx0 + 4) and lz in (tz0, tz0 + 4)
+                for y in range(b + 1, b + 12):
+                    Q(lx, y, lz, 'log' if corner else ('stone_d' if y % 4 == 0 else 'stone'))
+    for y in (b + 1, b + 2):
+        Q(tx0 + 2, y, tz0 + 4, None) if False else None
+        x, z = mp(tx0 + 2, tz0 + 4)
+        W.pop((x, y, z), None)
+    Q(tx0 + 2, b + 3, tz0 + 4, 'plank_d')
+    for y in (b + 5, b + 8):
+        for (lx, lz) in ((tx0 + 2, tz0), (tx0 + 2, tz0 + 4), (tx0, tz0 + 2), (tx0 + 4, tz0 + 2)):
+            Q(lx, y, lz, 'win')
+    for y in (b + 9, b + 10):                                        # колокольня
+        for (lx, lz) in ((tx0 + 2, tz0 + 4), (tx0 + 2, tz0), (tx0, tz0 + 2)):
+            x, z = mp(lx, lz)
+            W.pop((x, y, z), None)
+    Q(tx0 + 2, b + 10, tz0 + 2, 'hay')
+    for i in range(5):                                               # шпиль
+        for lx in range(tx0 - 1 + i, tx0 + 6 - i):
+            for lz in range(tz0 - 1 + i, tz0 + 6 - i):
+                if lx in (tx0 - 1 + i, tx0 + 5 - i) or lz in (tz0 - 1 + i, tz0 + 5 - i):
+                    Q(lx, b + 12 + i, lz, 'slate_p' if (lx + lz) % 2 else 'slate_pd')
+    for y in range(b + 17, b + 20):
+        Q(tx0 + 2, y, tz0 + 2, 'slate_pd')
+    Q(tx0 + 2, b + 20, tz0 + 2, 'crystal')
+    for lx in range(tx0 + 1, tx0 + 4):
+        Q(lx, b, tz0 + 5, 'stone')
+    Q(tx0 + 1, b + 1, tz0 + 5, 'lantern') if False else None
+    x, z = mp(Wl // 2 + 2, Dl + 3)
+    signpost(x, z, 'cross', face='z' if facing in 'NS' else 'x')
+    for (lx, lz) in ((Wl + 1, 2), (Wl + 1, 3), (Wl + 2, 2)):          # могилы-камни и цветы
+        Q(lx, b + 1, lz, 'stone')
+    for lx in range(1, Wl - 1, 2):
+        Q(lx, b + 1, Dl + 1, rnd.choice(('flower_w', 'flower_b', 'moss')))
+
+
+def fisherman(x0, z0, w, d, dock_len=8, rnd=None):
+    """Дом рыбака: бревенчатый дом на берегу, длинный причал на сваях над рекой, лодка, сети и коптильня."""
+    rnd = rnd or random.Random(13)
+    cottage(x0, z0, w, d, 'E', 'plank_d', 'roof_w', 1, 'x', rnd=rnd)
+    b = SURF
+    zc = z0 + d // 2
+    for i in range(dock_len):
+        x = x0 + w + i
+        for zz in (zc - 1, zc, zc + 1):
+            put(x, b, zz, 'plank')
+        if i % 3 == 0:
+            for zz in (zc - 1, zc + 1):
+                for y in range(1, b + 1):
+                    put(x, y, zz, 'log')
+                put(x, b + 1, zz, 'fence')
+    put(x0 + w + dock_len - 1, b + 2, zc - 1, 'lantern')
+    for dx in range(3):                                              # лодка у причала
+        for dz in range(2):
+            put(x0 + w + 3 + dx, 1, zc + 3 + dz, 'plank_d')
+    put(x0 + w + 4, 2, zc + 3, 'fence'); put(x0 + w + 4, 3, zc + 3, 'wool_c')
+    for z in range(z0 - 1, z0 + 3):                                  # сушилка для сетей
+        put(x0 + 1, b + 1, z, 'fence')
+    for z in range(z0 - 1, z0 + 3):
+        put(x0 + 1, b + 3, z, 'fence')
+        put(x0 + 1, b + 2, z, 'wool_c')
+    for (x, z) in ((x0 + w, z0 - 1), (x0 + w + 1, z0 - 1)):
+        put(x, b + 1, z, 'barrel')
+    signpost(x0 + w + 1, z0 + d + 1, 'fish', face='z')
+
+
+def woodcutter(x0, z0, w, d, facing='S', rnd=None):
+    rnd = rnd or random.Random(14)
+    cottage(x0, z0, w, d, facing, 'plank_d', 'roof_w', 1, 'x', rnd=rnd)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    for lx in range(1, Wl - 1):                                      # поленница под навесом
+        for y in range(2 if lx % 2 else 3):
+            Q(lx, b + 1 + y, -2, 'log')
+    for lx in range(0, Wl):
+        Q(lx, b + 4, -2, 'roof_w'); Q(lx, b + 4, -3, 'roof_w')
+    for lx in (0, Wl - 1):
+        for y in range(1, 4):
+            Q(lx, b + y, -3, 'fence')
+    for (lx, lz) in ((Wl + 1, 2), (Wl + 2, 2), (Wl + 1, 3)):         # колода с топором
+        Q(lx, b + 1, lz, 'log')
+    Q(Wl + 2, b + 2, 2, 'iron')
+    for (lx, lz) in ((Wl + 1, 6), (Wl + 2, 6), (Wl + 3, 6)):          # козлы и брёвна
+        Q(lx, b + 1, lz, 'fence'); Q(lx, b + 2, lz, 'log')
+    x, z = mp(Wl // 2 + 3, Dl + 3)
+    signpost(x, z, 'saw', face='z' if facing in 'NS' else 'x')
+
+
+def stonemason(x0, z0, w, d, facing='S', rnd=None):
+    rnd = rnd or random.Random(15)
+    cottage(x0, z0, w, d, facing, 'stone', 'roof_w', 1, 'x', rnd=rnd)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    for (lx, lz, h, nm) in ((Wl + 1, 1, 3, 'stone'), (Wl + 2, 1, 2, 'stone_d'), (Wl + 1, 2, 2, 'cobble'),
+                            (Wl + 3, 2, 1, 'stone'), (Wl + 1, 4, 2, 'stone'), (Wl + 2, 4, 1, 'cobble')):
+        for y in range(h):
+            Q(lx, b + 1 + y, lz, nm)
+    for y in range(1, 6):                                            # подъёмный кран
+        Q(-2, b + y, Dl + 1, 'log')
+    for lx in range(-2, 2):
+        Q(lx, b + 6, Dl + 1, 'log')
+    Q(1, b + 5, Dl + 1, 'fence'); Q(1, b + 4, Dl + 1, 'stone')
+    Q(2, b + 1, Dl + 2, 'plank_d'); Q(3, b + 1, Dl + 2, 'plank_d'); Q(2, b + 2, Dl + 2, 'iron')
+    x, z = mp(Wl // 2 + 2, Dl + 4)
+    signpost(x, z, 'pick', face='z' if facing in 'NS' else 'x')
+
 
 def build_landmarks():
     global N, SURF
-    N = 100
+    N = 110
     W.clear()
     SURF = 2
     rnd = random.Random(8)
@@ -1535,6 +1663,9 @@ def build_landmarks():
         x0 = 6 + i * 19
         cottage(x0, 72, 8, 8, 'S', wl, rc, fl_, rg, rnd=rnd)
         house_extra(kind, x0, 72, 8, 8, 'S', rnd)
+    chapel(8, 88, 9, 10, 'S', rnd)
+    woodcutter(34, 88, 9, 8, 'S', rnd)
+    stonemason(60, 88, 9, 8, 'S', rnd)
 
 
 if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'gallery':
@@ -1547,7 +1678,7 @@ elif __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'landmarks'
     os.makedirs(sys.argv[1], exist_ok=True)
     build_landmarks()
     print('блоков:', len(W))
-    render(0, oyf=0.16, S=12, size=(1700, 1150)).save(os.path.join(sys.argv[1], 'landmarks.png'))
+    render(0, oyf=0.14, S=9, size=(1800, 1250)).save(os.path.join(sys.argv[1], 'landmarks.png'))
     print('готово')
 elif __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'docs/village'
