@@ -190,27 +190,42 @@ def face_img(mat, w, h, seed, heat=0.0, name='front'):
                     i = min(3, i + 1)
                 im.putpixel((x, y), P[i] + (255,))
                 continue
-            n = vnoise(x, y, seed, 6) * 0.6 + vnoise(x, y, seed + 31, 2.4) * 0.4
+            n = vnoise(x, y, seed, 6) * 0.5 + vnoise(x, y, seed + 31, 2.4) * 0.3 + vnoise(x * 0.35, y * 1.6, seed + 5, 3) * 0.2
             i = 1
-            if n < 0.36:
+            if n < 0.38:
                 i = 2
-            elif n > 0.64:
+            elif n > 0.62:
                 i = 0
+            if n < 0.24:
+                i = 3
+            col = None
             if mat == 'horn':
-                if (y // 3) % 2 == 0 and n > 0.45:
+                ring = (y + int(vnoise(x, y, seed + 2, 5) * 2)) % 5
+                if ring == 0:
+                    i = 3
+                elif ring == 1:
+                    i = max(i, 2)
+                elif ring == 3:
                     i = max(0, i - 1)
+                if x > w * 0.6:
+                    i = min(3, i + 1)
+                if x < w * 0.25 and ring in (2, 3):
+                    i = 0
             if mat == 'trim':
                 i = 1
                 if y <= 1 and h > 3:
                     i = 0
                 if y >= h - 2 and h > 3:
                     i = 2
-                if n < 0.3:
+                if n < 0.34:
                     i = min(3, i + 1)
+                if n > 0.66:
+                    i = 0
+                if vnoise(x * 2.2, y * 0.6, seed + 77, 2) > 0.8:
+                    i = 3
             if mat in ('hide', 'void'):
                 i = 1 if n > 0.5 else 2
             if mat == 'plate' and w >= 8 and h >= 8:
-                # вдавленная панель: тёмная верхняя фаска, светлая нижняя
                 if 2 <= x <= w - 3 and 2 <= y <= h - 3:
                     if y == 2 or x == 2:
                         i = 3
@@ -218,12 +233,23 @@ def face_img(mat, w, h, seed, heat=0.0, name='front'):
                         i = 0
                     elif n < 0.5:
                         i = 2
+                if (x in (4, w - 5)) and (y in (4, h - 5)):
+                    i = 0
+            if mat in ('basalt', 'plate', 'horn'):
+                r = abs(vnoise(x, y, seed + 400, 7) - 0.5)
+                r2 = abs(vnoise(x, y, seed + 401, 3.5) - 0.5)
+                if r < 0.010 and r2 < 0.12 and w > 3 and h > 3:
+                    col = (222, 92, 28) if r < 0.005 else (150, 52, 24)
+                elif r2 < 0.012 and n < 0.4 and w > 4 and h > 4:
+                    col = P[3]
             if mat not in ('hide', 'void', 'trim'):
                 if (y == 0 or x == 0) and w > 2 and h > 2:
                     i = max(0, i - 1)
                 if (y == h - 1 or x == w - 1) and w > 2 and h > 2:
                     i = min(3, i + 1)
-            im.putpixel((x, y), P[i] + (255,))
+            if mat == 'trim' and w > 3 and h > 3 and x % 5 == 2 and y % 5 == 2:
+                col = (255, 214, 140)
+            im.putpixel((x, y), (col or P[i]) + (255,))
     return im
 
 
