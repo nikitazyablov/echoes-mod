@@ -40,7 +40,7 @@ W = {}   # (x, y, z) -> имя блока
 
 
 def put(x, y, z, name):
-    if 0 <= x < N and 0 <= z < N:
+    if name is not None and 0 <= x < N and 0 <= z < N:
         W[(x, y, z)] = name
 
 
@@ -1232,6 +1232,10 @@ ICONS = {   # (рамка, нижний ряд, верхний ряд)
     'pick': ('plank_d', ('stone', 'stone', 'stone'), ('iron', 'iron', 'iron')),
     'fish': ('plank_d', ('water', 'water', 'water'), (None, 'wool_c', None)),
     'cross': ('plank_d', ('wool_p', 'wool_p', 'wool_p'), (None, 'wool_c', None)),
+    'wool': ('plank_d', ('wool_c', 'wool_c', 'wool_c'), ('wool_r', 'wool_c', 'wool_r')),
+    'hide': ('plank_d', ('plank_d', 'plank', 'plank_d'), ('hay', 'plank_d', 'hay')),
+    'bow': ('plank_d', ('log', 'wool_c', 'log'), ('wool_c', 'log', 'wool_c')),
+    'map': ('plank_d', ('sand', 'sand', 'sand'), ('wool_t', 'wool_c', 'wool_r')),
     'book': ('plank_d', ('wool_r', 'wool_r', 'wool_r'), ('wool_p', 'wool_c', 'wool_p')),
 }
 
@@ -1668,7 +1672,130 @@ def build_landmarks():
     stonemason(60, 88, 9, 8, 'S', rnd)
 
 
-if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'gallery':
+def shepherd(x0, z0, w, d, facing='S', rnd=None):
+    """Пастух: загон с овцами, стог сена, тюки шерсти у стены."""
+    rnd = rnd or random.Random(21)
+    cottage(x0, z0, w, d, facing, 'plaster_w', 'roof_w', 1, 'x', rnd=rnd)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    for lx in range(Wl + 1, Wl + 9):                                  # загон
+        for lz in range(0, 7):
+            if lx in (Wl + 1, Wl + 8) or lz in (0, 6):
+                Q(lx, b + 1, lz, 'fence')
+    for (lx, lz, c) in ((Wl + 3, 2, 'wool_c'), (Wl + 5, 4, 'wool_c'), (Wl + 6, 1, 'wool_r'), (Wl + 3, 5, 'wool_c')):
+        Q(lx, b + 1, lz, c); Q(lx + 1, b + 1, lz, c)                  # овцы: тело 2x2 + голова
+        Q(lx, b + 2, lz, c); Q(lx + 1, b + 2, lz, c)
+        Q(lx + 2, b + 2, lz, 'coal')
+    for lx in range(2, 5):                                            # стог и тюки
+        for y in range(1, 3 + (lx == 3)):
+            Q(lx, b + y, -2, 'hay')
+    Q(6, b + 1, -2, 'wool_c'); Q(6, b + 2, -2, 'wool_c'); Q(7, b + 1, -2, 'wool_c')
+    for lz in range(1, 5):                                            # корыто
+        Q(Wl + 2, b, lz + 1, 'water') if False else None
+    Q(Wl + 7, b + 1, 5, 'water')
+    x, z = mp(Wl // 2 + 2, Dl + 3)
+    signpost(x, z, 'wool', face='z' if facing in 'NS' else 'x')
+
+
+def tanner(x0, z0, w, d, facing='S', rnd=None):
+    """Кожевник: рамы с растянутыми шкурами, чаны, тёмная крыша."""
+    rnd = rnd or random.Random(22)
+    cottage(x0, z0, w, d, facing, 'plank_d', 'roof_d', 1, 'z', rnd=rnd)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    for k in range(3):                                                # сушильные рамы
+        lx = Wl + 1 + k * 3
+        for y in range(1, 4):
+            Q(lx, b + y, 1, 'fence'); Q(lx + 2, b + y, 1, 'fence')
+        for lx2 in range(lx, lx + 3):
+            Q(lx2, b + 4, 1, 'log')
+        for lx2 in (lx + 1,):
+            Q(lx2, b + 2, 1, ('plank', 'hay', 'wool_r')[k]); Q(lx2, b + 3, 1, ('plank', 'hay', 'wool_r')[k])
+    for (lx, lz) in ((Wl + 2, 5), (Wl + 5, 5), (Wl + 8, 5)):          # чаны
+        for dx in (0, 1):
+            for dz in (0, 1):
+                Q(lx + dx, b + 1, lz + dz, 'barrel')
+        Q(lx, b + 1, lz, 'water'); Q(lx + 1, b + 1, lz + 1, 'moss')
+    x, z = mp(Wl // 2 + 2, Dl + 3)
+    signpost(x, z, 'hide', face='z' if facing in 'NS' else 'x')
+
+
+def fletcher(x0, z0, w, d, facing='S', rnd=None):
+    """Лучник: мишени на соломе, стойка с луками, зелёная крыша."""
+    rnd = rnd or random.Random(23)
+    cottage(x0, z0, w, d, facing, 'plaster_y', 'slate_p', 1, 'x', rnd=rnd)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    for k in range(3):                                                # мишени
+        lx = Wl + 2 + k * 3
+        for y in (1, 2, 3):
+            Q(lx, b + y, 2, 'hay'); Q(lx + 1, b + y, 2, 'hay')
+        Q(lx, b + 4, 2, 'plank_d'); Q(lx + 1, b + 4, 2, 'plank_d')
+        Q(lx, b + 2, 1, 'wool_r'); Q(lx + 1, b + 2, 1, 'wool_c'); Q(lx, b + 3, 1, 'wool_c'); Q(lx + 1, b + 3, 1, 'wool_r')
+        Q(lx, b + 1, 1, 'fence'); Q(lx + 1, b + 1, 1, 'fence')
+    for lx in range(1, 6):                                            # стойка с луками
+        Q(lx, b + 1, -1, 'fence' if lx in (1, 5) else None)
+        Q(lx, b + 3, -1, 'log')
+    for lx in (1, 5):
+        Q(lx, b + 2, -1, 'fence')
+    for lx in (2, 3, 4):
+        Q(lx, b + 2, -1, 'wool_c')
+    x, z = mp(Wl // 2 + 2, Dl + 3)
+    signpost(x, z, 'bow', face='z' if facing in 'NS' else 'x')
+
+
+def cartographer(x0, z0, w, d, facing='S', rnd=None):
+    """Картограф: башенка-обсерватория с кристаллом, стол с картой, флаги."""
+    rnd = rnd or random.Random(24)
+    cottage(x0, z0, w, d, facing, 'plaster_b', 'terra', 2, 'x', balcony=True, rnd=rnd)
+    Q, Wl, Dl, mp = LM(x0, z0, w, d, facing)
+    b = SURF
+    tx, tz = -3, Dl - 3
+    for y in range(1, 13):                                            # башенка
+        for dx in (0, 1):
+            for dz in (0, 1):
+                Q(tx + dx, b + y, tz + dz, 'plaster_w' if y % 3 else 'log')
+    for dx in (-1, 0, 1, 2):
+        for dz in (-1, 0, 1, 2):
+            Q(tx + dx, b + 13, tz + dz, 'slate_p')
+    Q(tx, b + 14, tz, 'slate_p'); Q(tx + 1, b + 14, tz, 'slate_p'); Q(tx, b + 14, tz + 1, 'slate_p'); Q(tx + 1, b + 14, tz + 1, 'slate_p')
+    Q(tx, b + 15, tz, 'crystal')
+    for lx in range(Wl + 1, Wl + 4):                                  # стол с картой под навесом
+        Q(lx, b + 1, 2, 'plank_d'); Q(lx, b + 1, 3, 'plank_d')
+        Q(lx, b + 2, 2, 'sand'); Q(lx, b + 2, 3, 'sand') if lx != Wl + 2 else Q(lx, b + 2, 3, 'wool_t')
+    for dz in (1, 4):
+        for lx in (Wl + 1, Wl + 3):
+            for y in range(2, 5):
+                Q(lx, b + y, dz + 0, 'fence') if dz == 4 or y > 2 else None
+    for lx in range(Wl + 1, Wl + 4):
+        Q(lx, b + 5, 1, 'wool_t'); Q(lx, b + 5, 4, 'wool_t')
+    x, z = mp(Wl // 2 + 2, Dl + 3)
+    signpost(x, z, 'map', face='z' if facing in 'NS' else 'x')
+
+
+def build_landmarks2():
+    global N, SURF
+    N = 64
+    W.clear()
+    SURF = 2
+    rnd = random.Random(31)
+    for x in range(N):
+        for z in range(N):
+            for y in range(3):
+                W[(x, y, z)] = 'dirt'
+            W[(x, 2, z)] = 'grass' if rnd.random() > 0.06 else 'dirt'
+    shepherd(6, 4, 9, 8, 'S', rnd)
+    tanner(38, 4, 9, 8, 'S', rnd)
+    fletcher(6, 36, 9, 8, 'S', rnd)
+    cartographer(38, 36, 9, 8, 'S', rnd)
+
+
+if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'landmarks2':
+    os.makedirs(sys.argv[1], exist_ok=True)
+    build_landmarks2()
+    render(0, oyf=0.1, S=15, size=(1800, 1250)).save(os.path.join(sys.argv[1], 'landmarks2.png'))
+    print('готово')
+elif __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'gallery':
     os.makedirs(sys.argv[1], exist_ok=True)
     build_gallery()
     print('блоков:', len(W))
