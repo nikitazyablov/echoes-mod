@@ -182,6 +182,7 @@ public class EchoesMod {
         EchoSwordItem.register();
         dev.echoes.quest.QuestManager.init();
         dev.echoes.dialogue.DialogueManager.init();
+        dev.echoes.world.VillageCommands.init();
         NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onMount);
         NeoForge.EVENT_BUS.addListener(ForgeSummon::onUse);
