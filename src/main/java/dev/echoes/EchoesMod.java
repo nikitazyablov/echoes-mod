@@ -114,6 +114,9 @@ public class EchoesMod {
     private static final Holder<ArmorMaterial> VOID_ECHO = MATERIALS.register("void_echo",
             () -> new ArmorMaterial(Map.of(ArmorItem.Type.CHESTPLATE, 9), 20, SoundEvents.ARMOR_EQUIP_NETHERITE,
                     () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(id("void_echo"))), 4.0f, 0.15f));
+    private static final Holder<ArmorMaterial> ASHEN = MATERIALS.register("ashen_architect",
+            () -> new ArmorMaterial(Map.of(ArmorItem.Type.HELMET, 4), 25, SoundEvents.ARMOR_EQUIP_NETHERITE,
+                    () -> Ingredient.EMPTY, List.of(new ArmorMaterial.Layer(id("ashen_architect"))), 3.0f, 0.1f));
 
     static {
         BLOCKS.register("rift_altar", () -> ALTAR = new RiftAltarBlock(BlockBehaviour.Properties.of()
@@ -138,6 +141,10 @@ public class EchoesMod {
     private static final Supplier<Item> CUIRASS_HOLDER = ITEMS.register("void_cuirass",
             () -> CUIRASS = new VoidCuirassItem(VOID_ECHO,
                     new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+    public static Supplier<Item> ARCHITECT_HELM;
+    private static final Supplier<Item> ARCHITECT_HELM_HOLDER = ARCHITECT_HELM = ITEMS.register("ashen_architect_helmet",
+            () -> new ArchitectHelmItem(ASHEN, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()
+                    .durability(ArmorItem.Type.HELMET.getDurability(40))));
     private static final Supplier<Item> EGG = ITEMS.register("corrupted_echo_spawn_egg",
             () -> new DeferredSpawnEggItem(ECHO_HOLDER, 0x1a0f2e, 0xd04cff, new Item.Properties()));
     private static final Supplier<Item> ARCHITECT_EGG = ITEMS.register("ashen_architect_spawn_egg",
@@ -198,6 +205,7 @@ public class EchoesMod {
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SWORD.get());
             event.accept(CUIRASS_HOLDER.get());
+            event.accept(ARCHITECT_HELM_HOLDER.get());
         } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             event.accept(ANCHOR.get());
         } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {

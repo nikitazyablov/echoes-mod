@@ -44,5 +44,8 @@
   "bossbar.echoes.forge": "Ковка молота: собьют — сорвётся",
   "bossbar.echoes.collapse": " — арена рушится",
   "entity.echoes.hanging_load": "Груз на цепи",
-  "item.echoes.foundry_egg": "Яйцо кузницы"
+  "item.echoes.foundry_egg": "Яйцо кузницы",
+  "item.echoes.ashen_architect_helmet": "Шлем Пепельного Архитектора",
+  "item.echoes.ashen_architect_helmet.legendary": "Легендарный",
+  "item.echoes.ashen_architect_helmet.fire": "Огонь и лава не страшны владельцу"
 }

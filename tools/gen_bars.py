@@ -1,13 +1,142 @@
 #!/usr/bin/env python3
-"""Текстуры кастомных полосок ХП боссов (рамка 256x48 + заливка 182x7). python3 tools/gen_bars.py"""
-import os
-from PIL import Image
+"""Текстуры полосок ХП боссов в стиле Cataclysm: рамка 256x40 + заливка 182x5.  python3 tools/gen_bars.py [--preview out.png]"""
+import math, os, sys
+from PIL import Image, ImageDraw, ImageFont
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'src/main/resources/assets/echoes/textures/gui/bossbar')
-GX, GY, GW, GH = 37, 12, 182, 7   # жёлоб
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src/main/resources/assets/echoes/textures/gui/bossbar')
+W, H = 256, 40
+GX, GY, GW, GH = 37, 11, 182, 5
 
-def hx(s):
-    s = s.lstrip('#'); return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), 255)
+def c(h):
+    h = h.lstrip('#'); return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+
+def lay(): return Image.new('RGBA', (W, H), (0, 0, 0, 0))
+
+def outline(l, col, diag=True):
+    a = l.load(); o = lay(); p = o.load()
+    for y in range(H):
+        for x in range(W):
+            if a[x, y][3]: continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) + (((1, 1), (1, -1), (-1, 1), (-1, -1)) if diag else ()):
+                xx, yy = x + dx, y + dy
+                if 0 <= xx < W and 0 <= yy < H and a[xx, yy][3]:
+                    p[x, y] = col; break
+    o.alpha_composite(l); return o
+
+def leaf(l, bx, by, ang, L, w, col, s):
+    d = ImageDraw.Draw(l)
+    a = math.radians(ang); dx, dy = s * math.cos(a), -math.sin(a); nx, ny = -dy, dx
+    pts = [(bx, by), (bx + dx * L * .45 + nx * w, by + dy * L * .45 + ny * w), (bx + dx * L, by + dy * L),
+           (bx + dx * L * .45 - nx * w, by + dy * L * .45 - ny * w)]
+    d.polygon(pts, fill=col)
+
+def feathers(st, s):
+    l = lay()
+    base = (128 + s * 9, 17)
+    spec = [(-28, 30, 4.5), (-6, 36, 5), (16, 34, 5), (38, 28, 4.5), (60, 20, 4)]
+    for ang, L, w in spec:
+        leaf(l, base[0], base[1], ang, L, w, c(st['f1']), s)
+        leaf(l, base[0], base[1], ang, L * .85, w * .62, c(st['f2']), s)
+        leaf(l, base[0] + s * 1, base[1] - 1, ang, L * .6, w * .3, c(st['f3']), s)
+    return outline(l, c(st['glowline']))
+
+def horn(st, s):
+    l = lay(); d = ImageDraw.Draw(l)
+    x0 = 26 if s < 0 else W - 26 - 15
+    d.ellipse((x0, 3, x0 + 14, 27), fill=c(st['iron2']))
+    d.ellipse((x0 + (5 if s < 0 else -5), 3, x0 + 14 + (5 if s < 0 else -5), 27), fill=(0, 0, 0, 0))
+    # блик и кончики
+    for y in (4, 5, 25, 26):
+        for x in range(x0, x0 + 15):
+            if l.getpixel((x, y))[3]: l.putpixel((x, y), c(st['ember'] if y in (4, 26) else st['iron1']))
+    for y in range(7, 23):
+        for x in range(x0, x0 + 15):
+            px = l.getpixel((x, y))
+            if px[3] and (x - x0 if s < 0 else x0 + 14 - x) == 0: l.putpixel((x, y), c(st['iron1']))
+    return outline(l, c(st['K']))
+
+def frame_bar(st):
+    l = lay(); d = ImageDraw.Draw(l)
+    x0, x1 = GX - 4, GX + GW + 3
+    d.rectangle((x0, 8, x1, 19), fill=c(st['K']))
+    d.rectangle((x0 + 1, 8, x1 - 1, 8), fill=c(st['rimlt']))
+    d.rectangle((x0 + 1, 9, x1 - 1, 9), fill=c(st['rim']))
+    d.rectangle((x0 + 1, 10, x1 - 1, 10), fill=c(st['K']))
+    d.rectangle((x0 + 1, 16, x1 - 1, 16), fill=c(st['K']))
+    d.rectangle((x0 + 1, 17, x1 - 1, 17), fill=c(st['rim']))
+    d.rectangle((x0 + 1, 18, x1 - 1, 18), fill=c(st['rimdk']))
+    d.rectangle((x0 + 1, 19, x1 - 1, 19), fill=(0, 0, 0, 0)) if False else None
+    # торцевые планки, чтобы не было пустоты у концов
+    for ex in (x0, x1 - 2):
+        d.rectangle((ex, 6, ex + 2, 21), fill=c(st['K']))
+        d.rectangle((ex + 1, 7, ex + 1, 20), fill=c(st['rim']))
+        d.point((ex + 1, 13), fill=c(st['rimlt']))
+        d.point((ex + 1, 14), fill=c(st['rimlt']))
+    # латунные «ИКС» насечки
+    for fx in (0.2, 0.8):
+        px = int(GX + GW * fx)
+        for (ax, ay) in ((0, 0), (3, 0), (1, 1), (2, 1), (0, 2), (3, 2)):
+            d.point((px + ax, 9 + ay + (5 if False else 0)), fill=c(st['rimlt']))
+            d.point((px + ax, 16 - ay + 0), fill=c(st['rimlt']))
+    d.rectangle((GX, GY, GX + GW - 1, GY + GH - 1), fill=(0, 0, 0, 0))
+    return l
+
+ICON = None
+
+def ornament(st, s):
+    l = lay(); d = ImageDraw.Draw(l)
+    cx, cy = 62 if s < 0 else W - 62, 13
+    # рукоять-молот
+    d.line((cx - 9 * s, cy + 11, cx + 8 * s, cy - 9), fill=c(st['handle']), width=2)
+    d.polygon([(cx + 3 * s, cy - 12), (cx + 12 * s, cy - 8), (cx + 9 * s, cy - 1), (cx + 0 * s, cy - 5)], fill=c(st['iron1']))
+    d.polygon([(cx + 4 * s, cy - 11), (cx + 10 * s, cy - 8), (cx + 8 * s, cy - 4), (cx + 2 * s, cy - 7)], fill=c(st['iron3']))
+    # клещи
+    d.line((cx - 9 * s, cy - 11, cx + 8 * s, cy + 9), fill=c(st['iron3']), width=1)
+    d.line((cx - 8 * s, cy - 11, cx + 9 * s, cy + 9), fill=c(st['iron1']), width=1)
+    d.rectangle((cx + 6 * s - 1, cy + 7, cx + 6 * s + 1, cy + 11), fill=c(st['ember']))
+    return outline(l, c(st['glowline']))
+
+def center(st):
+    l = lay(); d = ImageDraw.Draw(l)
+    # завитки
+    for s in (-1, 1):
+        for i in range(8):
+            x = 128 + s * (34 + i); y = 22 + int(8 * math.sin(i / 7.0 * 1.6))
+            d.rectangle((x, y, x, y + 1), fill=c(st['glow']))
+    # эмблема
+    em = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    for r, line in enumerate(st['emblem']):
+        for k, ch in enumerate(line):
+            if ch != '.': em.putpixel((k, r), c(st[ch] if ch in st else st['K']))
+    em = em.resize((24, 24), Image.NEAREST)
+    e2 = lay(); e2.alpha_composite(em, (116, 2))
+    l.alpha_composite(outline(e2, c(st['glowline']), False))
+    return l
+
+def frame(name, st):
+    img = lay()
+    for s in (-1, 1):
+        img.alpha_composite(feathers(st, s)) if st['wings'] else None
+    img.alpha_composite(frame_bar(st))
+    for s in (-1, 1):
+        img.alpha_composite(horn(st, s))
+        if st['orn']: img.alpha_composite(ornament(st, s))
+    if st['wings']:
+        for s in (-1, 1):
+            pass
+        img.alpha_composite(center(st))
+    img.save(os.path.join(OUT, name + '_frame.png'))
+
+def fill(name, st):
+    t, m, b = c(st['fill_top']), c(st['fill_mid']), c(st['fill_bot'])
+    img = Image.new('RGBA', (GW, GH))
+    rows = [b, m, t, m, b]
+    for y in range(GH):
+        for x in range(GW):
+            col = rows[y]
+            if (x + y * 2) % 23 == 0: col = tuple(min(255, v + 40) for v in col[:3]) + (255,)
+            img.putpixel((x, y), col)
+    img.save(os.path.join(OUT, name + '_fill.png'))
 
 HELM = ["................", "..B..........B..", "..BB........BB..", "..BKK......KKB..", "...KDKKKKKKDK...",
         "..KDLDDDDDDLDK..", "..KDDDDDDDDDDK..", "..KDOYDDDDYODK..", "..KDOODDDDOODK..", "..KDDDDKKDDDDK..",
@@ -15,155 +144,45 @@ HELM = ["................", "..B..........B..", "..BB........BB..", "..BKK......
 CRYS = ["................", "...L........L...", "...LL......LL...", "..KLDK....KDLK..", "..KDDK.LL.KDDK..",
         "...KDDKLLKDDK...", "...KMMDDDDMMK...", "..KMMDDDDDDMMK..", "..KMDOODDOODMK..", "..KMDOYDDYODMK..",
         "..KMMDDDDDDMMK..", "...KMMDKKDMMK...", "...KMDKMMKDMK...", "....KMMKKMMK....", ".....KKMMKK.....", "......KKKK......"]
-HAMMER = ["...KKKKKKK.", "..KLLLLLLLK", ".KLHHHHHHLK", ".KLHHHHHHLK", "..KLLLLLLLK", "...KKDKKKK.", "....KDK....",
-          "....KDK....", "....KDK....", "....KDK....", "....KDK....", "....KDK....", "....KOK....", "....KKK...."]
-SHARD = ["....KK.....", "...KLLK....", "..KLCCLK...", "..KLCCLK...", ".KLCCCCLK..", ".KLCCWCLK..", ".KLCCWCLK..",
-         ".KLCCCCLK..", "..KLCCLK...", "..KMCCMK...", "...KMMK....", "....KK....."]
-TONGS = ["....KK.....", "...KLLK....", "..KLCCLK...", "..KLCCLK...", "...KLLK....", "....KK....."]
+
+ANVIL = ["................", "................", "...KKKKKKKKKKKK.", "KKKLLLLLLLLLLLDK", ".KKLHHHHHHHHLDDK",
+         "..KKLOOOOOOLDDK.", "...KKLLLLLLDDK..", ".....KDDDDDK....", ".....KDDDDDK....", "....KDDDDDDDK...",
+         "...KLLLLLLLLDK..", "...KKKKKKKKKKK..", "................", "................", "................", "................"]
+GEM = ["................", "................", ".......KK.......", "......KCCK......", ".....KCWCCK.....", "....KCCWCCCK....",
+       "...KCCWCCCCCK...", "..KMCCCCCCCCMK..", "...KMCCCCCCMK...", "....KMCCCCMK....", ".....KMCCMK.....", "......KMMK......",
+       ".......KK.......", "................", "................", "................"]
 
 STYLES = {
-    'architect': dict(K='#0f0a0b', D='#2f2729', L='#5e5350', H='#8a7a70', B='#d4c9ae', O='#ff9a1f', Y='#fff2a0', R='#d2380c',
-                      M='#4a4244', C='#ff7a1a', W='#ffffff',
-                      rim='#c58a3a', rimlt='#ffd98a', rimdk='#6b4318', body='#4a3d3e', body2='#6a5a58', glow='#ff7a1a',
-                      fill_top='#ffc15a', fill_bot='#c8300a', emblem=HELM, orn=HAMMER, center=True),
-    'echo': dict(K='#0a0814', D='#32185c', L='#58f0e8', H='#c79bff', B='#58f0e8', O='#ff9cf0', Y='#ffffff', R='#6a1fb0',
-                 M='#7a35c9', C='#58f0e8', W='#ffffff',
-                 rim='#8d68c9', rimlt='#d8b8ff', rimdk='#3c2468', body='#3a2a62', body2='#5a3f90', glow='#b45cff',
-                 fill_top='#e2a8ff', fill_bot='#5e1ba6', emblem=CRYS, orn=SHARD, center=True),
-    'forge': dict(K='#0f0a0b', D='#2f2729', L='#5e5350', H='#8a7a70', B='#d4c9ae', O='#ff9a1f', Y='#fff2a0', R='#d2380c',
-                  M='#4a4244', C='#ffd04a', W='#ffffff',
-                  rim='#d9a441', rimlt='#fff0a8', rimdk='#6b4318', body='#4a3d3e', body2='#6a5a58', glow='#ffd04a',
-                  fill_top='#fff2b0', fill_bot='#e08a12', emblem=None, orn=TONGS, center=False),
+    'architect': dict(K='#0d0809', rim='#d9a441', rimlt='#ffe3a0', rimdk='#7a4f1c', body='#3a2a2a', grate='#1a1213',
+                      ember='#ff7a1a', glow='#ff7a1a', glowline='#ffd98a', f1='#7a1608', f2='#e0551a', f3='#ffc15a',
+                      iron1='#4a4244', iron2='#2f2729', iron3='#8a7a70', handle='#b07a38',
+                      fill_top='#ffe08a', fill_mid='#ff8a1e', fill_bot='#a8240a', emblem=ANVIL, wings=True, orn=True,
+                      L='#6e625e', D='#2f2729', H='#a89a8e', B='#d4c9ae', O='#ff9a1f', Y='#fff2a0', R='#d2380c', M='#4a4244'),
+    'echo': dict(K='#0a0814', rim='#b99ae8', rimlt='#efe0ff', rimdk='#4a2f7a', body='#2c1d4e', grate='#120c22',
+                 ember='#58f0e8', glow='#b45cff', glowline='#aef7ff', f1='#2c1650', f2='#6a35b8', f3='#c79bff',
+                 iron1='#6a4aa8', iron2='#32185c', iron3='#c79bff', handle='#8d68c9',
+                 fill_top='#e8baff', fill_mid='#a050ff', fill_bot='#4a1690', emblem=GEM, wings=True, orn=False, C='#58f0e8', W='#ffffff',
+                 L='#58f0e8', D='#32185c', B='#58f0e8', O='#ff9cf0', Y='#ffffff', R='#6a1fb0', M='#7a35c9'),
+    'forge': dict(K='#0d0809', rim='#d9a441', rimlt='#fff0a8', rimdk='#6b4318', body='#3a2a2a', grate='#1a1213',
+                  ember='#ffd04a', glow='#ffd04a', glowline='#fff0a8', f1='#7a4f1c', f2='#d9a441', f3='#fff0a8',
+                  iron1='#4a4244', iron2='#2f2729', iron3='#8a7a70', handle='#b07a38',
+                  fill_top='#fff6c0', fill_mid='#ffc040', fill_bot='#c06a10', emblem=HELM, wings=False, orn=False,
+                  L='#5e5350', D='#2f2729', B='#d4c9ae', O='#ff9a1f', Y='#fff2a0', R='#d2380c', M='#4a4244'),
 }
 
-def paint(img, x, y, c):
-    if 0 <= x < img.width and 0 <= y < img.height:
-        img.putpixel((x, y), c)
-
-def rect(img, x0, y0, x1, y1, c):
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1):
-            paint(img, x, y, c)
-
-def sprite(img, art, ox, oy, st, scale=1, mirror=False):
-    for r, line in enumerate(art):
-        for cI, ch in enumerate(line):
-            if ch == '.': continue
-            col = hx(st[ch]) if ch in st else hx(st['K'])
-            cc = (len(line) - 1 - cI) if mirror else cI
-            rect(img, ox + cc * scale, oy + r * scale, ox + cc * scale + scale - 1, oy + r * scale + scale - 1, col)
-
-def frame(name, st):
-    img = Image.new('RGBA', (256, 48), (0, 0, 0, 0))
-    rim, rimlt, rimdk = hx(st['rim']), hx(st['rimlt']), hx(st['rimdk'])
-    body, body2, K = hx(st['body']), hx(st['body2']), hx(st['K'])
-    # корпус вокруг жёлоба
-    rect(img, 30, GY - 3, 225, GY + GH + 2, K)
-    rect(img, 31, GY - 2, 224, GY + GH + 1, body)
-    rect(img, 31, GY - 2, 224, GY - 2, rimlt)
-    rect(img, 31, GY - 1, 224, GY - 1, rim)
-    rect(img, 31, GY + GH, 224, GY + GH, rim)
-    rect(img, 31, GY + GH + 1, 224, GY + GH + 1, rimdk)
-    # рельеф: насечки на корпусе по бокам жёлоба
-    for x in range(31, 225, 6):
-        if GX - 2 <= x <= GX + GW + 1: continue
-        paint(img, x, GY + 2, body2); paint(img, x, GY + 4, body2)
-    # окно жёлоба — прозрачное, внутри тёмная окантовка делается в игре
-    rect(img, GX, GY, GX + GW - 1, GY + GH - 1, (0, 0, 0, 0))
-    # торцевые наконечники-стрелы
-    for side in (0, 1):
-        for i in range(0, 24):
-            half = max(0, 6 - i // 4) if False else None
-        for i in range(0, 22):
-            # острие: ширина по высоте сужается к краю
-            w = int(round(8 * (i / 21.0))) + 1
-            x = 30 - i if side == 0 else 225 + i
-            xx = x if side == 0 else x
-            for y in range(15 - w, 16 + w - 0):
-                col = body if abs(y - 15) < w - 1 else rim
-                paint(img, xx, y, col)
-            paint(img, xx, 15 - w, rimlt)
-            paint(img, xx, 15 + w, rimdk)
-        # рога: загибаются вверх на краях
-        pts = []
-        for px, py in pts:
-            x = px if side == 0 else 255 - px
-            rect(img, x, py, x + (1 if side == 0 else -1), py + 1, rim)
-            paint(img, x, py, rimlt)
-        # светящийся камень в острие
-        gxp = 17 if side == 0 else 238
-        rect(img, gxp, 14, gxp + 1, 16, hx(st['glow']))
-        paint(img, gxp, 14, hx(st['rimlt']))
-    # украшения по бокам над жёлобом
-    ow = len(st['orn'][0]) * 2
-    oy = 15 - len(st['orn']) 
-    pass
-    # центр: эмблема 2x с крыльями и подвесной пластиной
-    if False:
-        # крылья-перья
-        for side in (-1, 1):
-            for i in range(6):
-                length = 30 - i * 4
-                y = 4 + i * 3
-                cx0 = 128 + side * 18
-                x0 = cx0 if side > 0 else cx0 - length
-                col = [rimlt, rim, hx(st['glow']), rim, rimdk, K][i]
-                rect(img, x0, y, x0 + length - 1, y + 1, col)
-                rect(img, x0, y + 2, x0 + length - 1, y + 2, K)
-        # подвес
-        rect(img, 96, 30, 159, 31, K)
-        rect(img, 96, 30, 159, 30, rim)
-        rect(img, 98, 31, 157, 43, K)
-        rect(img, 99, 32, 156, 42, body2)
-        rect(img, 99, 32, 156, 32, rimlt)
-        rect(img, 99, 33, 156, 33, rim)
-        rect(img, 99, 41, 156, 41, rim)
-        rect(img, 99, 42, 156, 42, rimdk)
-        for x in range(103, 154, 9):
-            rect(img, x, 34, x, 40, rimdk)
-        # уголки пластины
-        for x in (96, 158):
-            rect(img, x, 29, x + 1, 44, rim)
-        for i in range(5):
-            rect(img, 112 - i, 43 + (i // 3), 143 + i, 43 + (i // 3), rimdk) if False else None
-        # эмблема
-        rect(img, 111, 1, 144, 34, K)
-        g = hx(st['glow'])
-        rect(img, 112, 2, 143, 33, (g[0] // 3, g[1] // 3, g[2] // 3, 255))
-        rect(img, 116, 6, 139, 29, (g[0] // 2, g[1] // 2, g[2] // 2, 255))
-        rect(img, 112, 2, 143, 2, rimlt)
-        rect(img, 112, 33, 143, 33, rimdk)
-        sprite(img, st['emblem'], 112, 2, st, scale=2)
-    else:
-        # простая малая пластинка по центру
-        rect(img, 120, GY - 4, 135, GY + GH + 3, K)
-        rect(img, 121, GY - 3, 134, GY + GH + 2, body2)
-        rect(img, 121, GY - 3, 134, GY - 3, rimlt)
-        rect(img, 124, GY - 1, 131, GY + GH, hx(st['glow']))
-        rect(img, 126, GY, 129, GY + GH - 1, rimlt)
-    img.save(os.path.join(OUT, name + '_frame.png'))
-
-def fill(name, st):
-    img = Image.new('RGBA', (GW, GH), (0, 0, 0, 255))
-    t, b = hx(st['fill_top']), hx(st['fill_bot'])
-    for y in range(GH):
-        f = y / (GH - 1)
-        col = tuple(int(t[i] * (1 - f) + b[i] * f) for i in range(3)) + (255,)
-        for x in range(GW):
-            c = col
-            if y == 0:
-                c = tuple(min(255, v + 60) for v in col[:3]) + (255,)
-            elif y == GH - 1:
-                c = tuple(int(v * 0.6) for v in col[:3]) + (255,)
-            elif (x + y * 3) % 17 == 0:
-                c = tuple(min(255, v + 35) for v in col[:3]) + (255,)
-            elif (x // 2 + y) % 11 == 0:
-                c = tuple(int(v * 0.85) for v in col[:3]) + (255,)
-            img.putpixel((x, y), c)
-    img.save(os.path.join(OUT, name + '_fill.png'))
+def preview(path):
+    bg = Image.new('RGBA', (272, 40 * 3 + 20), (18, 22, 32, 255)); d = ImageDraw.Draw(bg)
+    y = 6
+    for n in STYLES:
+        fr = Image.open(os.path.join(OUT, n + '_frame.png')); fl = Image.open(os.path.join(OUT, n + '_fill.png'))
+        t = lay(); t.paste(Image.new('RGBA', (GW, GH), (20, 12, 14, 255)), (GX, GY))
+        t.paste(fl.crop((0, 0, int(GW * .7), GH)), (GX, GY)); t.alpha_composite(fr)
+        bg.alpha_composite(t, (8, y)); y += 44
+    bg.resize((1088, bg.height * 4), Image.NEAREST).convert('RGB').save(path)
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for n, st in STYLES.items():
         frame(n, st); fill(n, st)
+    if '--preview' in sys.argv: preview(sys.argv[sys.argv.index('--preview') + 1])
     print('ok')
