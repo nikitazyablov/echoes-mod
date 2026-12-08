@@ -30,9 +30,9 @@ box('trim', -2.5, -11.1, 4.6, 5, 2, 1)
 for sx in (-1, 1):
     for k, (z, h) in enumerate(((-3.0, 2), (-0.5, 3), (2.0, 2))):
         box('basalt', (2.8 if sx > 0 else -3.8), -9.8 - h, z, 1, h, 1)
-# микро-трещина на лбу: тусклый жар
-for (cx_, cy_) in ((0, -8.6), (-1, -7.9), (0, -7.3)):
-    box('crack', cx_ - 0.5, cy_, -5.65, 1, 1, 1)
+# раскалённая полоса по лбу вниз с медными рейками
+box('ember', -1.5, -10.4, -6.0, 3, 4, 1)
+for x in (-2.5, 1.5): box('trim', x, -10.8, -6.2, 1, 5, 1)
 # нос и глаза в нише под тяжёлыми бровями
 box('hide', -4.5, -6.0, -6.0, 9, 3, 1)
 box('basalt', -1.0, -6.2, -6.6, 2, 9, 1)
@@ -55,11 +55,11 @@ for s in (-1, 1):
 box('basalt', -1.5, 1.0, -6.2, 3, 2, 1)
 # рога: толстые, тёмные, с лавовыми кончиками
 def horn(s):
-    pos = (s * 5.0, -7.5, 0.0)
-    chain = [(1.2, -0.2, 3, 5, 'horn'), (0.75, -0.4, 4, 5, 'horn'), (0.4, -0.6, 4, 4, 'horn'), (0.15, -0.8, 3, 3, 'lava'), (0.0, -0.9, 3, 2, 'lava')]
+    pos = (s * 5.0, -7.2, 0.0)
+    chain = [(1.3, 0.0, 2, 5, 'horn'), (0.9, 0.0, 3, 5, 'horn'), (0.5, 0.0, 3, 4, 'horn'), (0.15, 0.0, 3, 4, 'horn'), (-0.1, 0.0, 3, 4, 'lava'), (-0.25, 0.0, 2, 3, 'lava')]
     for i, (th, pitch, L, w, mat) in enumerate(chain):
         rot = (pitch, 0, s * th)
-        ext = 1 if i < len(chain) - 1 else 0
+        ext = 0
         box(mat, -w / 2, -(L + ext), -w / 2, w, L + ext, w, pos, rot)
         v = rotm((0, -L, 0), rot)
         pos = tuple(pos[i2] + v[i2] for i2 in range(3))
@@ -147,11 +147,11 @@ K = {'o': (22, 20, 24), 'd': (46, 43, 49), 'm': (72, 68, 75), 'l': (96, 92, 99),
 layer = Image.new('RGBA', (128, 64), (0, 0, 0, 0))
 def plates(x0, y0, groove=False):
     SEED[0] += 1
-    t = face('plate', 16, 16)
+    t = face('basalt', 16, 16)
     # в слое шлема нет гладкой вмятины, только фаска и пятна: поверх рисуем два шва
     for i in range(16):
-        t.putpixel((i, 7), PAL['plate'][3] + (255,)); t.putpixel((i, 8), PAL['plate'][0] + (255,))
-        t.putpixel((7, i), PAL['plate'][3] + (255,)); t.putpixel((8, i), PAL['plate'][0] + (255,))
+        t.putpixel((i, 7), PAL['basalt'][3] + (255,)); t.putpixel((i, 8), PAL['basalt'][1] + (255,))
+        t.putpixel((7, i), PAL['basalt'][3] + (255,)); t.putpixel((8, i), PAL['basalt'][1] + (255,))
     if groove:
         for i in range(16): t.putpixel((7, i), PAL['hide'][3] + (255,)); t.putpixel((8, i), PAL['hide'][3] + (255,))
     layer.paste(t, (x0, y0))
