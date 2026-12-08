@@ -169,6 +169,44 @@ for y, r in enumerate(ICON):
         if ch != '.': ic.putpixel((x, y), IC[ch] + (255,))
 ic.save(ROOT + 'item/ashen_architect_helmet.png')
 
+
+# ---------------- 3D-модель предмета (инвентарь, земля, рука): те же кубы, повороты заменены на габаритные коробки ----------------
+import json
+def item_model():
+    k = 0.3
+    els = []
+    for i, (g, mat, x, y, z, w, h, d, piv, rot) in enumerate(CUBES):
+        corners = [(x + dx * w, y + dy * h, z + dz * d) for dx in (0, 1) for dy in (0, 1) for dz in (0, 1)]
+        pts = []
+        for c in corners:
+            r = rotm(c, rot); pts.append((r[0] + piv[0], r[1] + piv[1], r[2] + piv[2]))
+        mn = [min(p[a] for p in pts) for a in range(3)]; mx = [max(p[a] for p in pts) for a in range(3)]
+        fx0, fx1 = 8 + mn[0] * k, 8 + mx[0] * k
+        fy0, fy1 = 8 - (mx[1] + 8) * k, 8 - (mn[1] + 8) * k
+        fz0, fz1 = 8 + mn[2] * k, 8 + mx[2] * k
+        for a in (0, 1, 2):
+            pass
+        if fx1 - fx0 < 0.2: fx1 = fx0 + 0.2
+        if fy1 - fy0 < 0.2: fy1 = fy0 + 0.2
+        if fz1 - fz0 < 0.2: fz1 = fz0 + 0.2
+        uv = faces_uv(*UV[i], *sizes[i])
+        faces = {}
+        for nm in ('north', 'south', 'east', 'west', 'up', 'down'):
+            ux, uy, uw, uh = uv[nm]
+            faces[nm] = {'uv': [round(ux * 16 / TW, 3), round(uy * 16 / TH, 3), round((ux + uw) * 16 / TW, 3), round((uy + uh) * 16 / TH, 3)], 'texture': '#0'}
+        els.append({'from': [round(fx0, 3), round(fy0, 3), round(fz0, 3)], 'to': [round(fx1, 3), round(fy1, 3), round(fz1, 3)], 'faces': faces})
+    model = {'gui_light': 'side', 'textures': {'0': 'echoes:item/ashen_architect_helmet_3d', 'particle': 'echoes:item/ashen_architect_helmet_3d'},
+             'elements': els,
+             'display': {'gui': {'rotation': [28, 215, 0], 'translation': [0, -1, 0], 'scale': [0.95, 0.95, 0.95]},
+                         'ground': {'rotation': [0, 0, 0], 'translation': [0, 2, 0], 'scale': [0.5, 0.5, 0.5]},
+                         'fixed': {'rotation': [0, 180, 0], 'translation': [0, 0, 0], 'scale': [0.8, 0.8, 0.8]},
+                         'thirdperson_righthand': {'rotation': [0, 0, 0], 'translation': [0, 3, 1], 'scale': [0.5, 0.5, 0.5]},
+                         'firstperson_righthand': {'rotation': [0, 200, 0], 'translation': [1, 2, 0], 'scale': [0.6, 0.6, 0.6]},
+                         'head': {'rotation': [0, 0, 0], 'translation': [0, 14, 0], 'scale': [1, 1, 1]}}}
+    json.dump(model, open('src/main/resources/assets/echoes/models/item/ashen_architect_helmet.json', 'w'), indent=1)
+    tex.save(ROOT + 'item/ashen_architect_helmet_3d.png')
+item_model()
+
 # ---------------- Java ----------------
 def f(v): return f'{v:g}f'
 build = ''
