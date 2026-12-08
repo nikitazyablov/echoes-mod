@@ -4,12 +4,13 @@
 import math, random, sys, os
 from PIL import Image, ImageDraw
 random.seed(7)
-TW = TH = 128
+TW = TH = 256
 CUBES0 = None
 CUBES = []   # (glow, mat, x,y,z, w,h,d, pivot, rot)
 
+S = 2   # плотность текстуры: 2 текселя на единицу модели, модель в игре уменьшается вдвое
 def box(mat, x, y, z, w, h, d, pivot=(0, 0, 0), rot=(0, 0, 0)):
-    CUBES.append((mat in ('ember', 'eye', 'lava'), mat, x, y, z, w, h, d, pivot, rot))
+    CUBES.append((mat in ('ember', 'eye', 'lava'), mat, x * S, y * S, z * S, w * S, h * S, d * S, tuple(v * S for v in pivot), rot))
 
 def rotm(p, rot):
     a, b, g = rot; x, y, z = p
@@ -73,23 +74,42 @@ PAL = {'plate': [(118, 113, 120), (84, 80, 86), (60, 57, 63), (36, 34, 39)],
        'eye': [(255, 250, 200), (255, 222, 100), (255, 178, 44), (226, 128, 20)]}
 def jit(c, n=5):
     d = random.randint(-n, n); return tuple(max(0, min(255, v + d)) for v in c)
+def _hash(ix, iy, seed):
+    n = (ix * 374761393 + iy * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFF) / 65535.0
+def vnoise(x, y, seed, cell=4):
+    gx, gy = x / cell, y / cell; ix, iy = int(math.floor(gx)), int(math.floor(gy)); fx, fy = gx - ix, gy - iy
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a, b = _hash(ix, iy, seed), _hash(ix + 1, iy, seed); c, d = _hash(ix, iy + 1, seed), _hash(ix + 1, iy + 1, seed)
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+SEED = [1]
 def face(mat, w, h):
-    # чистая фаска без шума: свет сверху-слева, тень снизу-справа, ровная середина
+    # плотный пиксель-арт: мягкие пятна камня, фаска по краям, вдавленная панель на плитах
+    SEED[0] += 1; sd = SEED[0]
     P = PAL[mat]; im = Image.new('RGBA', (w, h))
     for x in range(w):
         for y in range(h):
             if mat == 'lava':
-                i = min(3, int(y * 4 / max(1, h)))
-                if h == 1: i = 1
+                i = min(3, int((y + 0.6 * vnoise(x, y, sd, 3) * 3) * 4 / max(1, h)))
             elif mat in ('ember', 'eye'):
-                i = 0 if (x, y) == (0, 0) else (2 if (x == w - 1 and w > 1) or (y == h - 1 and h > 1) else 1)
-                if (x, y) == (w - 1, h - 1) and w > 1 and h > 1: i = 3
+                n = vnoise(x, y, sd, 3)
+                i = 0 if n > 0.62 else 1
+                if y >= h - 1 and h > 2 or x >= w - 1 and w > 2: i = 2
             else:
+                n = vnoise(x, y, sd, 4) * 0.75 + vnoise(x, y, sd + 50, 2) * 0.25
                 i = 1
-                if mat == 'bone' and h >= 3 and y % 3 == 2: i = 2           # кольца роста на роге
-                if mat == 'plate' and w >= 5 and h >= 5 and 1 <= x <= w - 2 and 1 <= y <= h - 2 and (x in (1, w - 2) or y in (1, h - 2)):
-                    i = 2 if (x <= 1 or y <= 1) else 2                      # мягкая вдавленная рамка
-                if mat == 'plate' and w >= 4 and h >= 4 and (x, y) in ((w // 2, h // 2), (w // 2 - 1, h // 2), (w // 2, h // 2 - 1), (w // 2 - 1, h // 2 - 1)): i = 2
+                if n < 0.38: i = 2
+                elif n > 0.66: i = 0 if mat != 'bone' else 0
+                if mat == 'bone' and h >= 6 and y % 6 == 5: i = 2
+                if mat == 'plate' and w >= 8 and h >= 8:
+                    # вдавленная панель с фаской
+                    if 2 <= x <= w - 3 and 2 <= y <= h - 3:
+                        edge_t = (y == 2 or x == 2); edge_b = (y == h - 3 or x == w - 3)
+                        if edge_b: i = 0 if False else 1
+                        if edge_t: i = 3
+                        if (y == h - 3 or x == w - 3) and not edge_t: i = 0
+                    if w >= 12 and h >= 12 and w // 2 - 1 <= x <= w // 2 and h // 2 - 1 <= y <= h // 2: i = 3
                 if y == 0 or x == 0: i = 0
                 if (y == h - 1 and h > 1) or (x == w - 1 and w > 2): i = 3
             im.putpixel((x, y), P[i] + (255,))
@@ -112,20 +132,19 @@ tex.save(ROOT + 'entity/architect_helm.png')
 
 # базовый слой: слоёные кованые плиты со швами и ржавой полосой (как броня босса)
 K = {'o': (22, 20, 24), 'd': (46, 43, 49), 'm': (72, 68, 75), 'l': (96, 92, 99), 'h': (122, 117, 125), 'r': (196, 112, 58), 'R': (142, 80, 42), 'e': (255, 130, 28)}
-layer = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
-def plates(x0, y0, w, h, groove=False):
-    # плитки 4x4 с фаской: свет сверху-слева, тень снизу-справа, ровная середина
-    for j in range(h):
-        for i in range(w):
-            px, py = i % 4, j % 4
-            if px == 0 or py == 0: ch = 'l'
-            elif px == 3 or py == 3: ch = 'd'
-            else: ch = 'm'
-            if px == 0 and py == 0: ch = 'h'
-            if groove and i in (3, 4): ch = 'o'
-            layer.putpixel((x0 + i, y0 + j), K[ch] + (255,))
-plates(8, 0, 8, 8, True); plates(16, 0, 8, 8)
-plates(0, 8, 8, 8); plates(16, 8, 8, 8); plates(24, 8, 8, 8); plates(8, 8, 8, 8)
+layer = Image.new('RGBA', (128, 64), (0, 0, 0, 0))
+def plates(x0, y0, groove=False):
+    SEED[0] += 1
+    t = face('plate', 16, 16)
+    # в слое шлема нет гладкой вмятины, только фаска и пятна: поверх рисуем два шва
+    for i in range(16):
+        t.putpixel((i, 7), PAL['plate'][3] + (255,)); t.putpixel((i, 8), PAL['plate'][0] + (255,))
+        t.putpixel((7, i), PAL['plate'][3] + (255,)); t.putpixel((8, i), PAL['plate'][0] + (255,))
+    if groove:
+        for i in range(16): t.putpixel((7, i), PAL['hide'][3] + (255,)); t.putpixel((8, i), PAL['hide'][3] + (255,))
+    layer.paste(t, (x0, y0))
+plates(16, 0, True); plates(32, 0)
+plates(0, 16); plates(32, 16); plates(48, 16); plates(16, 16)
 layer.save(ROOT + 'models/armor/ashen_architect_layer_1.png')
 
 # иконка предмета
@@ -195,6 +214,7 @@ public class ArchitectHelmFeature extends RenderLayer<AbstractClientPlayer, Play
         var consumer = consumers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         matrices.pushPose();
         getParentModel().head.translateAndRotate(matrices);
+        matrices.scale(0.5f, 0.5f, 0.5f);
         solid.render(matrices, consumer, light, OverlayTexture.NO_OVERLAY);
         glow.render(matrices, consumer, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         matrices.popPose();
@@ -208,11 +228,11 @@ if len(sys.argv) > 1:
     items = []
     def solid(x, y, z, w, h, d, col): items.append(((x, y, z, w, h, d), (0, 0, 0), (0, 0, 0), col))
     skin = (190, 140, 110)
-    solid(-4, -8, -4, 8, 8, 8, skin)
-    solid(-4, 0, -2, 8, 6, 4, (40, 40, 48))
-    items.append(((-5, -9, -5, 10, 10, 10), (0, 0, 0), (0, 0, 0), ('L', faces_uv(0, 0, 8, 8, 8))))
+    solid(-8, -16, -8, 16, 16, 16, skin)
+    solid(-8, 0, -4, 16, 12, 8, (40, 40, 48))
+    items.append(((-10, -18, -10, 20, 20, 20), (0, 0, 0), (0, 0, 0), ('L', faces_uv(0, 0, 16, 16, 16))))
     for i, c in enumerate(CUBES): items.append(((c[2], c[3], c[4]) + sizes[i], c[8], c[9], i))
-    def render(yaw, elev=0.22, W=700, H=800, k=21):
+    def render(yaw, elev=0.22, W=700, H=800, k=10.5):
         out = []
         for b, piv, rot, col in items:
             x, y, z, w, h, d = b
@@ -237,7 +257,7 @@ if len(sys.argv) > 1:
                         q = []
                         for a, bb in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
                             p = tr([o[m] + du[m] * a / nu + dv[m] * bb / nv for m in range(3)])
-                            X = p[0] * math.cos(yaw) + p[2] * math.sin(yaw); Z = -p[0] * math.sin(yaw) + p[2] * math.cos(yaw); Y = -(p[1] + 4)
+                            X = p[0] * math.cos(yaw) + p[2] * math.sin(yaw); Z = -p[0] * math.sin(yaw) + p[2] * math.cos(yaw); Y = -(p[1] + 8)
                             q.append((W / 2 - X * k, H / 2 - (Y * math.cos(elev) + Z * math.sin(elev)) * k, Z * math.cos(elev) - Y * math.sin(elev)))
                         glowing = isinstance(col, int) and CUBES[col][0]
                         sh = 1.0 if glowing else {'up': 1.2, 'down': 0.65, 'north': 1.0, 'south': 0.9}.get(nm, 0.8)
