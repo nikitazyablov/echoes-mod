@@ -206,6 +206,7 @@ public class ArchitectHelmFeature extends RenderLayer<AbstractClientPlayer, Play
     private static final int FULL_BRIGHT = 0xF000F0;
     private final ModelPart solid;
     private final ModelPart glow;
+    private int lastTick = -1;
 
     public ArchitectHelmFeature(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> context) {
         super(context);
