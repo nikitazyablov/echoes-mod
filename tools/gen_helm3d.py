@@ -70,7 +70,7 @@ PAL = {'plate': [(150, 142, 148), (108, 101, 107), (74, 69, 75), (44, 40, 46)],
 def jit(c, n=5):
     d = random.randint(-n, n); return tuple(max(0, min(255, v + d)) for v in c)
 def face(mat, w, h):
-    # плотность как у кирасы: крупные пиксели, свет сверху слева, тень снизу справа
+    # чистая фаска без шума: свет сверху-слева, тень снизу-справа, ровная середина
     P = PAL[mat]; im = Image.new('RGBA', (w, h))
     for x in range(w):
         for y in range(h):
@@ -78,11 +78,12 @@ def face(mat, w, h):
                 i = 0 if (x, y) == (0, 0) else (2 if (x == w - 1 and w > 1) or (y == h - 1 and h > 1) else 1)
                 if (x, y) == (w - 1, h - 1) and w > 1 and h > 1: i = 3
             else:
-                i = 1 if random.random() < 0.6 else 2
+                i = 1
+                if mat == 'bone' and h >= 3 and y % 3 == 2: i = 2           # кольца роста на роге
+                if mat == 'plate' and w >= 5 and h >= 5 and 1 <= x <= w - 2 and 1 <= y <= h - 2 and (x in (1, w - 2) or y in (1, h - 2)):
+                    i = 2 if (x <= 1 or y <= 1) else 2                      # мягкая вдавленная рамка
                 if y == 0 or x == 0: i = 0
                 if (y == h - 1 and h > 1) or (x == w - 1 and w > 2): i = 3
-                if mat == 'plate' and w >= 6 and h >= 6 and 2 <= x <= w - 3 and 2 <= y <= h - 3 and (x in (2, w - 3) or y in (2, h - 3)):
-                    i = 3 if (x + y) % 5 else 2                  # вырезанная квадратная рамка, как у босса
             im.putpixel((x, y), P[i] + (255,))
     return im
 def faces_uv(u, v, w, h, d):
@@ -104,20 +105,19 @@ tex.save(ROOT + 'entity/architect_helm.png')
 # базовый слой: слоёные кованые плиты со швами и ржавой полосой (как броня босса)
 K = {'o': (20, 17, 19), 'd': (46, 42, 47), 'm': (76, 71, 77), 'l': (108, 101, 107), 'h': (150, 142, 148), 'r': (190, 112, 62), 'R': (146, 82, 46), 'e': (255, 130, 28)}
 layer = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
-def plates(x0, y0, w, h, shift=0, band=None):
-    rows = ('hllm', 'lmmd', 'oddo')
+def plates(x0, y0, w, h, groove=False):
+    # плитки 4x4 с фаской: свет сверху-слева, тень снизу-справа, ровная середина
     for j in range(h):
         for i in range(w):
-            ch = rows[j % 3][(i + shift + (2 if (j // 3) % 2 else 0)) % 4]
-            if j % 3 == 2: ch = 'o'
-            if band is not None and j == band: ch = 'r'
-            if band is not None and j == band + 1: ch = 'R'
+            px, py = i % 4, j % 4
+            if px == 0 or py == 0: ch = 'l'
+            elif px == 3 or py == 3: ch = 'd'
+            else: ch = 'm'
+            if px == 0 and py == 0: ch = 'h'
+            if groove and i in (3, 4): ch = 'o'
             layer.putpixel((x0 + i, y0 + j), K[ch] + (255,))
-plates(8, 0, 8, 8); plates(16, 0, 8, 8, 1)
-plates(0, 8, 8, 8, 1); plates(16, 8, 8, 8, 3); plates(24, 8, 8, 8, 2); plates(8, 8, 8, 8, 0)
-for (fx, fy) in ((8, 8), (0, 8), (16, 8), (24, 8)):
-    for x in (1, 4, 6): layer.putpixel((fx + x, fy + 2), K['e'] + (255,))
-for x in (2, 5): layer.putpixel((8 + x, 3), K['e'] + (255,)); layer.putpixel((16 + x, 3), K['e'] + (255,))
+plates(8, 0, 8, 8, True); plates(16, 0, 8, 8)
+plates(0, 8, 8, 8); plates(16, 8, 8, 8); plates(24, 8, 8, 8); plates(8, 8, 8, 8)
 layer.save(ROOT + 'models/armor/ashen_architect_layer_1.png')
 
 # иконка предмета
