@@ -10,7 +10,7 @@ CUBES = []   # (glow, mat, x,y,z, w,h,d, pivot, rot)
 
 S = 2   # плотность текстуры: 2 текселя на единицу модели, модель в игре уменьшается вдвое
 def box(mat, x, y, z, w, h, d, pivot=(0, 0, 0), rot=(0, 0, 0)):
-    CUBES.append((mat in ('ember', 'eye', 'lava'), mat, x * S, y * S, z * S, w * S, h * S, d * S, tuple(v * S for v in pivot), rot))
+    CUBES.append((mat in ('ember', 'eye', 'lava', 'crack'), mat, x * S, y * S, z * S, w * S, h * S, d * S, tuple(v * S for v in pivot), rot))
 
 def rotm(p, rot):
     a, b, g = rot; x, y, z = p
@@ -30,11 +30,14 @@ box('trim', -2, -10.8, 4.6, 4, 1, 1)
 for sx in (-1, 1):
     for k, (z, h) in enumerate(((-3.0, 2), (-0.5, 3), (2.0, 2))):
         box('plate', (2.8 if sx > 0 else -3.8), -9.8 - h, z, 1, h, 1)
+# микро-трещина на лбу: тусклый жар
+for (cx_, cy_) in ((0, -8.6), (-1, -7.9), (0, -7.3)):
+    box('crack', cx_ - 0.5, cy_, -5.65, 1, 1, 1)
 # нос и глаза в нише под тяжёлыми бровями
 box('hide', -4.5, -6.0, -6.0, 9, 3, 1)
 box('plate', -1.0, -6.2, -6.6, 2, 9, 1)
 for s in (-1, 1):
-    box('ember', 1.0 if s > 0 else -4.0, -4.9, -6.4, 3, 1, 1)
+    box('eye', 0.8 if s > 0 else -4.8, -4.7, -6.5, 4, 1, 1)
     box('plate', -2, -1, -1, 4, 2, 2, (s * 2.6, -6.3, -6.2), (0, 0, -s * 0.3))   # угрюмая бровь
     # нижние лицевые плиты в медных рамках
     xs = 1.0 if s > 0 else -5.0
@@ -52,21 +55,26 @@ box('plate', -1.5, 1.0, -6.2, 3, 2, 1)
 # рога: толстые, тёмные, с лавовыми кончиками
 def horn(s):
     pos = (s * 5.0, -7.5, 0.0)
-    chain = [(1.25, 0.0, 3, 4, 'plate'), (0.75, 0.0, 4, 4, 'plate'), (0.25, 0.0, 3, 3, 'plate'), (-0.25, 0.0, 2, 3, 'lava'), (-0.3, 0.0, 2, 2, 'lava')]
+    chain = [(1.2, -0.2, 3, 4, 'plate'), (0.75, -0.45, 4, 4, 'plate'), (0.4, -0.7, 4, 3, 'plate'), (0.15, -0.9, 3, 2, 'char'), (0.0, -1.0, 3, 1, 'char')]
     for i, (th, pitch, L, w, mat) in enumerate(chain):
         rot = (pitch, 0, s * th)
         box(mat, -w / 2, -L, -w / 2, w, L, w, pos, rot)
         v = rotm((0, -L, 0), rot)
         pos = tuple(pos[i2] + v[i2] for i2 in range(3))
 for s in (-1, 1): horn(s)
+# пара шипов ближе к затылку
+for s_ in (-1, 1):
+    box('plate', -0.5, -3, -0.5, 1, 3, 1, (s_ * 2.4, -9.8, 3.2), (-0.55, 0, s_ * 0.15))
 # затылок
 box('hide', -4.5, -3.0, 5.0, 9, 3, 1)
 box('plate', -3.5, -9.0, 5.0, 7, 5, 1)
 box('trim', -4.5, -9.4, 5.6, 9, 1, 1)
 
 # ---------------- текстуры ----------------
-PAL = {'plate': [(118, 113, 120), (84, 80, 86), (60, 57, 63), (36, 34, 39)],
-       'hide': [(58, 52, 54), (38, 34, 36), (26, 23, 25), (14, 12, 13)],
+PAL = {'plate': [(96, 91, 98), (66, 62, 69), (46, 43, 50), (26, 24, 30)],
+       'hide': [(46, 40, 42), (30, 26, 28), (20, 17, 19), (10, 8, 9)],
+       'char': [(70, 52, 46), (44, 33, 31), (30, 22, 22), (16, 12, 12)],
+       'crack': [(255, 150, 40), (214, 100, 24), (170, 70, 16), (120, 44, 10)],
        'trim': [(214, 128, 70), (178, 100, 52), (130, 72, 38), (84, 46, 28)],
        'bone': [(244, 236, 216), (212, 200, 180), (166, 152, 138), (116, 100, 94)],
        'ember': [(255, 236, 150), (255, 150, 36), (232, 84, 12), (170, 44, 8)],
@@ -92,7 +100,7 @@ def face(mat, w, h):
         for y in range(h):
             if mat == 'lava':
                 i = min(3, int((y + 0.6 * vnoise(x, y, sd, 3) * 3) * 4 / max(1, h)))
-            elif mat in ('ember', 'eye'):
+            elif mat in ('ember', 'eye', 'crack'):
                 n = vnoise(x, y, sd, 3)
                 i = 0 if n > 0.62 else 1
                 if y >= h - 1 and h > 2 or x >= w - 1 and w > 2: i = 2
@@ -174,6 +182,8 @@ package dev.echoes.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.echoes.EchoesMod;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -211,6 +221,19 @@ public class ArchitectHelmFeature extends RenderLayer<AbstractClientPlayer, Play
                        AbstractClientPlayer player, float limbAngle, float limbDistance, float tickDelta,
                        float time, float headYaw, float headPitch) {{
         if (player.isInvisible() || !player.getItemBySlot(EquipmentSlot.HEAD).is(EchoesMod.ARCHITECT_HELM.get())) return;
+        // парящие угольки над рогами (не в первом лице у себя, чтобы не мешали)
+        Minecraft mc = Minecraft.getInstance();
+        if (player.tickCount != lastTick && !(player == mc.player && mc.options.getCameraType().isFirstPerson())) {{
+            lastTick = player.tickCount;
+            var rnd = player.getRandom();
+            if (rnd.nextFloat() < 0.22f) {{
+                double a = Math.toRadians(player.yBodyRot);
+                double sideSign = rnd.nextBoolean() ? 1 : -1;
+                double ox = Math.cos(a) * 0.33 * sideSign, oz = Math.sin(a) * 0.33 * sideSign;
+                player.level().addParticle(ParticleTypes.SMALL_FLAME, player.getX() + ox, player.getEyeY() + 0.55 + rnd.nextFloat() * 0.15,
+                        player.getZ() + oz, 0.0, 0.012 + rnd.nextFloat() * 0.01, 0.0);
+            }}
+        }}
         var consumer = consumers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
         matrices.pushPose();
         getParentModel().head.translateAndRotate(matrices);
