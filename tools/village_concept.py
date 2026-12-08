@@ -32,8 +32,9 @@ COL = {
     'flower_r': (214, 60, 60), 'flower_y': (236, 206, 70), 'flower_b': (110, 130, 230), 'flower_w': (236, 236, 240),
     'wool_t': (40, 150, 140), 'wool_o': (232, 132, 42), 'chimney': (150, 148, 150),
 }
-EMIT = {'lantern', 'soul', 'forge', 'crystal', 'win'}
-SHAPE = {'flower_r': (0.25, 0.55), 'flower_y': (0.25, 0.55), 'flower_b': (0.25, 0.55), 'flower_w': (0.25, 0.55),
+COL.update({'ash': (92, 90, 92), 'char': (38, 32, 32), 'char_l': (62, 52, 48), 'smoke': (44, 42, 46), 'fire': (255, 110, 30), 'fire_y': (255, 190, 70)})
+EMIT = {'fire', 'fire_y', 'lantern', 'soul', 'forge', 'crystal', 'win'}
+SHAPE = {'fire': (0.15, 0.85), 'fire_y': (0.3, 0.6), 'smoke': (0.2, 0.9), 'flower_r': (0.25, 0.55), 'flower_y': (0.25, 0.55), 'flower_b': (0.25, 0.55), 'flower_w': (0.25, 0.55),
          'wheat': (0.0, 0.6), 'fence': (0.36, 1.0), 'lantern': (0.28, 0.6), 'soul': (0.28, 0.6)}
 
 W = {}   # (x, y, z) -> имя блока
@@ -1181,6 +1182,86 @@ def stall(x0, z0, w=4, d=3, c1='wool_t', c2='wool_c', facing='S'):
     put(x0 + 1, base + 1, z0 + 1, 'barrel')
 
 
+def burn(seed=77):
+    """Превращает живую деревню в сожжённую: обугленные стены, провалившиеся крыши, пожары, дым, пепел."""
+    rnd = random.Random(seed)
+    WOOD = {'plank', 'plank_d', 'log', 'hay', 'barrel', 'fence', 'roof_w', 'roof_wd', 'roof_d', 'wool_p', 'wool_c', 'wool_r',
+            'wool_t', 'wool_o'}
+    PLASTER = {'plaster_w', 'plaster_b', 'plaster_p', 'plaster_y'}
+    ROOFS = {'terra', 'terra_d', 'slate_p', 'slate_pd', 'roof_s'}
+    top = {}
+    for (x, y, z) in W:
+        if (x, z) not in top or y > top[(x, z)]:
+            top[(x, z)] = y
+    ground = {}
+    for (x, y, z), n in W.items():
+        if n in ('grass', 'dirt', 'path', 'cobble', 'sand', 'farmland', 'stone_d') and y >= ground.get((x, z), -1):
+            ground[(x, z)] = y
+    fires = []
+    for (x, y, z), n in list(W.items()):
+        g = ground.get((x, z), 0)
+        hgt = y - g
+        if n in ('grass',) and rnd.random() < 0.5:
+            W[(x, y, z)] = 'ash'
+            continue
+        if n == 'farmland':
+            W[(x, y, z)] = 'char_l' if rnd.random() < 0.6 else 'ash'
+            continue
+        if hgt <= 0:
+            continue
+        if n in ('lantern', 'win', 'glass', 'flower_r', 'flower_y', 'flower_b', 'flower_w', 'moss', 'wheat', 'leaves', 'soul'):
+            if n == 'leaves':
+                W[(x, y, z)] = 'char' if rnd.random() < 0.35 else None
+            elif n == 'wheat':
+                W[(x, y, z)] = 'char' if rnd.random() < 0.5 else None
+            elif n in ('lantern', 'soul'):
+                W[(x, y, z)] = None
+            else:
+                W[(x, y, z)] = 'char' if n in ('win', 'glass') and rnd.random() < 0.5 else None
+            if W[(x, y, z)] is None:
+                del W[(x, y, z)]
+            continue
+        # обрушения: чем выше блок, тем вероятнее он пропал
+        p_gone = 0.0
+        if n in ROOFS or n in {'roof_w', 'roof_wd', 'roof_d'}:
+            p_gone = 0.42
+        elif hgt > 4:
+            p_gone = min(0.6, 0.08 * (hgt - 3))
+        if rnd.random() < p_gone:
+            del W[(x, y, z)]
+            continue
+        if n in WOOD or n in PLASTER or n in ROOFS:
+            r = rnd.random()
+            W[(x, y, z)] = 'char' if r < 0.62 else ('char_l' if r < 0.88 else n)
+            if n in ('fence',) and rnd.random() < 0.5:
+                del W[(x, y, z)]
+                continue
+        elif n == 'stone' and hgt > 3 and rnd.random() < 0.25:
+            del W[(x, y, z)]
+            continue
+        elif n == 'stone' and rnd.random() < 0.3:
+            W[(x, y, z)] = 'stone_d'
+    # пожары на обугленных обломках + дым
+    cand = [(x, y, z) for (x, y, z), n in W.items() if n in ('char', 'char_l') and (x, y + 1, z) not in W and y - ground.get((x, z), 0) >= 1]
+    rnd.shuffle(cand)
+    for (x, y, z) in cand[: int(len(cand) * 0.016)]:
+        W[(x, y + 1, z)] = 'fire'
+        if rnd.random() < 0.5 and (x, y + 2, z) not in W:
+            W[(x, y + 2, z)] = 'fire_y'
+        for k in range(rnd.randint(5, 14)):
+            if (x + (k // 4) % 2, y + 3 + k, z) not in W:
+                W[(x + (k // 4) % 2, y + 3 + k, z)] = 'smoke'
+    # обломки на земле
+    for (x, z), g in list(ground.items()):
+        if rnd.random() < 0.02 and (x, g + 1, z) not in W:
+            W[(x, g + 1, z)] = 'char' if rnd.random() < 0.7 else 'ash'
+
+
+def build_burnt():
+    build_organic()
+    burn()
+
+
 def build_gallery():
     global N, SURF
     N = 66
@@ -1794,7 +1875,13 @@ def build_landmarks2():
     cartographer(38, 36, 9, 8, 'S', rnd)
 
 
-if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'landmarks2':
+if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'burnt':
+    os.makedirs(sys.argv[1], exist_ok=True)
+    build_burnt()
+    render(0, oyf=0.08, S=7, tint=(0.92, 0.84, 0.82)).save(os.path.join(sys.argv[1], 'village_burnt_se.png'))
+    render(1, oyf=0.08, S=7, tint=(0.92, 0.84, 0.82)).save(os.path.join(sys.argv[1], 'village_burnt_sw.png'))
+    print('готово')
+elif __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[2] == 'landmarks2':
     os.makedirs(sys.argv[1], exist_ok=True)
     build_landmarks2()
     render(0, oyf=0.1, S=15, size=(1800, 1250)).save(os.path.join(sys.argv[1], 'landmarks2.png'))
