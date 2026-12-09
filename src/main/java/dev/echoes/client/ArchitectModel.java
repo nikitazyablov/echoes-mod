@@ -663,10 +663,12 @@ public class ArchitectModel extends HierarchicalModel<AshenArchitectEntity> {
         float after = 0; // тиков после удара: цепи ещё качаются
         float coming = 0; // сколько ещё длится атака
         if (state == AshenArchitectEntity.STATE_WINDUP || state == AshenArchitectEntity.STATE_FLIGHT
-                || state == AshenArchitectEntity.STATE_RETRACT || state == AshenArchitectEntity.STATE_PULL) {
+                || state == AshenArchitectEntity.STATE_RETRACT || state == AshenArchitectEntity.STATE_PULL
+                || state == AshenArchitectEntity.STATE_ZIP) {
             float ex = 0, cock = 0; // 1 = клешня вытянута вперёд / отведена назад для броска
-            if (state == AshenArchitectEntity.STATE_WINDUP) {
-                cock = smooth(Math.min(st / AshenArchitectEntity.WINDUP, 1));
+            if (state == AshenArchitectEntity.STATE_WINDUP
+                    || (state == AshenArchitectEntity.STATE_ZIP && st < AshenArchitectEntity.ZIP_LAUNCH)) {
+                cock = smooth(Math.min(st / (state == AshenArchitectEntity.STATE_ZIP ? AshenArchitectEntity.ZIP_LAUNCH : AshenArchitectEntity.WINDUP), 1));
                 jaws = 1;
             } else if (state == AshenArchitectEntity.STATE_FLIGHT) {
                 ex = smooth(Math.min(st / 3.0f, 1));

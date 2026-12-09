@@ -24,12 +24,29 @@ public class ArchitectRenderer extends MobRenderer<AshenArchitectEntity, Archite
     private static final ResourceLocation TEXTURE = EchoesMod.id("textures/entity/architect.png");
     private static final RenderType GLOW = RenderType.eyes(EchoesMod.id("textures/entity/architect_glow.png"));
 
+    private static final RenderType HOT = RenderType.eyes(EchoesMod.id("textures/entity/architect_hot.png"));
+
     public ArchitectRenderer(EntityRendererProvider.Context context) {
         super(context, new ArchitectModel(context.bakeLayer(ArchitectModel.LAYER)), 3.5f);
         addLayer(new EyesLayer<AshenArchitectEntity, ArchitectModel>(this) {
             @Override
             public RenderType renderType() {
                 return GLOW;
+            }
+        });
+        // раскалённый молот: пока он заряжен (или идёт ковка), его кубы светятся поверх обычной текстуры
+        addLayer(new EyesLayer<AshenArchitectEntity, ArchitectModel>(this) {
+            @Override
+            public RenderType renderType() {
+                return HOT;
+            }
+
+            @Override
+            public void render(PoseStack pose, MultiBufferSource buffer, int light, AshenArchitectEntity entity,
+                               float limbSwing, float limbSwingAmount, float partialTick, float age, float headYaw, float headPitch) {
+                if (entity.forged() > 0 || entity.attackState() == AshenArchitectEntity.STATE_FORGE) {
+                    super.render(pose, buffer, light, entity, limbSwing, limbSwingAmount, partialTick, age, headYaw, headPitch);
+                }
             }
         });
     }

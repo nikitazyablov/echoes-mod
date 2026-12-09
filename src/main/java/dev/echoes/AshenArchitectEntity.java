@@ -1,5 +1,6 @@
 package dev.echoes;
 
+import dev.echoes.world.FoundryArena;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
@@ -88,6 +89,9 @@ public class AshenArchitectEntity extends Monster {
     public static final int STATE_STUN = 10;
     /** кует усиленный молот: стоит и колотит по наковальне, пока его не собьют */
     public static final int STATE_FORGE = 11;
+    /** подтягивается хуком к арке у кузницы: замах, полёт крюка, рывок */
+    public static final int STATE_ZIP = 12;
+    public static final int ZIP_LAUNCH = 12;
     public static final int STUN_LEN = 100;
     public static final int FORGE_LEN = 150;
     public static final int FORGE_CHARGE = 130;
@@ -267,7 +271,8 @@ public class AshenArchitectEntity extends Monster {
     public boolean clawThrown() {
         int state = attackState();
         return state == STATE_FLIGHT || state == STATE_RETRACT || state == STATE_PULL
-                || (state == STATE_HOLD && stateTicks < HOLD_SMASH);
+                || (state == STATE_HOLD && stateTicks < HOLD_SMASH)
+                || (state == STATE_ZIP && stateTicks >= ZIP_LAUNCH);
     }
 
     public Vec3 thrownClawPos(float partialTick) {
@@ -681,7 +686,15 @@ public class AshenArchitectEntity extends Monster {
             case A_FORGE -> {
                 cds[A_FORGE] = 20 * 50;
                 gap = base + FORGE_LEN;
-                setState(STATE_FORGE);
+                if (home != null) {
+                    // хук к арке над кузницей, рывок к ней и ковка у наковальни
+                    gap += 80;
+                    forgeAfter = true;
+                    setState(STATE_ZIP);
+                    playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.4f);
+                } else {
+                    setState(STATE_FORGE);
+                }
             }
             default -> {
                 cds[A_COMBO] = 20 * 12;
@@ -706,7 +719,11 @@ public class AshenArchitectEntity extends Monster {
                 aim(null, false);
                 float u = smooth(stateTicks / (float) RETRACT);
                 setHook(retractFrom.lerp(chainStart(), u));
-                if (stateTicks >= RETRACT) setState(STATE_IDLE);
+                if (stateTicks >= RETRACT) {
+                    boolean forge = forgeAfter;
+                    forgeAfter = false;
+                    setState(forge ? STATE_FORGE : STATE_IDLE);
+                }
             }
             case STATE_PULL -> pullVictim();
             case STATE_HOLD -> holdVictim();
@@ -716,6 +733,7 @@ public class AshenArchitectEntity extends Monster {
             case STATE_RAIN -> rainTick();
             case STATE_STUN -> stunTick();
             case STATE_FORGE -> forgeTick();
+            case STATE_ZIP -> zipTick();
             default -> {
             }
         }
@@ -875,6 +893,7 @@ public class AshenArchitectEntity extends Monster {
 
     private void startRoar(int newPhase) {
         swingTicks = 0;
+        forgeAfter = false;
         release();
         fissures.clear();
         ringAge = -1;
@@ -1094,6 +1113,7 @@ public class AshenArchitectEntity extends Monster {
     public void stagger() {
         if (level().isClientSide || !isAlive() || attackState() == STATE_ROAR) return;
         swingTicks = 0;
+        forgeAfter = false;
         comboNext = -1;
         release();
         setState(STATE_STUN);
@@ -1153,6 +1173,56 @@ public class AshenArchitectEntity extends Monster {
             tellNearby("Молот раскалён! Три удара будут бить сильнее и раскалывать пол.");
         }
         if (t >= FORGE_LEN) setState(STATE_IDLE);
+    }
+
+    private boolean forgeAfter;
+
+    private Vec3 forgeStand() {
+        return new Vec3(home.getX() + 0.5 + FoundryArena.FORGE_DX + 6, home.getY() + 1, home.getZ() + 0.5);
+    }
+
+    private Vec3 archPoint() {
+        return new Vec3(home.getX() + 0.5 + FoundryArena.ARCH_DX + 1.0, home.getY() + FoundryArena.ARCH_H + 1.6, home.getZ() + 0.5);
+    }
+
+    /** хук улетает в балку арки над кузницей, потом тянет босса к наковальне; встал: отпускает цепь и начинает ковать */
+    private void zipTick() {
+        int t = stateTicks;
+        Vec3 arch = archPoint();
+        Vec3 stand = forgeStand();
+        if (t < ZIP_LAUNCH) {
+            float want = (float) (Mth.atan2(arch.z - getZ(), arch.x - getX()) * Mth.RAD_TO_DEG) - 90;
+            swingYaw = Mth.approachDegrees(swingYaw, want, 12);
+            aim(null, false);
+            return;
+        }
+        aim(null, false);
+        if (t == ZIP_LAUNCH) {
+            setHook(chainStart());
+            playSound(SoundEvents.CHAIN_BREAK, 3.0f, 0.6f);
+            playSound(SoundEvents.CROSSBOW_SHOOT, 2.0f, 0.5f);
+        }
+        Vec3 hook = hookPos();
+        Vec3 toArch = arch.subtract(hook);
+        if (toArch.length() > 2.0 && t < ZIP_LAUNCH + 30) {
+            setHook(hook.add(toArch.normalize().scale(2.4)));
+            return;
+        }
+        setHook(arch);
+        Vec3 flat = new Vec3(stand.x - getX(), 0, stand.z - getZ());
+        double d = flat.length();
+        if (d < 1.0 || t > ZIP_LAUNCH + 90) {
+            setDeltaMovement(0, getDeltaMovement().y, 0);
+            swingYaw = 90;
+            forgeAfter = true;
+            playSound(SoundEvents.ANVIL_LAND, 3.0f, 0.5f);
+            ((ServerLevel) level()).sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.3, getZ(), 30, 2.0, 0.2, 2.0, 0.05);
+            startRetract();
+            return;
+        }
+        Vec3 v = flat.normalize().scale(Math.min(1.6, d * 0.5 + 0.35));
+        setDeltaMovement(v.x, getDeltaMovement().y, v.z);
+        if (t % 4 == 0) ((ServerLevel) level()).sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.3, getZ(), 6, 1.5, 0.1, 1.5, 0.02);
     }
 
     private void tellNearby(String text) {
