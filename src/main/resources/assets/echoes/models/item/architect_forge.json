@@ -1,1 +1,1 @@
-{"parent": "echoes:block/architect_forge"}
+{"parent": "minecraft:item/generated", "textures": {"layer0": "echoes:item/architect_forge"}}

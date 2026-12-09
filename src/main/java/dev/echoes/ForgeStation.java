@@ -29,8 +29,9 @@ public final class ForgeStation {
 
     public static void onUse(PlayerInteractEvent.RightClickBlock event) {
         if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getLevel() instanceof ServerLevel level)) return;
-        BlockPos pos = event.getPos();
-        if (!level.getBlockState(pos).is(EchoesMod.ARCHITECT_FORGE)) return;
+        BlockState clickedState = level.getBlockState(event.getPos());
+        if (!clickedState.is(EchoesMod.ARCHITECT_FORGE)) return;
+        BlockPos pos = ArchitectForgeBlock.anchorOf(event.getPos(), clickedState);
         Player player = event.getEntity();
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);

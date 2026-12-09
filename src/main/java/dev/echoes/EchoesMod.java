@@ -159,7 +159,8 @@ public class EchoesMod {
     private static final Supplier<Item> CRUCIBLE_ITEM = ITEMS.register("forge_crucible",
             () -> new BlockItem(CRUCIBLE, new Item.Properties().rarity(Rarity.RARE)));
     private static final Supplier<Item> FORGE_ITEM = ITEMS.register("architect_forge",
-            () -> new BlockItem(ARCHITECT_FORGE, new Item.Properties().rarity(Rarity.EPIC)));
+            () -> new ArchitectForgeItem(new Item.Properties().rarity(Rarity.EPIC)));
+    public static final Supplier<Item> FORGE_ITEM_HOLDER = FORGE_ITEM;
     public static Supplier<Item> RIFT_CRYSTAL;
     private static final Supplier<Item> SHARD = ITEMS.register("rift_shard",
             () -> new RiftShardItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));

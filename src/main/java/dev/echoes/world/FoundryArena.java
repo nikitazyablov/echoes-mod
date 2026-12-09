@@ -184,13 +184,11 @@ public final class FoundryArena {
         for (int dz = -1; dz <= 1; dz += 2) {
             for (int c = 1; c <= 3; c++) set(level, pos.set(cx + ARCH_DX, fy + ARCH_H - c + 1, cz + dz * 2), Blocks.CHAIN.defaultBlockState());
         }
-        set(level, pos.set(cx + FORGE_DX, fy + 1, cz), EchoesMod.ARCHITECT_FORGE.defaultBlockState());
+        dev.echoes.ArchitectForgeBlock.form(level, new BlockPos(cx + FORGE_DX, fy + 1, cz), net.minecraft.core.Direction.EAST);
         for (int zs = -1; zs <= 1; zs += 2) {
             set(level, pos.set(cx + FORGE_DX - 2, fy + 1, cz + zs * 2), Blocks.POLISHED_BLACKSTONE_BRICK_WALL.defaultBlockState());
             set(level, pos.set(cx + FORGE_DX - 2, fy + 2, cz + zs * 2), Blocks.LANTERN.defaultBlockState());
         }
-        set(level, pos.set(cx + FORGE_DX + 1, fy + 1, cz - 2), Blocks.LAVA_CAULDRON.defaultBlockState());
-        set(level, pos.set(cx + FORGE_DX + 1, fy + 1, cz + 2), Blocks.LAVA_CAULDRON.defaultBlockState());
 
         // 6c. грузы на цепях стоят на арене с самого начала (с ними можно говорить; работают во 2 фазе боя)
         for (int i = 0; i < 4; i++) {
