@@ -1,6 +1,12 @@
 package dev.echoes.client;
 
+import dev.echoes.NpcEntity;
+import dev.echoes.EchoesMod;
 import dev.echoes.dialogue.DialogueNet;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,6 +25,13 @@ import java.util.List;
  */
 public class DialogueScreen extends Screen {
     private static final int LINE_H = 11;
+    private static final int PORT = 88;
+    /** Портрет: false = нарисованный 2D, true = живая 3D-голова NPC. Запоминается до выхода из игры. */
+    private static boolean portrait3d = false;
+
+    private final int entityId;
+    private NpcEntity npc;
+    private int textX;
 
     private final String speaker;
     private final String text;
@@ -31,8 +44,9 @@ public class DialogueScreen extends Screen {
     private boolean sent;
     private int panelX, panelW, panelTop, panelH;
 
-    public DialogueScreen(String speaker, String text, List<String> choices) {
+    public DialogueScreen(int entityId, String speaker, String text, List<String> choices) {
         super(Component.literal(speaker));
+        this.entityId = entityId;
         this.speaker = speaker;
         this.text = text;
         this.choices = choices;
@@ -40,12 +54,15 @@ public class DialogueScreen extends Screen {
 
     @Override
     protected void init() {
-        panelW = Math.min(width - 40, 420);
+        panelW = Math.min(width - 40, 480);
         panelX = (width - panelW) / 2;
+        Entity found = Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getEntity(entityId) : null;
+        npc = found instanceof NpcEntity n ? n : null;
+        textX = panelX + 12 + (npc != null ? PORT + 8 : 0);
 
         lines.clear();
         total = 0;
-        for (FormattedText line : font.getSplitter().splitLines(text, panelW - 24, Style.EMPTY)) {
+        for (FormattedText line : font.getSplitter().splitLines(text, panelX + panelW - 12 - textX, Style.EMPTY)) {
             String s = line.getString();
             lines.add(s);
             total += s.length();
@@ -53,20 +70,27 @@ public class DialogueScreen extends Screen {
 
         int rows = Math.max(1, choices.size());
         panelH = 24 + lines.size() * LINE_H + 8 + rows * 24 + 4;
+        if (npc != null) panelH = Math.max(panelH, PORT + 16);
         panelTop = height - panelH - 20;
 
         buttons.clear();
         int y = panelTop + 24 + lines.size() * LINE_H + 8;
         if (choices.isEmpty()) {
             buttons.add(addRenderableWidget(Button.builder(Component.literal("Закрыть"), b -> onClose())
-                    .bounds(panelX + 12, y, panelW - 24, 20).build()));
+                    .bounds(textX, y, panelX + panelW - 12 - textX, 20).build()));
         } else {
             for (int i = 0; i < choices.size(); i++) {
                 final int index = i;
                 buttons.add(addRenderableWidget(
                         Button.builder(Component.literal((i + 1) + ". " + choices.get(i)), b -> pick(index))
-                                .bounds(panelX + 12, y + i * 24, panelW - 24, 20).build()));
+                                .bounds(textX, y + i * 24, panelX + panelW - 12 - textX, 20).build()));
             }
+        }
+        if (npc != null) {
+            addRenderableWidget(Button.builder(Component.literal(portrait3d ? "2D" : "3D"), b -> {
+                portrait3d = !portrait3d;
+                b.setMessage(Component.literal(portrait3d ? "2D" : "3D"));
+            }).bounds(panelX + 8 + PORT - 24, panelTop + 8 + PORT - 14, 22, 12).build());
         }
         updateButtons();
     }
@@ -140,17 +164,37 @@ public class DialogueScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
     }
 
+    private void renderPortrait(GuiGraphics g, int mouseX, int mouseY) {
+        int x = panelX + 8, y = panelTop + 8;
+        if (portrait3d) {
+            g.fill(x, y, x + PORT, y + PORT, 0xFF1A1424);
+            NpcRenderer.suppressName = true;
+            try {
+                // голова NPC крупным планом: центр головы ~1.62 блока от земли, следит за курсором
+                InventoryScreen.renderEntityInInventoryFollowsMouse(g, x, y, x + PORT, y + PORT, 150, 1.62f - npc.getBbHeight() / 2.0f,
+                        mouseX, mouseY, npc);
+            } finally {
+                NpcRenderer.suppressName = false;
+            }
+            g.renderOutline(x, y, PORT, PORT, 0xFFD8C8A0);
+        } else {
+            ResourceLocation tex = EchoesMod.id("textures/gui/portrait_" + npc.skin() + ".png");
+            g.blit(tex, x, y, PORT, PORT, 0.0f, 0.0f, 192, 192, 192, 192);
+        }
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(panelX, panelTop, panelX + panelW, panelTop + panelH, 0xD8100818);
         g.renderOutline(panelX, panelTop, panelW, panelH, 0xFF8A4CD0);
-        g.drawString(font, speaker, panelX + 12, panelTop + 8, 0xFFE9B8FF, true);
+        if (npc != null) renderPortrait(g, mouseX, mouseY);
+        g.drawString(font, speaker, textX, panelTop + 8, 0xFFE9B8FF, true);
 
         int remaining = shown;
         for (int i = 0; i < lines.size() && remaining > 0; i++) {
             String line = lines.get(i);
             int n = Math.min(remaining, line.length());
-            g.drawString(font, line.substring(0, n), panelX + 12, panelTop + 24 + i * LINE_H, 0xFFFFFFFF, false);
+            g.drawString(font, line.substring(0, n), textX, panelTop + 24 + i * LINE_H, 0xFFFFFFFF, false);
             remaining -= line.length();
         }
 

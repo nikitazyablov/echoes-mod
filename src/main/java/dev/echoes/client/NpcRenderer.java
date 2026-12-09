@@ -31,6 +31,14 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcModel> {
                 v -> RenderType.eyes(EchoesMod.id("textures/entity/npc_" + v + "_glow.png")));
     }
 
+    /** Включается на время рисования портрета в окне диалога, чтобы над головой не висела табличка с именем. */
+    public static boolean suppressName = false;
+
+    @Override
+    protected boolean shouldShowName(NpcEntity entity) {
+        return !suppressName && super.shouldShowName(entity);
+    }
+
     public NpcRenderer(EntityRendererProvider.Context context) {
         super(context, new NpcModel(context.bakeLayer(NpcModel.LAYER)), 0.45f);
         addLayer(new GlowLayer(this));

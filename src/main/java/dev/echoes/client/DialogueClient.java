@@ -8,7 +8,7 @@ public final class DialogueClient {
     private DialogueClient() {}
 
     public static void open(DialogueNet.OpenPacket p) {
-        Minecraft.getInstance().setScreen(new DialogueScreen(p.speaker(), p.text(), p.choices()));
+        Minecraft.getInstance().setScreen(new DialogueScreen(p.entityId(), p.speaker(), p.text(), p.choices()));
     }
 
     public static void close() {

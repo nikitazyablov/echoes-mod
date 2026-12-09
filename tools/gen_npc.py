@@ -14,6 +14,7 @@ K = 2                       # разрешение: 1 единица прежн�
 TEX_W, TEX_H = 256 * K, 256 * K
 VARIANTS = ['elder', 'sentinel', 'smith', 'builder', 'villager_0', 'villager_1', 'villager_2', 'villager_3']
 OUT_TEX = 'src/main/resources/assets/echoes/textures/entity'
+OUT_GUI = 'src/main/resources/assets/echoes/textures/gui'
 OUT_JAVA = 'src/main/java/dev/echoes/client/NpcModel.java'
 
 
@@ -933,10 +934,10 @@ def abs_pos():
     return pos
 
 
-def preview(variant, img, path, scale=6):
+def preview(variant, img, path, scale=6, bg=(44, 44, 60, 255), yoff=16, H=54):
     pos = abs_pos()
-    W, H = 70, 54
-    out = Image.new('RGBA', (W * scale * 2 + 20, H * scale), (44, 44, 60, 255))
+    W = 70
+    out = Image.new('RGBA', (W * scale * 2 + 20, H * scale), bg)
     for side in (0, 1):
         items = []
         for b in B:
@@ -960,10 +961,60 @@ def preview(variant, img, path, scale=6):
             hpx = max(1, int(round((y1 - y0) * scale)))
             tex = tex.resize((wpx, hpx), Image.NEAREST)
             ox = int((sx0 + 35) * scale) + side * (W * scale + 20)
-            oy = int((y0 + 16) * scale)
+            oy = int((y0 + yoff) * scale)
             if ox >= 0 and oy >= 0:
                 out.alpha_composite(tex, (ox, oy))
-    out.save(path)
+    if path:
+        out.save(path)
+    return out
+
+
+ACCENT = {'elder': (120, 84, 190), 'sentinel': (104, 70, 150), 'smith': (200, 96, 40), 'builder': (190, 150, 70),
+          'villager_0': (110, 140, 90), 'villager_1': (170, 100, 110), 'villager_2': (80, 130, 140), 'villager_3': (120, 130, 170)}
+
+
+def portrait(variant, img):
+    """2D-портрет по грудь: фон с виньеткой, мягкое «нарисованное» сглаживание текстуры, рамка."""
+    from PIL import ImageFilter, ImageDraw
+    import numpy as np
+    sc = 16
+    full = preview(variant, img, None, scale=sc, bg=(0, 0, 0, 0), yoff=24, H=64)
+    # координаты: x = (sx + 35) * sc, y = (y + 24) * sc
+    x0, x1 = int((35 - 18) * sc), int((35 + 18) * sc)
+    y0, y1 = int((24 - 23) * sc), int((24 + 13) * sc)
+    bust = full.crop((x0, y0, x1, y1))
+    N = 192
+    bust = bust.resize((N, N), Image.LANCZOS).filter(ImageFilter.SMOOTH)
+    a = ACCENT[variant]
+    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    d = np.sqrt(((xx - N * 0.5) / N) ** 2 + ((yy - N * 0.42) / N) ** 2)
+    glow = np.clip(1.0 - d * 1.6, 0, 1)[..., None]
+    base = np.array([22, 18, 30], float)
+    bgc = base + (np.array(a, float) * 0.55 - base) * glow
+    bgc *= (0.78 + 0.22 * (1 - yy / N))[..., None]
+    rng = np.random.RandomState(7)
+    bgc += rng.normal(0, 2.2, (N, N, 1))
+    bg = Image.fromarray(np.clip(bgc, 0, 255).astype(np.uint8)).convert('RGBA')
+    # мягкая тень под бюстом и контурный свет
+    alpha = bust.split()[3]
+    shadow = Image.new('RGBA', (N, N), (0, 0, 0, 0))
+    shadow.paste((0, 0, 0, 110), (6, 8), alpha.filter(ImageFilter.GaussianBlur(5)))
+    bg.alpha_composite(shadow)
+    bg.alpha_composite(bust)
+    rim = alpha.filter(ImageFilter.GaussianBlur(1.2))
+    edge = Image.new('RGBA', (N, N), a + (0,))
+    edge.putalpha(rim.point(lambda v: 0))
+    # виньетка и рамка
+    arr = np.asarray(bg).astype(float)
+    vig = np.clip(1.0 - (d - 0.3) * 1.1, 0.55, 1.0)[..., None]
+    arr[..., :3] *= vig
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert('RGBA')
+    dr = ImageDraw.Draw(out)
+    dr.rectangle([0, 0, N - 1, N - 1], outline=tuple(int(c * 0.5) for c in a) + (255,), width=3)
+    dr.rectangle([4, 4, N - 5, N - 5], outline=(230, 214, 176, 220), width=1)
+    for (cx, cy) in ((4, 4), (N - 5, 4), (4, N - 5), (N - 5, N - 5)):
+        dr.rectangle([cx - 2, cy - 2, cx + 2, cy + 2], fill=(230, 214, 176, 255))
+    return out
 
 
 def main():
@@ -977,6 +1028,8 @@ def main():
         img = paint_variant(v)
         img.save('%s/npc_%s.png' % (OUT_TEX, v))
         paint_glow(v).save('%s/npc_%s_glow.png' % (OUT_TEX, v))
+        os.makedirs(OUT_GUI, exist_ok=True)
+        portrait(v, img).save('%s/portrait_%s.png' % (OUT_GUI, v))
         if prev_dir:
             preview(v, img, '%s/preview_%s.png' % (prev_dir, v))
             img.resize((TEX_W * 3, TEX_H * 3), Image.NEAREST).save('%s/atlas_%s.png' % (prev_dir, v))
