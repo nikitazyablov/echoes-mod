@@ -1,6 +1,13 @@
 package dev.echoes;
 
+import dev.echoes.dialogue.DialogueManager;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -59,6 +66,40 @@ public class HangingLoad extends Entity {
         return !isRemoved();
     }
 
+    private java.util.UUID crushId;
+
+    /** диалог: «Мне говорили, что это может понадобиться позже» */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND || cut >= 0 || crushId != null) return InteractionResult.PASS;
+        if (!level().isClientSide && player instanceof ServerPlayer sp) {
+            DialogueManager.open(sp, this, EchoesMod.id("load"));
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+
+    /** выбор «ослушаться»: игрока ставят под груз, взгляд вверх, цепь рвётся, и груз падает ему на голову */
+    public void crush(ServerPlayer sp) {
+        if (cut >= 0 || crushId != null) return;
+        crushId = sp.getUUID();
+        cut = 30;
+        sp.connection.teleport(getX(), getY(), getZ(), sp.getYRot(), -90.0f);
+        sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 10, false, false));
+        sp.addEffect(new MobEffectInstance(MobEffects.JUMP, 60, 200, false, false));
+        playSound(SoundEvents.CHAIN_BREAK, 3.0f, 0.6f);
+        playSound(SoundEvents.WARDEN_HEARTBEAT, 4.0f, 0.6f);
+    }
+
+    private void crushTick(ServerLevel level) {
+        if (level.getPlayerByUUID(crushId) instanceof ServerPlayer sp && sp.isAlive() && cut != 0) {
+            // удержать под грузом и смотреть вверх, пока он падает
+            if (sp.distanceToSqr(getX(), sp.getY(), getZ()) > 0.25) {
+                sp.connection.teleport(getX(), sp.getY(), getZ(), sp.getYRot(), -90.0f);
+            }
+            if (cut > 0 && cut % 6 == 0) playSound(SoundEvents.CHAIN_PLACE, 3.0f, 0.5f);
+        }
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || cut >= 0 || isRemoved()) return false;
@@ -77,10 +118,8 @@ public class HangingLoad extends Entity {
         dropNow = entityData.get(DROP);
         if (level().isClientSide) return;
         ServerLevel level = (ServerLevel) level();
-        if (++age > 20 * 120) {
-            discard();
-            return;
-        }
+        age++;
+        if (crushId != null) crushTick(level);
         if (cut < 0) return;
         if (cut > 0) {
             cut--;
@@ -102,8 +141,7 @@ public class HangingLoad extends Entity {
         double top = getY() + HEIGHT - before + 3.2;
         AABB swept = new AABB(getX() - 1.6, bottom, getZ() - 1.6, getX() + 1.6, top, getZ() + 1.6);
         for (AshenArchitectEntity boss : level.getEntitiesOfClass(AshenArchitectEntity.class, swept)) {
-            boss.hurt(damageSources().anvil(this), 70);
-            boss.stagger();
+            boss.loadHit(this);
             impact(level);
             return;
         }
@@ -125,6 +163,10 @@ public class HangingLoad extends Entity {
             Vec3 push = new Vec3(away.x, 0, away.z).normalize();
             victim.push(push.x * 0.9, 0.5, push.z * 0.9);
             victim.hurtMarked = true;
+        }
+        if (crushId != null && level.getPlayerByUUID(crushId) instanceof ServerPlayer sp && sp.isAlive()) {
+            sp.hurt(damageSources().anvil(this), 1000.0f);
+            if (sp.isAlive() && !sp.isCreative()) sp.kill();
         }
         discard();
     }

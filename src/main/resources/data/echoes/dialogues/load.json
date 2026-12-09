@@ -1,0 +1,28 @@
+{
+  "speaker": "Груз на цепи",
+  "start": [
+    {
+      "node": "main"
+    }
+  ],
+  "nodes": {
+    "main": {
+      "text": "Мне говорили, что это может понадобиться позже.",
+      "choices": [
+        {
+          "text": "Отойти",
+          "end": true
+        },
+        {
+          "text": "Ослушаться",
+          "end": true,
+          "actions": [
+            {
+              "type": "load_crush"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -192,6 +192,15 @@ public final class FoundryArena {
         set(level, pos.set(cx + FORGE_DX + 1, fy + 1, cz - 2), Blocks.LAVA_CAULDRON.defaultBlockState());
         set(level, pos.set(cx + FORGE_DX + 1, fy + 1, cz + 2), Blocks.LAVA_CAULDRON.defaultBlockState());
 
+        // 6c. грузы на цепях стоят на арене с самого начала (с ними можно говорить; работают во 2 фазе боя)
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 4 + i * Math.PI / 2;
+            dev.echoes.HangingLoad load = EchoesMod.HANGING_LOAD.create(level.getLevel());
+            if (load == null) continue;
+            load.setPos(cx + 0.5 + Math.cos(a) * 14, fy + 1, cz + 0.5 + Math.sin(a) * 14);
+            level.getLevel().addFreshEntity(load);
+        }
+
         // 7. основание под печь призыва: метка в центре и резные камни по углам
         set(level, pos.set(cx, fy, cz), Blocks.CRYING_OBSIDIAN.defaultBlockState());
         for (int sx = -2; sx <= 2; sx += 4) {

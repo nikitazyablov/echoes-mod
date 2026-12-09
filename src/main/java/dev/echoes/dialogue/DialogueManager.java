@@ -81,6 +81,9 @@ public final class DialogueManager {
         for (Dialogue.Action a : choice.actions()) {
             switch (a.kind()) {
                 case TAKE_ITEM -> { }
+                case LOAD_CRUSH -> {
+                    if (npc instanceof dev.echoes.HangingLoad load) load.crush(sp);
+                }
                 case START_QUEST -> {
                     Quest q = QuestRegistry.get(a.quest());
                     if (q != null) QuestManager.start(server, q, false);

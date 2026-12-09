@@ -22,6 +22,8 @@ import net.minecraft.resources.ResourceLocation;
 
 public class ArchitectRenderer extends MobRenderer<AshenArchitectEntity, ArchitectModel> {
     private static final ResourceLocation TEXTURE = EchoesMod.id("textures/entity/architect.png");
+    private static final ResourceLocation ARMOR1 = EchoesMod.id("textures/entity/architect_armor1.png");
+    private static final ResourceLocation ARMOR2 = EchoesMod.id("textures/entity/architect_armor2.png");
     private static final RenderType GLOW = RenderType.eyes(EchoesMod.id("textures/entity/architect_glow.png"));
 
     private static final RenderType HOT = RenderType.eyes(EchoesMod.id("textures/entity/architect_hot.png"));
@@ -136,7 +138,11 @@ public class ArchitectRenderer extends MobRenderer<AshenArchitectEntity, Archite
 
     @Override
     public ResourceLocation getTextureLocation(AshenArchitectEntity entity) {
-        return TEXTURE;
+        return switch (entity.armor()) {
+            case 2 -> ARMOR2;
+            case 1 -> ARMOR1;
+            default -> TEXTURE;
+        };
     }
 
     @Override

@@ -26,6 +26,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -131,6 +132,10 @@ public class AshenArchitectEntity extends Monster {
     private static final EntityDataAccessor<Integer> PHASE =
             SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.INT);
     /** сколько ударов осталось у раскалённого молота */
+    /** выкованная во 2 фазе броня: 2 = шлем и нагрудник, 1 = только нагрудник, 0 = нет */
+    private static final EntityDataAccessor<Integer> ARMOR =
+            SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.INT);
+    private static final String MINION_TAG = "echoes_architect_minion";
     private static final EntityDataAccessor<Integer> FORGED =
             SynchedEntityData.defineId(AshenArchitectEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3f> HOOK =
@@ -254,6 +259,7 @@ public class AshenArchitectEntity extends Monster {
         builder.define(STATE, STATE_IDLE);
         builder.define(PHASE, 1);
         builder.define(FORGED, 0);
+        builder.define(ARMOR, 0);
         builder.define(HOOK, new Vector3f());
     }
 
@@ -399,6 +405,71 @@ public class AshenArchitectEntity extends Monster {
 
     public int attackState() {
         return entityData.get(STATE);
+    }
+
+    public int armor() {
+        return entityData.get(ARMOR);
+    }
+
+    private boolean armorPending, armorForge, ignoreArmor;
+
+    /** груз упал на босса: 1 фаза почти ничего, 2 фаза разбивает шлем, потом нагрудник, потом бьёт в полную силу */
+    public void loadHit(HangingLoad load) {
+        int ph = phase();
+        ignoreArmor = true;
+        try {
+            if (ph == 1) {
+                hurt(damageSources().anvil(load), 12);
+                tellNearby("Груз лишь скользнул по Архитектору: брони на нём ещё нет. Грузы пригодятся позже.");
+            } else if (ph == 2) {
+                int a = armor();
+                ServerLevel sl = (ServerLevel) level();
+                if (a == 2) {
+                    entityData.set(ARMOR, 1);
+                    hurt(damageSources().anvil(load), 30);
+                    tellNearby("Шлем Архитектора раскололся!");
+                    sl.sendParticles(ParticleTypes.CRIT, getX(), getY() + 6.5, getZ(), 40, 1.0, 0.6, 1.0, 0.4);
+                } else if (a == 1) {
+                    entityData.set(ARMOR, 0);
+                    hurt(damageSources().anvil(load), 30);
+                    tellNearby("Нагрудник Архитектора разбит! Он оглушён.");
+                    sl.sendParticles(ParticleTypes.CRIT, getX(), getY() + 4, getZ(), 50, 1.4, 1.0, 1.4, 0.4);
+                    stagger();
+                } else {
+                    hurt(damageSources().anvil(load), 70);
+                    stagger();
+                }
+                playSound(SoundEvents.ANVIL_BREAK, 4.0f, 0.5f);
+            }
+        } finally {
+            ignoreArmor = false;
+        }
+    }
+
+    private void clearMinions() {
+        for (Mob m : level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(90), e -> e.getTags().contains(MINION_TAG))) {
+            ((ServerLevel) level()).sendParticles(ParticleTypes.SMOKE, m.getX(), m.getY() + 1, m.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+            m.discard();
+        }
+    }
+
+    private void clearLoads() {
+        for (HangingLoad l : level().getEntitiesOfClass(HangingLoad.class, getBoundingBox().inflate(90))) l.discard();
+    }
+
+    private void spawnMinions() {
+        ServerLevel level = (ServerLevel) level();
+        for (int i = 0; i < 4; i++) {
+            net.minecraft.world.entity.monster.WitherSkeleton m = EntityType.WITHER_SKELETON.create(level);
+            if (m == null) continue;
+            double a = i * Math.PI / 2 + Math.PI / 4;
+            m.moveTo(getX() + Math.cos(a) * 9, getY() + 1, getZ() + Math.sin(a) * 9, random.nextFloat() * 360, 0);
+            m.addTag(MINION_TAG);
+            m.setPersistenceRequired();
+            level.addFreshEntity(m);
+            level.sendParticles(ParticleTypes.LARGE_SMOKE, m.getX(), m.getY() + 1, m.getZ(), 15, 0.4, 0.8, 0.4, 0.03);
+        }
+        tellNearby("Архитектор созвал кузнечных слуг и идёт ковать броню. Задержите его или готовьте грузы!");
     }
 
     public int forged() {
@@ -623,6 +694,12 @@ public class AshenArchitectEntity extends Monster {
         if (target == null || !target.isAlive() || attacking() || !isAlive() || gap > 0) return;
         double dist = target.position().subtract(position()).horizontalDistance();
         int phase = phase();
+        if (armorPending && phase == 2 && armor() == 0) {
+            armorPending = false;
+            armorForge = true;
+            beginAttack(A_FORGE, target, phase);
+            return;
+        }
         boolean sight = hasLineOfSight(target);
         int[] w = new int[cds.length];
         if (cds[A_HOOK] == 0 && dist >= 7 && dist <= HOOK_RANGE - 2 && sight) w[A_HOOK] = 3;
@@ -899,6 +976,14 @@ public class AshenArchitectEntity extends Monster {
         fissures.clear();
         ringAge = -1;
         setPhase(newPhase);
+        if (newPhase >= 3) {
+            if (armor() > 0) tellNearby("Броня Архитектора расплавилась в его ярости. Грузы больше не нужны: цепи сорваны.");
+            entityData.set(ARMOR, 0);
+            armorPending = false;
+            armorForge = false;
+            clearLoads();
+            clearMinions();
+        }
         setState(STATE_ROAR);
         swingYaw = yBodyRot;
         cds[A_HOOK] = 20 * 6;
@@ -922,6 +1007,10 @@ public class AshenArchitectEntity extends Monster {
             level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 0.5, getZ(), 1, 0, 0, 0, 0);
             level.sendParticles(ParticleTypes.LAVA, getX(), getY() + 0.5, getZ(), 40, 4.0, 0.2, 4.0, 0);
             playSound(SoundEvents.DRAGON_FIREBALL_EXPLODE, 5.0f, 0.5f);
+            if (phase() == 2) {
+                spawnMinions();
+                armorPending = true;
+            }
             if (phase() >= 3) {
                 for (int i = 0; i < 3; i++) {
                     MagmaCube cube = EntityType.MAGMA_CUBE.create(level);
@@ -1112,6 +1201,10 @@ public class AshenArchitectEntity extends Monster {
 
     /** Сбить с ног: на пять секунд босс встаёт на колено, горнило открыто, урон по нему на 50% больше. */
     public void stagger() {
+        if (armorForge) {
+            armorForge = false;
+            armorPending = true;
+        }
         if (level().isClientSide || !isAlive() || attackState() == STATE_ROAR) return;
         swingTicks = 0;
         forgeAfter = false;
@@ -1154,7 +1247,8 @@ public class AshenArchitectEntity extends Monster {
             forgeNeed = 110 + 90 * Math.max(0, players - 1);
             forgeBar.setProgress(0);
             forgeBar.setVisible(true);
-            tellNearby("Архитектор кует раскалённый молот. Бейте его, пока не закончил!");
+            tellNearby(armorForge ? "Архитектор кует себе броню. Бейте его, пока не закончил!"
+                    : "Архитектор кует раскалённый молот. Бейте его, пока не закончил!");
         }
         if (t < FORGE_CHARGE) {
             forgeBar.setProgress(t / (float) FORGE_CHARGE);
@@ -1166,12 +1260,18 @@ public class AshenArchitectEntity extends Monster {
             }
             if (t % 3 == 0) level.sendParticles(ParticleTypes.SMALL_FLAME, anvil.x, getY() + 0.3, anvil.z, 2, 0.6, 0.1, 0.6, 0.01);
         } else if (t == FORGE_CHARGE) {
-            entityData.set(FORGED, 3);
+            if (armorForge) entityData.set(ARMOR, 2);
+            else entityData.set(FORGED, 3);
             forgeBar.setVisible(false);
             level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, anvil.x, getY() + 1, anvil.z, 1, 0, 0, 0, 0);
             level.sendParticles(ParticleTypes.FLAME, getX(), getY() + 5, getZ(), 60, 2.0, 2.0, 2.0, 0.1);
             playSound(SoundEvents.DRAGON_FIREBALL_EXPLODE, 4.0f, 0.7f);
-            tellNearby("Молот раскалён! Три удара будут бить сильнее и раскалывать пол.");
+            if (armorForge) {
+                armorForge = false;
+                tellNearby("Броня выкована: шлем и нагрудник! Подведите Архитектора под груз и перерубите цепь.");
+            } else {
+                tellNearby("Молот раскалён! Три удара будут бить сильнее и раскалывать пол.");
+            }
         }
         if (t >= FORGE_LEN) setState(STATE_IDLE);
     }
@@ -1289,7 +1389,7 @@ public class AshenArchitectEntity extends Monster {
 
     private void spawnLoads() {
         ServerLevel level = (ServerLevel) level();
-        int count = phase() >= 3 ? 3 : 2;
+        int count = phase() == 1 ? 4 : 3;
         for (int i = 0; i < count; i++) {
             double angle = random.nextDouble() * Math.PI * 2;
             double radius = 8 + random.nextDouble() * 7;
@@ -1299,7 +1399,7 @@ public class AshenArchitectEntity extends Monster {
             load.setPos(spot.x, spot.y, spot.z);
             level.addFreshEntity(load);
         }
-        tellNearby("Над ареной повисли грузы: перерубите цепь, когда Архитектор окажется под ним!");
+        if (phase() == 2) tellNearby("Над ареной повисли грузы: перерубите цепь, когда Архитектор окажется под ним!");
     }
 
     // ---------- шаги ----------
@@ -1347,6 +1447,7 @@ public class AshenArchitectEntity extends Monster {
         if (attackState() == STATE_ROAR && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
         float before = getHealth();
         if (attackState() == STATE_STUN) amount *= 1.5f;
+        if (!ignoreArmor && armor() > 0) amount *= armor() == 2 ? 0.45f : 0.7f;
         boolean hurt = super.hurt(source, amount);
         if (!hurt || level().isClientSide) return hurt;
         if (attackState() == STATE_FORGE) {
@@ -1375,6 +1476,8 @@ public class AshenArchitectEntity extends Monster {
         if (!level().isClientSide) {
             release();
             clearWalls();
+            clearLoads();
+            clearMinions();
             ServerLevel sl = (ServerLevel) level();
             BlockPos heart = home;
             if (heart == null || !sl.getBlockState(heart).is(EchoesMod.FORGE_HEART)) {
@@ -1557,6 +1660,7 @@ public class AshenArchitectEntity extends Monster {
         super.addAdditionalSaveData(tag);
         tag.putInt("Phase", phase());
         if (home != null) tag.putLong("Home", home.asLong());
+        tag.putInt("Armor", armor());
         tag.putBoolean("Collapse", collapse);
         tag.putInt("CollapseAge", collapseAge);
         tag.putDouble("CX", collapseCenter.x);
@@ -1577,6 +1681,7 @@ public class AshenArchitectEntity extends Monster {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Phase")) setPhase(Math.max(1, Math.min(3, tag.getInt("Phase"))));
         if (tag.contains("Home")) home = BlockPos.of(tag.getLong("Home"));
+        entityData.set(ARMOR, tag.getInt("Armor"));
         collapse = tag.getBoolean("Collapse");
         collapseAge = tag.getInt("CollapseAge");
         collapseCenter = new Vec3(tag.getDouble("CX"), tag.getDouble("CY"), tag.getDouble("CZ"));
@@ -1624,7 +1729,7 @@ public class AshenArchitectEntity extends Monster {
         super.customServerAiStep();
         bossBar.setProgress(getHealth() / getMaxHealth());
         scheduleAttacks();
-        if (phase() >= 2 && getTarget() != null && --loadCd <= 0
+        if (phase() <= 2 && getTarget() != null && --loadCd <= 0
                 && level().getEntitiesOfClass(HangingLoad.class, getBoundingBox().inflate(60)).isEmpty()) {
             loadCd = 20 * 30;
             spawnLoads();

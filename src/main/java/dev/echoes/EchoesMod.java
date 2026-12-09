@@ -122,7 +122,7 @@ public class EchoesMod {
                 .sized(0.5f, 0.5f).clientTrackingRange(8).updateInterval(20).noSave().build("echo_orb"));
         ENTITIES.register("hanging_load", () -> HANGING_LOAD = EntityType.Builder
                 .<HangingLoad>of(HangingLoad::new, MobCategory.MISC)
-                .sized(1.4f, 2.0f).clientTrackingRange(10).updateInterval(1).fireImmune().noSave().build("hanging_load"));
+                .sized(1.4f, 2.0f).clientTrackingRange(10).updateInterval(1).fireImmune().build("hanging_load"));
         ENTITIES.register("echo_platform", () -> PLATFORM = EntityType.Builder
                 .<EchoPlatform>of(EchoPlatform::new, MobCategory.MISC)
                 .sized(1.0f, 1.0f).clientTrackingRange(10).updateInterval(20).fireImmune().build("echo_platform"));

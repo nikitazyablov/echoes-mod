@@ -62,7 +62,7 @@ public record Dialogue(String speaker, List<StartEntry> start, Map<String, Node>
         }
     }
 
-    public enum Kind { START_QUEST, COMPLETE_QUEST, FLAG, TAKE_ITEM }
+    public enum Kind { START_QUEST, COMPLETE_QUEST, FLAG, TAKE_ITEM, LOAD_CRUSH }
 
     public record Action(Kind kind, ResourceLocation quest, String key, ResourceLocation item, int count) {
         static Action parse(JsonObject o) {
@@ -73,6 +73,7 @@ public record Dialogue(String speaker, List<StartEntry> start, Map<String, Node>
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("unknown action type '" + name + "'");
             }
+            if (kind == Kind.LOAD_CRUSH) return new Action(kind, null, "", null, 0);
             if (kind == Kind.TAKE_ITEM) {
                 return new Action(kind, null, "", ResourceLocation.parse(GsonHelper.getAsString(o, "item")),
                         Math.max(1, GsonHelper.getAsInt(o, "count", 1)));
