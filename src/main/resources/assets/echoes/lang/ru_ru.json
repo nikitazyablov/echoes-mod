@@ -47,5 +47,8 @@
   "item.echoes.foundry_egg": "Яйцо кузницы",
   "item.echoes.ashen_architect_helmet": "Шлем Пепельного Архитектора",
   "item.echoes.ashen_architect_helmet.legendary": "Легендарный",
-  "item.echoes.ashen_architect_helmet.fire": "Огонь и лава не страшны владельцу"
+  "item.echoes.ashen_architect_helmet.fire": "Огонь и лава не страшны владельцу",
+  "block.echoes.forge_heart": "Сердце кузни",
+  "block.echoes.forge_crucible": "Горнило Архитектора",
+  "block.echoes.architect_forge": "Кузница Архитектора"
 }

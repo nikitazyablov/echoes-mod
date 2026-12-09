@@ -53,6 +53,7 @@ public class EchoesMod {
     public static StructureType<EchoArenaStructure> ARENA_TYPE;
     public static StructurePieceType ARENA_PIECE;
     public static Block RESONATOR;
+    public static Block FORGE_HEART, CRUCIBLE, ARCHITECT_FORGE;
     public static Block SPIKES;
     public static Item CUIRASS;
 
@@ -125,12 +126,25 @@ public class EchoesMod {
         PIECES.register("echo_arena", () -> ARENA_PIECE = (StructurePieceType.ContextlessType) EchoArenaPiece::new);
         BLOCKS.register("resonator", () -> RESONATOR = new ResonatorBlock(BlockBehaviour.Properties.of()
                 .strength(1.5f).noOcclusion().lightLevel(state -> 15).sound(SoundType.AMETHYST)));
+        BLOCKS.register("forge_heart", () -> FORGE_HEART = new ForgeHeartBlock(BlockBehaviour.Properties.of()
+                .strength(4.0f, 1200.0f).lightLevel(ForgeHeartBlock::light).sound(SoundType.NETHERITE_BLOCK)));
+        BLOCKS.register("forge_crucible", () -> CRUCIBLE = new CrucibleBlock(BlockBehaviour.Properties.of()
+                .strength(3.5f, 1200.0f).lightLevel(state -> 9).sound(SoundType.NETHERITE_BLOCK)));
+        BLOCKS.register("architect_forge", () -> ARCHITECT_FORGE = new ArchitectForgeBlock(BlockBehaviour.Properties.of()
+                .strength(50.0f, 1200.0f).noOcclusion().lightLevel(state -> 10).sound(SoundType.ANVIL)));
         BLOCKS.register("echo_spikes", () -> SPIKES = new EchoSpikesBlock(BlockBehaviour.Properties.of()
                 .noCollission().noOcclusion().strength(1.0f).lightLevel(state -> 9).sound(SoundType.AMETHYST_CLUSTER)));
     }
 
     private static final Supplier<Item> ALTAR_ITEM = ITEMS.register("rift_altar",
             () -> new BlockItem(ALTAR, new Item.Properties().rarity(Rarity.EPIC)));
+    private static final Supplier<Item> HEART_ITEM = ITEMS.register("forge_heart",
+            () -> new BlockItem(FORGE_HEART, new Item.Properties().rarity(Rarity.EPIC)));
+    private static final Supplier<Item> CRUCIBLE_ITEM = ITEMS.register("forge_crucible",
+            () -> new BlockItem(CRUCIBLE, new Item.Properties().rarity(Rarity.RARE)));
+    private static final Supplier<Item> FORGE_ITEM = ITEMS.register("architect_forge",
+            () -> new BlockItem(ARCHITECT_FORGE, new Item.Properties().rarity(Rarity.EPIC)));
+    public static Supplier<Item> RIFT_CRYSTAL;
     private static final Supplier<Item> SHARD = ITEMS.register("rift_shard",
             () -> new RiftShardItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(16)));
     private static final Supplier<Item> SWORD = ITEMS.register("echo_sword",
@@ -159,7 +173,7 @@ public class EchoesMod {
             () -> new FoundryEggItem(new Item.Properties().rarity(Rarity.RARE).stacksTo(16)));
     private static final Supplier<Item> HEART = ITEMS.register("echo_heart",
             () -> new Item(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
-    private static final Supplier<Item> CRYSTAL = ITEMS.register("rift_crystal",
+    private static final Supplier<Item> CRYSTAL = RIFT_CRYSTAL = ITEMS.register("rift_crystal",
             () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
 
     public EchoesMod(IEventBus bus) {
@@ -183,9 +197,11 @@ public class EchoesMod {
         dev.echoes.quest.QuestManager.init();
         dev.echoes.dialogue.DialogueManager.init();
         dev.echoes.world.VillageCommands.init();
+        dev.echoes.world.ServerTasks.init();
         NeoForge.EVENT_BUS.addListener(EchoPlatform::onMount);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onMount);
         NeoForge.EVENT_BUS.addListener(ForgeSummon::onUse);
+        NeoForge.EVENT_BUS.addListener(ForgeStation::onUse);
         NeoForge.EVENT_BUS.addListener(ArchitectGrab::onLogout);
     }
 
@@ -203,6 +219,9 @@ public class EchoesMod {
             event.accept(SENTINEL_EGG.get());
             event.accept(SMITH_EGG.get());
             event.accept(FOUNDRY_EGG.get());
+            event.accept(HEART_ITEM.get());
+            event.accept(CRUCIBLE_ITEM.get());
+            event.accept(FORGE_ITEM.get());
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(SWORD.get());
             event.accept(CUIRASS_HOLDER.get());

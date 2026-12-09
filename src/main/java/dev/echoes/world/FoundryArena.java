@@ -1,5 +1,6 @@
 package dev.echoes.world;
 
+import dev.echoes.EchoesMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -17,6 +18,10 @@ public final class FoundryArena {
     public static final int PIT_R = 34;
     private static final int DEPTH = 9;
     private static final int CLEAR_H = 30;
+    /** кузница стоит на западном мосту: смещение от центра и ворота-арка, за которую цепляется хук босса */
+    public static final int FORGE_DX = -20;
+    public static final int ARCH_DX = -24;
+    public static final int ARCH_H = 9;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
 
     private FoundryArena() {
@@ -147,6 +152,45 @@ public final class FoundryArena {
                 }
             }
         }
+
+        // 6b. кузнечный помост на западном мосту, ворота-арка и сама кузница
+        for (int dx = FORGE_DX - 3; dx <= FORGE_DX + 2; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                boolean border = dx == FORGE_DX - 3 || dx == FORGE_DX + 2 || Math.abs(dz) == 3;
+                set(level, pos.set(cx + dx, fy, cz + dz), border ? Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState()
+                        : Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+                set(level, pos.set(cx + dx, fy - 1, cz + dz), Blocks.BLACKSTONE.defaultBlockState());
+                set(level, pos.set(cx + dx, fy - 2, cz + dz), Blocks.BLACKSTONE.defaultBlockState());
+                for (int y = 1; y <= 4; y++) set(level, pos.set(cx + dx, fy + y, cz + dz), Blocks.AIR.defaultBlockState());
+            }
+        }
+        for (int zs = -1; zs <= 1; zs += 2) {
+            for (int a = 0; a < 2; a++) {
+                for (int b = 0; b < 2; b++) {
+                    int x = cx + ARCH_DX + a;
+                    int z = cz + zs * (3 + b);
+                    for (int y = 1; y <= ARCH_H; y++) {
+                        set(level, pos.set(x, fy + y, z), y % 4 == 0 ? Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState()
+                                : Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+                    }
+                }
+            }
+        }
+        for (int dz = -4; dz <= 4; dz++) {
+            for (int a = 0; a < 2; a++) {
+                set(level, pos.set(cx + ARCH_DX + a, fy + ARCH_H + 1, cz + dz), Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+            }
+        }
+        for (int dz = -1; dz <= 1; dz += 2) {
+            for (int c = 1; c <= 3; c++) set(level, pos.set(cx + ARCH_DX, fy + ARCH_H - c + 1, cz + dz * 2), Blocks.CHAIN.defaultBlockState());
+        }
+        set(level, pos.set(cx + FORGE_DX, fy + 1, cz), EchoesMod.ARCHITECT_FORGE.defaultBlockState());
+        for (int zs = -1; zs <= 1; zs += 2) {
+            set(level, pos.set(cx + FORGE_DX - 2, fy + 1, cz + zs * 2), Blocks.POLISHED_BLACKSTONE_BRICK_WALL.defaultBlockState());
+            set(level, pos.set(cx + FORGE_DX - 2, fy + 2, cz + zs * 2), Blocks.LANTERN.defaultBlockState());
+        }
+        set(level, pos.set(cx + FORGE_DX + 1, fy + 1, cz - 2), Blocks.LAVA_CAULDRON.defaultBlockState());
+        set(level, pos.set(cx + FORGE_DX + 1, fy + 1, cz + 2), Blocks.LAVA_CAULDRON.defaultBlockState());
 
         // 7. основание под печь призыва: метка в центре и резные камни по углам
         set(level, pos.set(cx, fy, cz), Blocks.CRYING_OBSIDIAN.defaultBlockState());

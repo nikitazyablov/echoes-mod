@@ -1,0 +1,23 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "CBC",
+  "BFB",
+  "CBC"
+ ],
+ "key": {
+  "C": {
+   "item": "minecraft:copper_ingot"
+  },
+  "B": {
+   "item": "minecraft:polished_blackstone_bricks"
+  },
+  "F": {
+   "item": "minecraft:blast_furnace"
+  }
+ },
+ "result": {
+  "id": "echoes:forge_crucible",
+  "count": 1
+ }
+}

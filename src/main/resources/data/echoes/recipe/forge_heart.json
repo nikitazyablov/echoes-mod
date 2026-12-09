@@ -1,0 +1,23 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "CMC",
+  "MNM",
+  "CMC"
+ ],
+ "key": {
+  "C": {
+   "item": "minecraft:crying_obsidian"
+  },
+  "M": {
+   "item": "minecraft:magma_block"
+  },
+  "N": {
+   "item": "minecraft:nether_star"
+  }
+ },
+ "result": {
+  "id": "echoes:forge_heart",
+  "count": 1
+ }
+}

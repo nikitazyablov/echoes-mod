@@ -47,5 +47,8 @@
   "item.echoes.foundry_egg": "Foundry Egg",
   "item.echoes.ashen_architect_helmet": "Ashen Architect's Helm",
   "item.echoes.ashen_architect_helmet.legendary": "Legendary",
-  "item.echoes.ashen_architect_helmet.fire": "Fire and lava cannot harm the wearer"
+  "item.echoes.ashen_architect_helmet.fire": "Fire and lava cannot harm the wearer",
+  "block.echoes.forge_heart": "Forge Heart",
+  "block.echoes.forge_crucible": "Architect's Crucible",
+  "block.echoes.architect_forge": "Architect's Forge"
 }

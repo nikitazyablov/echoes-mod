@@ -145,6 +145,12 @@ public class AshenArchitectEntity extends Monster {
     private int collapseAge;
     private Vec3 collapseCenter = Vec3.ZERO;
     private int loadCd = 20 * 8;
+    /** где стоит Сердце кузни, из которого он вышел (null: босс из яйца, обрушения не будет) */
+    private BlockPos home;
+
+    public void setHome(BlockPos pos) {
+        home = pos;
+    }
 
     private int swingTicks;
     private int swingKind;
@@ -1298,6 +1304,12 @@ public class AshenArchitectEntity extends Monster {
         if (!level().isClientSide) {
             release();
             clearWalls();
+            ServerLevel sl = (ServerLevel) level();
+            BlockPos heart = home;
+            if (heart == null || !sl.getBlockState(heart).is(EchoesMod.FORGE_HEART)) {
+                heart = dev.echoes.world.ArenaCollapse.findHeart(sl, blockPosition());
+            }
+            if (heart != null) dev.echoes.world.ArenaCollapse.start(sl, heart);
         }
         super.die(source);
     }
@@ -1473,6 +1485,7 @@ public class AshenArchitectEntity extends Monster {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("Phase", phase());
+        if (home != null) tag.putLong("Home", home.asLong());
         tag.putBoolean("Collapse", collapse);
         tag.putInt("CollapseAge", collapseAge);
         tag.putDouble("CX", collapseCenter.x);
@@ -1492,6 +1505,7 @@ public class AshenArchitectEntity extends Monster {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Phase")) setPhase(Math.max(1, Math.min(3, tag.getInt("Phase"))));
+        if (tag.contains("Home")) home = BlockPos.of(tag.getLong("Home"));
         collapse = tag.getBoolean("Collapse");
         collapseAge = tag.getInt("CollapseAge");
         collapseCenter = new Vec3(tag.getDouble("CX"), tag.getDouble("CY"), tag.getDouble("CZ"));

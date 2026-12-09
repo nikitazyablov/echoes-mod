@@ -1,0 +1,13 @@
+{
+ "variants": {
+  "stage=0": {
+   "model": "echoes:block/forge_heart_dormant"
+  },
+  "stage=1": {
+   "model": "echoes:block/forge_heart_active"
+  },
+  "stage=2": {
+   "model": "echoes:block/forge_heart_broken"
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "type": "minecraft:block",
+ "pools": [
+  {
+   "rolls": 1,
+   "entries": [
+    {
+     "type": "minecraft:item",
+     "name": "echoes:forge_heart"
+    }
+   ],
+   "conditions": [
+    {
+     "condition": "minecraft:block_state_property",
+     "block": "echoes:forge_heart",
+     "properties": {
+      "stage": "0"
+     }
+    }
+   ]
+  }
+ ]
+}

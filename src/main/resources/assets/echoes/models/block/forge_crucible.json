@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/orientable",
+ "textures": {
+  "top": "echoes:block/forge_crucible_top",
+  "front": "echoes:block/forge_crucible_front",
+  "side": "echoes:block/forge_crucible_side"
+ }
+}
