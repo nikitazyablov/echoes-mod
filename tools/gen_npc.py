@@ -860,16 +860,21 @@ JAVA_ANIM = '''    @Override
                 }
             }
             case "smith" -> {
+                boolean forge = e.activity() == NpcEntity.A_FORGE;
                 float c = (age % 72f) / 72f;
                 float arm;
                 if (talk) {
                     arm = -0.5f;
-                } else if (c < 0.5f) {
+                } else if (forge && c < 0.5f) {
                     arm = -0.5f - 1.5f * Mth.sin(c / 0.5f * 1.5708f);
-                } else if (c < 0.62f) {
+                } else if (forge && c < 0.62f) {
                     arm = -2.0f + (c - 0.5f) / 0.12f * 1.6f;
                 } else {
                     arm = -0.4f;
+                }
+                if (forge) {
+                    torso.xRot += 0.14f;
+                    head.xRot += 0.28f;
                 }
                 ra.xRot = arm + arms * 0.2f;
                 p("hammer").xRot = 0.0f;
@@ -884,6 +889,91 @@ JAVA_ANIM = '''    @Override
                 p("braid_l").xRot = Mth.sin(age * 0.05f) * 0.04f + swing * 0.3f;
                 p("braid_r").xRot = Mth.sin(age * 0.05f + 1.5f) * 0.04f + swing * 0.3f;
                 p("mini_hammer_h").xRot = swing * 0.3f;
+            }
+            default -> { }
+        }
+
+        // --- занятия (NpcEntity.A_*): общие позы поверх модели персонажа
+        int act = e.activity();
+        float t = age + e.getId() * 37f;
+        switch (act) {
+            case NpcEntity.A_LISTEN -> {
+                head.xRot += Mth.sin(age * 0.14f) * 0.05f + 0.04f;
+                head.yRot += Mth.sin(age * 0.05f) * 0.06f;
+            }
+            case NpcEntity.A_HAMMER -> {
+                float c = (age % 40f) / 40f;
+                ra.xRot = (c < 0.6f ? -0.8f - 1.1f * Mth.sin(c / 0.6f * 1.5708f) : -1.9f + (c - 0.6f) / 0.4f * 1.6f);
+                la.xRot = -0.5f;
+                torso.xRot += 0.2f;
+                head.xRot += 0.25f;
+            }
+            case NpcEntity.A_WATCH -> {
+                head.yRot += Mth.sin(age * 0.035f) * 0.95f;
+                head.xRot -= 0.04f;
+                if (v.equals("sentinel")) {
+                    la.xRot = -0.55f;
+                }
+            }
+            case NpcEntity.A_MEASURE -> {
+                head.xRot += 0.42f;
+                la.xRot = -0.75f;
+                la.zRot = -0.15f;
+                ra.xRot = -0.95f + Mth.sin(age * 0.18f) * 0.14f;
+                torso.xRot += 0.1f;
+            }
+            case NpcEntity.A_DRINK -> {
+                float c = (age % 120f) / 120f;
+                float up = c < 0.2f ? c / 0.2f : (c < 0.45f ? 1.0f : (c < 0.6f ? (0.6f - c) / 0.15f : 0.0f));
+                ra.xRot = -0.3f - 1.7f * up;
+                head.xRot -= 0.25f * up;
+            }
+            case NpcEntity.A_SLEEP -> {
+                head.xRot += 0.55f;
+                torso.xRot += 0.12f;
+                ra.xRot = 0.0f;
+                la.xRot = 0.0f;
+                head.zRot = 0.12f;
+            }
+            case NpcEntity.A_GIVE -> {
+                ra.xRot = -1.35f + Mth.sin(age * 0.2f) * 0.05f;
+                ra.zRot = 0.1f;
+                head.xRot += 0.08f;
+            }
+            case NpcEntity.A_WORK -> {
+                torso.xRot += 0.28f;
+                head.xRot += 0.2f;
+                ra.xRot = -0.7f + Mth.sin(age * 0.3f) * 0.35f;
+                la.xRot = -0.7f - Mth.sin(age * 0.3f) * 0.2f;
+            }
+            case NpcEntity.A_IDLE -> {
+                // короткие «жесты скуки»: раз в ~18 секунд, у каждого персонажа свои
+                float f = t % 360f;
+                if (!talk && f < 70f && limbSwingAmount < 0.02f) {
+                    float w = Mth.sin(f / 70f * 3.1416f);
+                    switch (v) {
+                        case "elder" -> {
+                            la.xRot = -1.55f * w + la.xRot * (1.0f - w);
+                            head.xRot += 0.12f * w;
+                            la.zRot += 0.2f * w;
+                        }
+                        case "sentinel" -> head.yRot += Mth.sin(f * 0.13f) * 0.55f * w;
+                        case "smith" -> {
+                            la.xRot = -2.3f * w + la.xRot * (1.0f - w);
+                            head.xRot -= 0.1f * w;
+                        }
+                        case "builder" -> {
+                            la.xRot = (-2.6f + Mth.sin(f * 0.5f) * 0.15f) * w + la.xRot * (1.0f - w);
+                            head.zRot = 0.12f * w;
+                        }
+                        default -> {
+                            ra.xRot = -1.0f * w + ra.xRot * (1.0f - w);
+                            la.xRot = -1.0f * w + la.xRot * (1.0f - w);
+                            ra.zRot += 0.55f * w;
+                            la.zRot -= 0.55f * w;
+                        }
+                    }
+                }
             }
             default -> { }
         }

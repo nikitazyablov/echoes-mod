@@ -619,6 +619,7 @@ PLAN_LEGEND = ['Деревня «Окопы» после отстройки', '(
 
 # ---------------------------------------------------------------- органичная деревня (v2)
 M2 = 110
+POI_XZ = {}
 PC = (52, 58)   # центр площади v2
 
 
@@ -887,6 +888,13 @@ def build_organic():
     for (k, fn) in (('shepherd', shepherd), ('tanner', tanner), ('fletcher', fletcher), ('cartog', cartographer)):
         x0, z0, w, d = at(k)
         fn(x0, z0, w, d, facing_toward(x0, z0, w, d, PC[0], PC[1]), rnd)
+    global POI_XZ
+    POI_XZ = {'plaza': (PC[0], PC[1] + 3)}
+    for k, (bx, bz, bw, bd) in buildings.items():
+        f = facing_toward(bx, bz, bw, bd, PC[0], PC[1])
+        dx_, dz_ = door_toward(bx, bz, bw, bd, PC[0], PC[1])
+        ox, oz = {'E': (3, 0), 'W': (-3, 0), 'S': (0, 3), 'N': (0, -3)}[f]
+        POI_XZ[k] = (max(1, min(N - 2, dx_ + ox)), max(1, min(N - 2, dz_ + oz)))
     # сторожевые башенки у южного въезда и обрывки частокола
     for k in ('tower_w', 'tower_e'):
         x0, z0, w, d = at(k)

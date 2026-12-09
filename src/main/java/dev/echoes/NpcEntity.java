@@ -1,7 +1,11 @@
 package dev.echoes;
 
 import dev.echoes.dialogue.DialogueManager;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -27,7 +31,15 @@ import net.minecraft.world.level.Level;
  */
 public abstract class NpcEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> TALK = SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> ACTIVITY = SynchedEntityData.defineId(NpcEntity.class, EntityDataSerializers.INT);
     private static final int TALK_TICKS = 60;
+
+    /** Занятия NPC (синхронизируются на клиент, по ним модель выбирает позу). */
+    public static final int A_IDLE = 0, A_FORGE = 1, A_HAMMER = 2, A_TALK = 3, A_LISTEN = 4, A_WATCH = 5, A_MEASURE = 6,
+            A_DRINK = 7, A_SLEEP = 8, A_GIVE = 9, A_WORK = 10;
+
+    private final NpcRoutine routine = new NpcRoutine(this);
+    private BlockPos home;
 
     private String dialogue;
 
@@ -50,18 +62,36 @@ public abstract class NpcEntity extends PathfinderMob {
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.0);
+                .add(Attributes.MOVEMENT_SPEED, 0.22);
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(TALK, 0);
+        builder.define(ACTIVITY, 0);
     }
 
     /** Пока идёт разговор, модель жестикулирует. */
     public boolean isTalking() {
-        return entityData.get(TALK) > 0;
+        return entityData.get(TALK) > 0 || activity() == A_TALK;
+    }
+
+    public int activity() {
+        return entityData.get(ACTIVITY);
+    }
+
+    public void setActivity(int a) {
+        if (entityData.get(ACTIVITY) != a) entityData.set(ACTIVITY, a);
+    }
+
+    public NpcRoutine routine() {
+        return routine;
+    }
+
+    /** Дом NPC: место, где он появился (или куда его поставили). */
+    public BlockPos home() {
+        return home != null ? home : blockPosition();
     }
 
     public void talkTo(Player player) {
@@ -73,8 +103,30 @@ public abstract class NpcEntity extends PathfinderMob {
     public void tick() {
         super.tick();
         if (!level().isClientSide()) {
+            if (home == null) home = blockPosition();
             int t = entityData.get(TALK);
-            if (t > 0) entityData.set(TALK, t - 1);
+            if (t > 0) {
+                entityData.set(TALK, t - 1);
+                getNavigation().stop();
+                routine.holdForPlayer();
+            } else {
+                routine.tick();
+            }
+            workEffects();
+        }
+    }
+
+    /** Звуки и искры в такт анимации (кузнец бьёт молотом на 41-м тике 72-тикового цикла, строитель на 24-м из 40). */
+    private void workEffects() {
+        int a = activity();
+        if (a == A_FORGE && tickCount % 72 == 41) {
+            level().playSound(null, blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.NEUTRAL, 0.35f, 1.5f);
+            if (level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                double r = Math.toRadians(yBodyRot);
+                sl.sendParticles(ParticleTypes.LAVA, getX() - Math.sin(r) * 0.9, getY() + 0.9, getZ() + Math.cos(r) * 0.9, 3, 0.1, 0.1, 0.1, 0.0);
+            }
+        } else if (a == A_HAMMER && tickCount % 40 == 24) {
+            level().playSound(null, blockPosition(), SoundEvents.WOOD_PLACE, SoundSource.NEUTRAL, 0.5f, 1.1f);
         }
     }
 
@@ -112,11 +164,14 @@ public abstract class NpcEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         if (dialogue != null) tag.putString("Dialogue", dialogue);
+        if (home != null) tag.putIntArray("Home", new int[]{home.getX(), home.getY(), home.getZ()});
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Dialogue")) dialogue = tag.getString("Dialogue");
+        int[] h = tag.getIntArray("Home");
+        if (h.length == 3) home = new BlockPos(h[0], h[1], h[2]);
     }
 }

@@ -84,4 +84,12 @@ def export(name, build):
 
 
 export('village', v.build_organic)
+import json
+pois = {}
+for name, (x, z) in v.POI_XZ.items():
+    y = max((k[1] for k in v.W if k[0] == x and k[2] == z and k[1] < 40 and v.W[k] not in ('fence', 'lantern', 'soul', 'water')), default=2)
+    pois[name] = [x, y + 1, z]
+os.makedirs('src/main/resources/data/echoes/village', exist_ok=True)
+json.dump(pois, open('src/main/resources/data/echoes/village/pois.json', 'w'), indent=1)
+print('точек:', len(pois), sorted(pois))
 export('village_burnt', v.build_burnt)
