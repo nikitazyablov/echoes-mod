@@ -305,6 +305,10 @@ public class AshenArchitectEntity extends Monster {
      */
     private final class CombatGoal extends Goal {
         private int meleeCd;
+        private int repath;
+        private boolean chasing;
+        private int stuck;
+        private Vec3 lastPos = Vec3.ZERO;
 
         CombatGoal() {
             setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
@@ -324,24 +328,56 @@ public class AshenArchitectEntity extends Monster {
         @Override
         public void stop() {
             getNavigation().stop();
+            chasing = false;
         }
 
         @Override
         public void tick() {
             LivingEntity target = getTarget();
-            if (target == null || attacking()) return;
-            if (meleeCd > 0) meleeCd--;
-            double dist = target.position().subtract(position()).horizontalDistance();
-            if (dist > 9.5 || (dist > 4 && !hasLineOfSight(target))) {
-                getNavigation().moveTo(target, 1.0);
+            if (target == null || attacking()) {
+                chasing = false;
                 return;
             }
+            if (meleeCd > 0) meleeCd--;
+            double dist = target.position().subtract(position()).horizontalDistance();
+            boolean sight = hasLineOfSight(target);
+            // гистерезис: пошёл за целью дальше 10,5, остановился ближе 7,5, иначе дёргался на границе и вертелся
+            if (chasing) {
+                if (dist < 7.5 && sight) chasing = false;
+            } else if (dist > 10.5 || (dist > 4.5 && !sight)) {
+                chasing = true;
+            }
+            if (chasing) {
+                // маршрут не пересчитывается каждый тик: от этого он метался между двумя путями
+                if (--repath <= 0 || getNavigation().isDone()) {
+                    repath = 12;
+                    if (!getNavigation().moveTo(target, 1.0)) {
+                        getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
+                    }
+                }
+                // упёрся и не двигается: идёт напролом к цели
+                Vec3 now = position();
+                stuck = now.distanceToSqr(lastPos) < 0.0025 ? stuck + 1 : 0;
+                lastPos = now;
+                if (stuck > 30) {
+                    getNavigation().stop();
+                    getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
+                    if (stuck > 90) stuck = 0;
+                }
+                return;
+            }
+            stuck = 0;
             getNavigation().stop();
-            float yaw = Mth.approachDegrees(getYRot(), yawTo(target), 6);
-            setYRot(yaw);
-            yBodyRot = yaw;
-            yHeadRot = yaw;
-            if (dist <= 7.2 && meleeCd == 0 && Math.abs(target.getY() - getY()) < 4) {
+            // в зоне боя доворачивается к цели плавно и не быстрее, чем может шагать модель
+            float want = yawTo(target);
+            float diff = Mth.wrapDegrees(want - getYRot());
+            if (Math.abs(diff) > 4) {
+                float yaw = Mth.approachDegrees(getYRot(), want, 4);
+                setYRot(yaw);
+                yBodyRot = yaw;
+                yHeadRot = yaw;
+            }
+            if (dist <= 7.2 && meleeCd == 0 && Math.abs(diff) < 25 && Math.abs(target.getY() - getY()) < 4) {
                 meleeCd = 50;
                 startSwing(0);
             }
