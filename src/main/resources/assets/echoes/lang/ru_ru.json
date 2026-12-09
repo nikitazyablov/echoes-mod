@@ -50,5 +50,9 @@
   "item.echoes.ashen_architect_helmet.fire": "Огонь и лава не страшны владельцу",
   "block.echoes.forge_heart": "Сердце кузни",
   "block.echoes.forge_crucible": "Горнило Архитектора",
-  "block.echoes.architect_forge": "Кузница Архитектора"
+  "block.echoes.architect_forge": "Кузница Архитектора",
+  "entity.echoes.builder": "Строитель",
+  "item.echoes.builder_spawn_egg": "Яйцо призыва Строителя",
+  "entity.echoes.villager": "Житель",
+  "item.echoes.villager_spawn_egg": "Яйцо призыва Жителя"
 }

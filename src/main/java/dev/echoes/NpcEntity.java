@@ -39,8 +39,13 @@ public abstract class NpcEntity extends PathfinderMob {
         setCustomNameVisible(true);
     }
 
-    /** elder, sentinel или smith: по нему выбираются текстура, детали модели и диалог. */
+    /** elder, sentinel, smith, builder или villager: по нему выбираются текстура, детали модели и диалог. */
     public abstract String variant();
+
+    /** Ключ текстуры/модели: у большинства совпадает с variant(), у жителей зависит от внешности. */
+    public String skin() {
+        return variant();
+    }
 
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()

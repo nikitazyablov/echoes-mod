@@ -12,7 +12,7 @@ from PIL import Image
 
 K = 2                       # разрешение: 1 единица прежней модели = K единиц и K текселей
 TEX_W, TEX_H = 256 * K, 256 * K
-VARIANTS = ['elder', 'sentinel', 'smith']
+VARIANTS = ['elder', 'sentinel', 'smith', 'builder', 'villager_0', 'villager_1', 'villager_2', 'villager_3']
 OUT_TEX = 'src/main/resources/assets/echoes/textures/entity'
 OUT_JAVA = 'src/main/java/dev/echoes/client/NpcModel.java'
 
@@ -72,6 +72,33 @@ PAL = {
     },
 }
 
+PAL['builder'] = {
+        'skin': ((206, 160, 128), (168, 122, 96), (228, 188, 156)),
+        'hair': ((92, 62, 42), (58, 38, 26), (128, 92, 66)),
+        'tunic': ((120, 108, 88), (82, 72, 58), (156, 142, 118)),
+        'sleeve': ((126, 112, 92), (88, 76, 62), (162, 148, 122)),
+        'pants': ((74, 66, 58), (48, 42, 36), (104, 94, 82)),
+        'vest': ((132, 88, 52), (88, 56, 34), (170, 122, 78)),
+        'hat': ((196, 156, 70), (142, 108, 44), (228, 192, 104)),
+        'steel': ((110, 112, 122), (66, 68, 80), (166, 168, 180)),
+        'wood': ((112, 82, 56), (72, 52, 36), (150, 114, 82)),
+        'leather': ((94, 68, 48), (58, 40, 30), (132, 98, 70)),
+        'paper': ((222, 210, 176), (176, 164, 132), (244, 236, 208)),
+    }
+
+def _vil(skin, hair, tunic, pants, accent, hat):
+    def tri(c):
+        return (c, mul(c, 0.68), mix(c, (255, 255, 255), 0.25))
+    return {'skin': tri(skin), 'hair': tri(hair), 'tunic': tri(tunic), 'sleeve': tri(mix(tunic, (255, 255, 255), 0.06)),
+            'pants': tri(pants), 'leather': ((92, 66, 48), (56, 40, 30), (128, 96, 72)), 'wood': ((108, 80, 56), (70, 50, 36), (146, 112, 82)),
+            'accent': tri(accent), 'hat': tri(hat), 'cloth': tri(mix(tunic, (200, 190, 170), 0.35))}
+
+
+PAL['villager_0'] = _vil((206, 164, 132), (106, 78, 52), (112, 98, 74), (74, 66, 58), (148, 84, 62), (196, 170, 104))
+PAL['villager_1'] = _vil((222, 182, 150), (148, 90, 52), (122, 86, 92), (84, 66, 70), (196, 186, 164), (150, 70, 66))
+PAL['villager_2'] = _vil((192, 146, 112), (52, 40, 34), (84, 104, 96), (66, 64, 62), (162, 120, 62), (90, 90, 104))
+PAL['villager_3'] = _vil((214, 170, 140), (196, 168, 108), (92, 112, 130), (76, 72, 84), (170, 96, 84), (160, 130, 94))
+
 SHADE = {'top': 1.12, 'bottom': 0.70, 'front': 1.0, 'back': 0.86, 'right': 0.92, 'left': 0.80}
 
 
@@ -95,6 +122,9 @@ def box(name, parent, size=None, off=(0, 0, 0), pivot=(0, 0, 0), rot=(0, 0, 0), 
 
 
 E, S, M = 'elder', 'sentinel', 'smith'
+BU = 'builder'
+V0, V1, V2, V3 = 'villager_0', 'villager_1', 'villager_2', 'villager_3'
+VIL = [V0, V1, V2, V3]
 
 # --- скелет
 box('torso', 'root', pivot=(0, 12, 0))
@@ -248,6 +278,49 @@ box('hammer_ring', 'hammer', (3, 1, 3), (-1.5, -3, -1.5), deform=0.1, vis=[M], p
 box('head_band_l', 'hammer', (1, 6, 6), (5.2, 5, -3), deform=0.15, vis=[M], paint=('metal', 'steel'))
 box('head_band_r', 'hammer', (1, 6, 6), (-6.2, 5, -3), deform=0.15, vis=[M], paint=('metal', 'steel'))
 box('goggle_strap', 'head', (8, 1, 8), (-4, -6, -4), deform=0.35, vis=[M], paint=('leather', 'leather'))
+
+
+# --- Строитель
+box('hat_crown', 'head', (8, 3, 8), (-4, -8, -4), deform=0.65, vis=[BU], paint=('cloth', 'hat'))
+box('hat_brim', 'head', (11, 1, 11), (-5.5, -5.4, -5.5), vis=[BU], paint=('cloth', 'hat'))
+box('hat_visor', 'head', (7, 1, 3), (-3.5, -5.4, -8.2), vis=[BU], paint=('cloth', 'hat'))
+box('hat_stripe', 'head', (8, 1, 8), (-4, -6.2, -4), deform=0.7, vis=[BU], paint=('cloth', 'leather'))
+box('vest', 'body', (8, 9, 4), (-4, 0, -2), deform=0.5, vis=[BU], paint=('leather', 'vest'))
+box('pencil', 'head', (1, 3, 1), (4.2, -6.3, -2), rot=(0, 0, -0.15), vis=[BU], paint=('wood', 'wood'))
+box('tpouch_l', 'body', (3, 4, 2), (-1.5, 0, -1), (3.4, 10.6, -2.9), vis=[BU], paint=('leather', 'leather'))
+box('tpouch_r', 'body', (3, 4, 2), (-1.5, 0, -1), (-3.4, 10.6, -2.9), vis=[BU], paint=('leather', 'leather'))
+box('ruler', 'body', (1, 9, 1), (-0.5, 0, -0.5), (-4.7, 8.6, -0.4), (0, 0, 0.08), vis=[BU], paint=('wood', 'wood'))
+box('plan_tube', 'body', (3, 3, 12), (-1.5, 4, 2), rot=(0, 0, 0.0), vis=[BU], paint=('cloth', 'paper'))
+box('plan_cap', 'body', (3, 3, 1), (-1.5, 4, 1.2), deform=0.1, vis=[BU], paint=('leather', 'leather'))
+box('mallet', 'r_arm', (2, 12, 2), (-1, -2, -1), (-1, 10, -3), vis=[BU], paint=('wood', 'wood'))
+box('mallet_head', 'mallet', (6, 5, 4), (-3, 8, -2), vis=[BU], paint=('wood', 'wood'))
+box('mallet_band', 'mallet', (7, 1, 5), (-3.5, 9.5, -2.5), vis=[BU], paint=('metal', 'steel'))
+box('knee_pad_r', 'r_leg', (5, 3, 2), (-2.5, 5.4, -2.9), deform=0.1, vis=[BU], paint=('leather', 'leather'))
+box('knee_pad_l', 'l_leg', (5, 3, 2), (-2.5, 5.4, -2.9), deform=0.1, vis=[BU], paint=('leather', 'leather'))
+box('stubble', 'head', (6, 3, 1), (-3, -2.2, -4.9), vis=[BU], paint=('hair', 'hair'))
+
+# --- Жители (четыре вида одежды и причёски)
+box('dress', 'root', (9, 12, 5), (-4.5, 0, -2.5), (0, 11, 0), vis=[V1, V3], paint=('cloth', 'tunic'))
+box('dress_hem', 'dress', (10, 2, 6), (-5, 10, -3), vis=[V1, V3], paint=('cloth', 'accent'))
+box('apron_v', 'body', (6, 9, 1), (-3, 3, -2.6), vis=[V1], paint=('cloth', 'accent'))
+box('long_hair', 'head', (9, 11, 2), (-4.5, -8.4, 2.6), vis=[V1], paint=('hair', 'hair'))
+box('hair_cap', 'head', (9, 3, 9), (-4.5, -8.6, -4.5), vis=[V0, V1, V2, V3], paint=('hair', 'hair'))
+box('hair_side_l', 'head', (1, 7, 8), (4.1, -8, -3.5), vis=[V1, V3], paint=('hair', 'hair'))
+box('hair_side_r', 'head', (1, 7, 8), (-5.1, -8, -3.5), vis=[V1, V3], paint=('hair', 'hair'))
+box('braid_v_a', 'head', (2, 5, 2), (-1, 0, 0), (0, -5, 4.3), (0.15, 0, 0), vis=[V3], paint=('hair', 'hair'))
+box('braid_v_b', 'braid_v_a', (2, 5, 2), (-1, 0, 0), (0, 5, 0.2), (0.12, 0, 0), vis=[V3], paint=('hair', 'hair'))
+box('kerchief', 'head', (9, 3, 9), (-4.5, -8.8, -4.5), vis=[V1], paint=('cloth', 'accent'))
+box('straw_brim', 'head', (13, 1, 13), (-6.5, -7.4, -6.5), vis=[V0], paint=('cloth', 'hat'))
+box('straw_top', 'head', (8, 3, 8), (-4, -10.2, -4), vis=[V0], paint=('cloth', 'hat'))
+box('flat_cap', 'head', (9, 2, 9), (-4.5, -9.2, -4.5), vis=[V2], paint=('cloth', 'hat'))
+box('flat_peak', 'head', (8, 1, 3), (-4, -7.6, -7.2), vis=[V2], paint=('cloth', 'hat'))
+box('scarf', 'body', (10, 3, 6), (-5, -1.6, -3), vis=[V2], paint=('cloth', 'accent'))
+box('scarf_tail', 'body', (2, 8, 1), (-1, 0, -0.5), (2.2, 0.5, -3.1), vis=[V2], paint=('cloth', 'accent'))
+box('shawl', 'body', (11, 4, 7), (-5.5, -1.5, -3.5), vis=[V3], paint=('cloth', 'accent'))
+box('v_belt', 'body', (8, 2, 4), (-4, 9, -2), deform=0.45, vis=[V0, V2], paint=('leather', 'leather'))
+box('basket', 'l_arm', (6, 4, 6), (-2, 7, -3.4), vis=[V3], paint=('wood', 'wood'))
+box('basket_handle', 'basket', (6, 3, 1), (-2, 4, -0.5), vis=[V3], paint=('wood', 'wood'))
+box('v_sleeves_roll', 'r_arm', (4, 3, 4), (-3, 3, -2), deform=0.3, vis=[V0, V2], paint=('cloth', 'tunic'))
 
 PAL['sentinel']['bone'] = ((214, 202, 170), (160, 148, 120), (240, 230, 204))
 
@@ -441,6 +514,41 @@ def paint_head(px, b, variant, rnd):
             put(px, front, x, y, (156, 78, 74))
         for (x, y) in ((1, 6), (2, 7), (5, 7), (6, 6), (3, 7)):
             put(px, front, x, y, mix(skin, hair_d, 0.4))
+    elif variant == BU or variant in VIL:
+        for face in ('top', 'back'):
+            fw, fh = r[face][2] // K, r[face][3] // K
+            for y in range(fh):
+                for x in range(fw):
+                    if face == 'top' or y < (6 if variant in (V1, V3) else 4):
+                        hair_px(r[face], x, y)
+        for face in ('right', 'left'):
+            for y in range(8):
+                for x in range(8):
+                    if y < 2 or (variant in (V1, V3) and x > 4 and y < 6):
+                        hair_px(r[face], x, y)
+        for x in range(8):
+            hair_px(front, x, 0)
+            if variant != BU and (x in (0, 1, 2, 5, 6, 7) or variant == V2):
+                hair_px(front, x, 1)
+        for x in (1, 2, 5, 6):
+            put(px, front, x, 3, hair_d)
+        pup = {BU: (70, 50, 38), V0: (70, 96, 60), V1: (60, 90, 120), V2: (58, 42, 34), V3: (96, 70, 44)}[variant]
+        put(px, front, 1, 4, (232, 232, 238))
+        put(px, front, 2, 4, pup)
+        put(px, front, 5, 4, pup)
+        put(px, front, 6, 4, (232, 232, 238))
+        put(px, front, 3, 5, skin_d)
+        put(px, front, 4, 5, skin_d)
+        for x in (3, 4):
+            put(px, front, x, 6, (150, 84, 76))
+        if variant in (V1, V3):
+            for x in (1, 6):
+                put(px, front, x, 5, mix(skin, (220, 120, 110), 0.35))
+        if variant == BU:
+            for x in (2, 3, 4, 5):
+                hair_px(front, x, 5, 2)
+            for x in (1, 2, 5, 6):
+                put(px, front, x, 7, mix(skin, hair_d, 0.5))
     else:  # кузнец
         for face in ('top', 'back'):
             fw, fh = r[face][2] // K, r[face][3] // K
@@ -541,7 +649,7 @@ def paint_details(px, variant):
         f = part('helmet')['front']
         for x in range(f[2] // K):
             put(px, f, x, f[3] // K - 1, pal['rune'][0])
-    else:
+    elif variant == M:
         a = pal['apron']
         f = part('apron')['front']
         for (x, y) in ((1, 3), (2, 3), (3, 3), (4, 3), (5, 3)):
@@ -593,7 +701,7 @@ def paint_glow(variant):
                  pal['gem'][0])
         whole('shield_boss', pal['gem'][0])
         whole('shield_gem', pal['gem'][2])
-    else:
+    elif variant == M:
         whole('hammer_core', pal['fire'][2])
         whole('ember', pal['fire'][2])
         whole('lens_l', pal['fire'][0])
@@ -670,7 +778,7 @@ public class NpcModel extends HierarchicalModel<NpcEntity> {
 JAVA_ANIM = '''    @Override
     public void setupAnim(NpcEntity e, float limbSwing, float limbSwingAmount, float age, float yaw, float pitch) {
         root.getAllParts().forEach(ModelPart::resetPose);
-        String v = e.variant();
+        String v = e.skin();
         applyVariant(v);
 
         ModelPart torso = p("torso");
@@ -690,6 +798,7 @@ JAVA_ANIM = '''    @Override
         switch (v) {
             case "elder" -> lean = 0.22f;
             case "smith" -> lean = 0.08f;
+            case "builder" -> lean = 0.06f;
             default -> lean = -0.02f;
         }
         torso.xRot = lean + breathe * 0.012f;

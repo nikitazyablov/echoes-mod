@@ -46,6 +46,8 @@ public class EchoesMod {
     public static EntityType<ElderEntity> ELDER;
     public static EntityType<SentinelEntity> SENTINEL;
     public static EntityType<SmithEntity> SMITH;
+    public static EntityType<BuilderEntity> BUILDER;
+    public static EntityType<VillagerEntity> VILLAGER;
     public static EntityType<EchoPlatform> PLATFORM;
     public static EntityType<HangingLoad> HANGING_LOAD;
     public static SimpleParticleType SPARK, FLAME, RUNE, SHARD_BIT, MARK;
@@ -94,6 +96,16 @@ public class EchoesMod {
             ENTITIES.register("sentinel", () -> SENTINEL = EntityType.Builder
                     .of(SentinelEntity::new, MobCategory.MISC)
                     .sized(0.6f, 1.95f).clientTrackingRange(10).build("sentinel"));
+
+    private static final DeferredHolder<EntityType<?>, EntityType<BuilderEntity>> BUILDER_HOLDER =
+            ENTITIES.register("builder", () -> BUILDER = EntityType.Builder
+                    .of(BuilderEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).build("builder"));
+
+    private static final DeferredHolder<EntityType<?>, EntityType<VillagerEntity>> VILLAGER_HOLDER =
+            ENTITIES.register("villager", () -> VILLAGER = EntityType.Builder
+                    .of(VillagerEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).build("villager"));
 
     private static final DeferredHolder<EntityType<?>, EntityType<SmithEntity>> SMITH_HOLDER =
             ENTITIES.register("smith", () -> SMITH = EntityType.Builder
@@ -167,6 +179,10 @@ public class EchoesMod {
             () -> new DeferredSpawnEggItem(ELDER_HOLDER, 0x3a2a5c, 0xe4e4ee, new Item.Properties()));
     private static final Supplier<Item> SENTINEL_EGG = ITEMS.register("sentinel_spawn_egg",
             () -> new DeferredSpawnEggItem(SENTINEL_HOLDER, 0x4a4a62, 0xa060d8, new Item.Properties()));
+    private static final Supplier<Item> BUILDER_EGG = ITEMS.register("builder_spawn_egg",
+            () -> new DeferredSpawnEggItem(BUILDER_HOLDER, 0x7a6a4a, 0xd8a838, new Item.Properties()));
+    private static final Supplier<Item> VILLAGER_EGG = ITEMS.register("villager_spawn_egg",
+            () -> new DeferredSpawnEggItem(VILLAGER_HOLDER, 0x6a5e48, 0xb8744e, new Item.Properties()));
     private static final Supplier<Item> SMITH_EGG = ITEMS.register("smith_spawn_egg",
             () -> new DeferredSpawnEggItem(SMITH_HOLDER, 0x6a4830, 0xff8e2c, new Item.Properties()));
     private static final Supplier<Item> FOUNDRY_EGG = ITEMS.register("foundry_egg",
@@ -190,6 +206,8 @@ public class EchoesMod {
             event.put(ELDER, NpcEntity.createAttributes().build());
             event.put(SENTINEL, NpcEntity.createAttributes().build());
             event.put(SMITH, NpcEntity.createAttributes().build());
+            event.put(BUILDER, NpcEntity.createAttributes().build());
+            event.put(VILLAGER, NpcEntity.createAttributes().build());
         });
         bus.addListener(dev.echoes.dialogue.DialogueNet::register);
         bus.addListener(EchoesMod::fillTabs);
@@ -218,6 +236,8 @@ public class EchoesMod {
             event.accept(ELDER_EGG.get());
             event.accept(SENTINEL_EGG.get());
             event.accept(SMITH_EGG.get());
+            event.accept(BUILDER_EGG.get());
+            event.accept(VILLAGER_EGG.get());
             event.accept(FOUNDRY_EGG.get());
             event.accept(HEART_ITEM.get());
             event.accept(CRUCIBLE_ITEM.get());

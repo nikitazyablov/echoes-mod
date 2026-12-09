@@ -38,13 +38,13 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcModel> {
 
     @Override
     public ResourceLocation getTextureLocation(NpcEntity entity) {
-        return texture(entity.variant());
+        return texture(entity.skin());
     }
 
     /** Размер как у игрока (0.9375), кузнец чуть шире и крупнее. */
     @Override
     protected void scale(NpcEntity entity, PoseStack pose, float partialTick) {
-        float s = ("smith".equals(entity.variant()) ? 1.04f : 0.9375f) / NpcModel.RES;
+        float s = ("smith".equals(entity.variant()) ? 1.04f : "builder".equals(entity.variant()) ? 0.98f : 0.9375f) / NpcModel.RES;
         pose.scale(s, s, s);
         // модель нарисована в RES раз крупнее: опускаем ноги на землю (ModelPart делит на 16, ниже ещё идёт -1.501)
         pose.translate(0.0f, -1.5f * (NpcModel.RES - 1), 0.0f);
@@ -61,7 +61,7 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcModel> {
                            float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw,
                            float headPitch) {
             if (entity.isInvisible()) return;
-            VertexConsumer vc = buffer.getBuffer(glow(entity.variant()));
+            VertexConsumer vc = buffer.getBuffer(glow(entity.skin()));
             getParentModel().root().render(pose, vc, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         }
     }

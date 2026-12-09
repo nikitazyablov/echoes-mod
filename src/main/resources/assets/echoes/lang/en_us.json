@@ -50,5 +50,9 @@
   "item.echoes.ashen_architect_helmet.fire": "Fire and lava cannot harm the wearer",
   "block.echoes.forge_heart": "Forge Heart",
   "block.echoes.forge_crucible": "Architect's Crucible",
-  "block.echoes.architect_forge": "Architect's Forge"
+  "block.echoes.architect_forge": "Architect's Forge",
+  "entity.echoes.builder": "The Builder",
+  "item.echoes.builder_spawn_egg": "Builder Spawn Egg",
+  "entity.echoes.villager": "Villager",
+  "item.echoes.villager_spawn_egg": "Villager Spawn Egg"
 }

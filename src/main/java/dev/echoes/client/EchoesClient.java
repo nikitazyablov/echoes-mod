@@ -36,6 +36,8 @@ public class EchoesClient {
             event.registerEntityRenderer(EchoesMod.ELDER, NpcRenderer::new);
             event.registerEntityRenderer(EchoesMod.SENTINEL, NpcRenderer::new);
             event.registerEntityRenderer(EchoesMod.SMITH, NpcRenderer::new);
+            event.registerEntityRenderer(EchoesMod.BUILDER, NpcRenderer::new);
+            event.registerEntityRenderer(EchoesMod.VILLAGER, NpcRenderer::new);
             event.registerEntityRenderer(EchoesMod.HANGING_LOAD, HangingLoadRenderer::new);
         });
         bus.addListener((RegisterParticleProvidersEvent event) -> {
