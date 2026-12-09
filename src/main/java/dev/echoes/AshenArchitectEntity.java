@@ -889,6 +889,7 @@ public class AshenArchitectEntity extends Monster {
     /** выходит из печи: сначала рёв, пока он неуязвим */
     public void emerge() {
         startRoar(1);
+        level().playSound(null, getX(), getY(), getZ(), EchoesMod.VOICE_SPAWN.get(), net.minecraft.sounds.SoundSource.HOSTILE, 8.0f, 1.0f);
     }
 
     private void startRoar(int newPhase) {

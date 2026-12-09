@@ -1,0 +1,11 @@
+{
+ "architect_spawn": {
+  "subtitle": "subtitles.echoes.architect_spawn",
+  "sounds": [
+   {
+    "name": "echoes:architect/spawn",
+    "stream": true
+   }
+  ]
+ }
+}

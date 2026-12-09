@@ -54,5 +54,6 @@
   "entity.echoes.builder": "Строитель",
   "item.echoes.builder_spawn_egg": "Яйцо призыва Строителя",
   "entity.echoes.villager": "Житель",
-  "item.echoes.villager_spawn_egg": "Яйцо призыва Жителя"
+  "item.echoes.villager_spawn_egg": "Яйцо призыва Жителя",
+  "subtitles.echoes.architect_spawn": "Архитектор говорит"
 }

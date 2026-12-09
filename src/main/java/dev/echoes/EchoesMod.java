@@ -67,6 +67,10 @@ public class EchoesMod {
     private static final DeferredRegister<StructureType<?>> STRUCTURES = DeferredRegister.create(Registries.STRUCTURE_TYPE, ID);
     private static final DeferredRegister<StructurePieceType> PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE, ID);
 
+    private static final DeferredRegister<net.minecraft.sounds.SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
+    /** озвучка босса: файлы кладутся в assets/echoes/sounds/architect/*.ogg (см. sounds.json) */
+    public static Supplier<net.minecraft.sounds.SoundEvent> VOICE_SPAWN = SOUNDS.register("architect_spawn",
+            () -> net.minecraft.sounds.SoundEvent.createVariableRangeEvent(id("architect_spawn")));
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
 
     static {
@@ -198,6 +202,7 @@ public class EchoesMod {
         STRUCTURES.register(bus);
         PIECES.register(bus);
         PARTICLES.register(bus);
+        SOUNDS.register(bus);
         MATERIALS.register(bus);
         ITEMS.register(bus);
         bus.addListener((EntityAttributeCreationEvent event) -> {
