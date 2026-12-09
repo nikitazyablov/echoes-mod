@@ -1905,6 +1905,10 @@ public class NpcModel extends HierarchicalModel<NpcEntity> {
         root.getAllParts().forEach(ModelPart::resetPose);
         String v = e.skin();
         applyVariant(v);
+        // стройный силуэт: тело сужено в рендере, голова возвращается к нормальной ширине
+        p("head").xScale = 1.0f / NpcRenderer.SLIM_X * 0.97f;
+        p("head").yScale = 1.0f / NpcRenderer.SLIM_Y * 0.97f;
+        p("head").zScale = 1.0f / NpcRenderer.SLIM_Z * 0.97f;
 
         ModelPart torso = p("torso");
         ModelPart head = p("head");

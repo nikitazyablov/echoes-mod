@@ -33,6 +33,8 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcModel> {
 
     /** Включается на время рисования портрета в окне диалога, чтобы над головой не висела табличка с именем. */
     public static boolean suppressName = false;
+    /** Стройный силуэт: узкие плечи, вытянутый рост. */
+    public static final float SLIM_X = 0.86f, SLIM_Y = 1.06f, SLIM_Z = 0.9f;
 
     @Override
     protected boolean shouldShowName(NpcEntity entity) {
@@ -53,7 +55,7 @@ public class NpcRenderer extends MobRenderer<NpcEntity, NpcModel> {
     @Override
     protected void scale(NpcEntity entity, PoseStack pose, float partialTick) {
         float s = ("smith".equals(entity.variant()) ? 1.04f : "builder".equals(entity.variant()) ? 0.98f : 0.9375f) / NpcModel.RES;
-        pose.scale(s, s, s);
+        pose.scale(s * SLIM_X, s * SLIM_Y, s * SLIM_Z);
         // модель нарисована в RES раз крупнее: опускаем ноги на землю (ModelPart делит на 16, ниже ещё идёт -1.501)
         pose.translate(0.0f, -1.5f * (NpcModel.RES - 1), 0.0f);
     }

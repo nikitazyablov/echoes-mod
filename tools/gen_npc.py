@@ -368,6 +368,12 @@ def face_rects(b):
 
 
 # ---------------------------------------------------------------- рисование
+def soften(c, amount=0.14):
+    """Приглушает насыщенность: персонажи в спокойных цветах, не «игрушечные»."""
+    g = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    return tuple(clamp(v + (g - v) * amount) for v in c)
+
+
 def fill_face(px, rect, face, style, cols, rnd, seed):
     x0, y0, w, h = rect
     base, dark, light = cols
@@ -377,12 +383,12 @@ def fill_face(px, rect, face, style, cols, rnd, seed):
             c = base
             if style == 'cloth':
                 if (x + seed) % 3 == 0:
-                    c = mix(base, dark, 0.32)
+                    c = mix(base, dark, 0.18)
                 r = rnd.random()
-                if r < 0.09:
-                    c = mix(base, light, 0.5)
-                elif r < 0.15:
-                    c = mix(base, dark, 0.55)
+                if r < 0.04:
+                    c = mix(base, light, 0.35)
+                elif r < 0.07:
+                    c = mix(base, dark, 0.35)
                 if y == h - 1:
                     c = mix(c, dark, 0.5)
             elif style == 'metal':
@@ -396,13 +402,13 @@ def fill_face(px, rect, face, style, cols, rnd, seed):
                 if rnd.random() < 0.06:
                     c = mix(c, dark, 0.45)
             elif style == 'leather':
-                c = mix(base, dark, rnd.random() * 0.35)
+                c = mix(base, dark, rnd.random() * 0.16)
                 if w >= 7 and h >= 7 and (x in (1, w - 2) or y in (1, h - 2)) and (x + y) % 3 == 0:
                     c = mix(base, light, 0.45)
             elif style == 'skin':
-                c = mix(base, dark, rnd.random() * 0.22)
-                if rnd.random() < 0.05:
-                    c = mix(base, light, 0.5)
+                c = mix(base, dark, rnd.random() * 0.07)
+                if rnd.random() < 0.015:
+                    c = mix(base, light, 0.3)
             elif style == 'hair':
                 if (x * 3 + y + seed) % 4 == 0:
                     c = mix(base, dark, 0.6)
@@ -432,7 +438,8 @@ def fill_face(px, rect, face, style, cols, rnd, seed):
             if style not in ('gem', 'fire'):
                 if y == h - 1 or x == w - 1:
                     c = mix(c, dark, 0.18)
-                c = mul(c, sh)
+                c = mul(c, sh * (1.1 - 0.24 * y / max(1, h - 1)))
+            c = soften(c)
             px[x0 + x, y0 + y] = c + (255,)
 
 
@@ -781,6 +788,10 @@ JAVA_ANIM = '''    @Override
         root.getAllParts().forEach(ModelPart::resetPose);
         String v = e.skin();
         applyVariant(v);
+        // стройный силуэт: тело сужено в рендере, голова возвращается к нормальной ширине
+        p("head").xScale = 1.0f / NpcRenderer.SLIM_X * 0.97f;
+        p("head").yScale = 1.0f / NpcRenderer.SLIM_Y * 0.97f;
+        p("head").zScale = 1.0f / NpcRenderer.SLIM_Z * 0.97f;
 
         ModelPart torso = p("torso");
         ModelPart head = p("head");
