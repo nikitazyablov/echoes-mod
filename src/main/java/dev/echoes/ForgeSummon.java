@@ -107,22 +107,35 @@ public final class ForgeSummon {
             event.setCanceled(true);
             return;
         }
-        if (!clicked.is(EchoesMod.CRUCIBLE) || !stack.is(Items.LAVA_BUCKET)) return;
-        event.setCancellationResult(InteractionResult.SUCCESS);
-        event.setCanceled(true);
-        BlockPos m = pos.below();
-        if (!valid(level, m)) {
-            player.displayClientMessage(Component.literal("Печь собрана неверно. Нажмите пустой рукой на метку или Сердце кузни: покажу схему."), true);
+        // собранный мультиблок схлопывается в горн призыва (по клику на горнило)
+        if (clicked.is(EchoesMod.CRUCIBLE)) {
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+            BlockPos m = pos.below();
+            if (!valid(level, m)) {
+                player.displayClientMessage(Component.literal("Печь собрана неверно. Нажмите пустой рукой на метку или Сердце кузни: покажу схему."), true);
+                return;
+            }
+            net.minecraft.core.Direction facing = clicked.getValue(CrucibleBlock.FACING);
+            SummonFurnaceBlock.form(level, m, facing);
+            level.playSound(null, pos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 2.0f, 0.5f);
+            level.sendParticles(ParticleTypes.FLAME, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 40, 1.2, 0.8, 1.2, 0.05);
+            player.displayClientMessage(Component.literal("Печь ожила. Заливайте лаву в горн: нужно " + BUCKETS + " вёдер."), true);
             return;
         }
-        String key = level.dimension().location() + "@" + pos.asLong();
+        if (!clicked.is(EchoesMod.SUMMON_FURNACE) || !stack.is(Items.LAVA_BUCKET)) return;
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCanceled(true);
+        BlockPos m = SummonFurnaceBlock.anchorOf(pos, clicked);
+        String key = level.dimension().location() + "@" + m.asLong();
         int poured = POURED.merge(key, 1, Integer::sum);
         if (!player.getAbilities().instabuild) player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
         level.playSound(null, pos, SoundEvents.BUCKET_EMPTY_LAVA, SoundSource.BLOCKS, 1.5f, 0.8f);
         level.sendParticles(ParticleTypes.LAVA, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, 8, 0.3, 0.1, 0.3, 0);
-        player.displayClientMessage(Component.literal("Лава в Горниле: " + poured + " / " + BUCKETS), true);
+        player.displayClientMessage(Component.literal("Лава в горне: " + poured + " / " + BUCKETS), true);
         if (poured >= BUCKETS) {
             POURED.remove(key);
+            SummonFurnaceBlock.removeAll(level, m, clicked.getValue(SummonFurnaceBlock.FACING), null);
             summon(level, m);
         }
     }
@@ -145,7 +158,6 @@ public final class ForgeSummon {
                 level.setBlock(m.offset(dx, 0, dz), Blocks.BLACKSTONE.defaultBlockState(), 3);
             }
         }
-        level.setBlock(m.above(), Blocks.AIR.defaultBlockState(), 3);
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sz = -1; sz <= 1; sz += 2) {
                 level.setBlock(m.offset(sx, 1, sz), Blocks.AIR.defaultBlockState(), 3);

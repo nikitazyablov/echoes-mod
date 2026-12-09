@@ -55,7 +55,7 @@ public class EchoesMod {
     public static StructureType<EchoArenaStructure> ARENA_TYPE;
     public static StructurePieceType ARENA_PIECE;
     public static Block RESONATOR;
-    public static Block FORGE_HEART, CRUCIBLE, ARCHITECT_FORGE;
+    public static Block FORGE_HEART, CRUCIBLE, ARCHITECT_FORGE, SUMMON_FURNACE;
     public static Block SPIKES;
     public static Item CUIRASS;
 
@@ -146,6 +146,8 @@ public class EchoesMod {
                 .strength(4.0f, 1200.0f).lightLevel(ForgeHeartBlock::light).sound(SoundType.NETHERITE_BLOCK)));
         BLOCKS.register("forge_crucible", () -> CRUCIBLE = new CrucibleBlock(BlockBehaviour.Properties.of()
                 .strength(3.5f, 1200.0f).lightLevel(state -> 9).sound(SoundType.NETHERITE_BLOCK)));
+        BLOCKS.register("summon_furnace", () -> SUMMON_FURNACE = new SummonFurnaceBlock(BlockBehaviour.Properties.of()
+                .strength(6.0f, 1200.0f).noOcclusion().lightLevel(state -> 12).sound(SoundType.NETHERITE_BLOCK)));
         BLOCKS.register("architect_forge", () -> ARCHITECT_FORGE = new ArchitectForgeBlock(BlockBehaviour.Properties.of()
                 .strength(50.0f, 1200.0f).noOcclusion().lightLevel(state -> 10).sound(SoundType.ANVIL)));
         BLOCKS.register("echo_spikes", () -> SPIKES = new EchoSpikesBlock(BlockBehaviour.Properties.of()

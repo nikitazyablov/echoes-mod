@@ -55,5 +55,6 @@
   "item.echoes.builder_spawn_egg": "Builder Spawn Egg",
   "entity.echoes.villager": "Villager",
   "item.echoes.villager_spawn_egg": "Villager Spawn Egg",
-  "subtitles.echoes.architect_spawn": "The Architect speaks"
+  "subtitles.echoes.architect_spawn": "The Architect speaks",
+  "block.echoes.summon_furnace": "Summoning Furnace"
 }
