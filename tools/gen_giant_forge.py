@@ -11,14 +11,15 @@ os.makedirs(R + 'textures/item', exist_ok=True)
 K = (16, 14, 20); S1 = (40, 42, 54); S2 = (66, 70, 86); S3 = (104, 110, 130); S4 = (150, 156, 176)
 R1 = (120, 24, 24); R2 = (200, 50, 30); O = (255, 140, 40); OH = (255, 205, 100)
 G = (220, 170, 60); GD = (150, 110, 40); GL = (245, 215, 120)
+import forge_style as fs
 W, H, D = 5, 4, 3
 SX, SY, SZ = W * 16, H * 16, D * 16
 
 # ---------- плитки 16x16, атлас 64x64 ----------
-MATS = ['plinth', 'steel_dark', 'steel_light', 'plate', 'gold', 'fire', 'anvil_top', 'ember', 'wood', 'chimney']
+MATS = fs.MATS
 
 
-def tile(name):
+def tile_old(name):
     t = Image.new('RGBA', (16, 16))
     p = t.putpixel
 
@@ -109,6 +110,9 @@ def tile(name):
     return t
 
 
+tile = fs.tile
+
+
 def atlas():
     a = Image.new('RGBA', (64, 64))
     for i, m in enumerate(MATS):
@@ -122,26 +126,7 @@ def tile_origin(m):
 
 
 # ---------- модель: боксы в системе «зритель спереди»: vx слева направо, y вверх, z вглубь ----------
-BOXES = [
-    # (vx0, vx1, y0, y1, z0, z1, сторона, верх)
-    (0, 80, 0, 14, 0, 48, 'plinth', 'steel_dark'),
-    (48, 80, 14, 44, 8, 48, 'plate', 'steel_dark'),
-    (48, 54, 14, 44, 0, 8, 'plate', 'steel_dark'),
-    (74, 80, 14, 44, 0, 8, 'plate', 'steel_dark'),
-    (54, 74, 14, 20, 0, 8, 'plate', 'steel_dark'),
-    (54, 74, 38, 44, 0, 8, 'gold', 'gold'),
-    (54, 74, 20, 38, 5, 7, 'fire', 'fire'),
-    (56, 72, 44, 64, 26, 42, 'chimney', 'chimney'),
-    (54, 74, 60, 64, 24, 44, 'steel_light', 'steel_dark'),
-    (6, 38, 14, 22, 10, 38, 'steel_light', 'steel_dark'),
-    (14, 30, 22, 32, 16, 32, 'steel_dark', 'steel_dark'),
-    (6, 44, 32, 40, 8, 40, 'steel_light', 'anvil_top'),
-    (2, 6, 32, 38, 16, 32, 'steel_light', 'steel_dark'),
-    (0, 2, 33, 36, 20, 28, 'steel_light', 'steel_light'),
-    (14, 32, 40, 42, 20, 28, 'ember', 'ember'),
-    (50, 72, 44, 47, 10, 13, 'wood', 'wood'),
-    (70, 80, 44, 52, 6, 18, 'steel_light', 'steel_dark'),
-]
+BOXES = fs.FORGE_BOXES
 # модель смотрит на север (перед на -z), зритель с севера видит +x слева: зеркалим vx
 BOX = [(SX - b[1], SX - b[0], b[2], b[3], b[4], b[5], b[6], b[7]) for b in BOXES]
 # после зеркала перед остаётся z=0 (север)

@@ -363,3 +363,69 @@ if __name__ == '__main__':
     sheet.save(out_dir + '/blocks_v3_preview.png')
     a = atlas(); big = a.resize((512, 512), Image.NEAREST); big.save(out_dir + '/forge_v3_tiles.png')
     print('ok')
+
+
+# ---------- применение к ресурсам ----------
+def apply_small_blocks():
+    import json
+    R = 'src/main/resources/assets/echoes/'
+    T = R + 'textures/block/'
+
+    def png(im, name):
+        im.save(T + name + '.png')
+    png(extra_tile('crucible_front'), 'forge_crucible_front')
+    png(extra_tile('crucible_side'), 'forge_crucible_side')
+    top = tile('mesh'); png(top, 'forge_crucible_top')
+    png(tile('cap'), 'forge_cap')
+    png(extra_tile('heart_dormant'), 'forge_heart_dormant')
+    # анимированное активное сердце: 8 кадров, пульс ядра
+    frames = Image.new('RGBA', (16, 16 * 8))
+    for f in range(8):
+        cv = Cv()
+        panel(cv, 93); rail_h(cv, 0); rail_h(cv, 13)
+        cv.frame(3, 3, 12, 12, GL, GD); cv.rect(4, 4, 11, 11, K)
+        lava(cv, 5, 5, 10, 10, 100 + f)
+        r = 1 + (f % 4 if f < 4 else 7 - f) * 0  # размер ядра фиксирован, пульсирует яркость
+        k = [0, 1, 2, 3, 3, 2, 1, 0][f]
+        cv.rect(7 - (k > 1), 7 - (k > 1), 8 + (k > 1), 8 + (k > 1), LV3)
+        if k >= 2:
+            cv.dot(4, 7, LV1); cv.dot(11, 8, LV1); cv.dot(7, 4, LV1); cv.dot(8, 11, LV1)
+        frames.paste(cv.im, (0, 16 * f))
+    frames.save(T + 'forge_heart_active.png')
+    # сломанное сердце: потухшее, в трещинах, без одного уголка
+    cv = Cv()
+    panel(cv, 95); rail_h(cv, 0); rail_h(cv, 13)
+    cv.frame(3, 3, 12, 12, GD, GK); cv.rect(4, 4, 11, 11, K)
+    r = random.Random(4)
+    for _ in range(14):
+        cv.dot(r.randint(5, 10), r.randint(5, 10), P2)
+    for x, y in ((5, 5), (6, 6), (7, 7), (8, 8), (9, 9), (10, 10), (8, 7), (7, 9)):
+        cv.dot(x, y, RD0)
+    png(cv.im, 'forge_heart_broken')
+
+    def cap_el(x, y, z, tex):
+        o = 0.5
+        f = {d: {'uv': [3, 3, 13, 13], 'texture': '#cap'} for d in ('north', 'south', 'east', 'west', 'up', 'down')}
+        return {'from': [x - o, y - o, z - o], 'to': [x + 4 - o, y + 4 - o, z + 4 - o], 'faces': f}
+    caps_el = [cap_el(x, y, z, '#cap') for x in (0.5, 11.5) for y in (0.5, 11.5) for z in (0.5, 11.5)]
+
+    def body_el(faces):
+        return {'from': [0, 0, 0], 'to': [16, 16, 16],
+                'faces': {d: {'uv': [0, 0, 16, 16], 'texture': t} for d, t in faces.items()}}
+    mdl = R + 'models/block/'
+    for name, tex in (('forge_heart_dormant', 'forge_heart_dormant'), ('forge_heart_active', 'forge_heart_active'),
+                      ('forge_heart_broken', 'forge_heart_broken')):
+        faces = {d: '#t' for d in ('north', 'south', 'east', 'west', 'up', 'down')}
+        json.dump({'textures': {'t': 'echoes:block/' + tex, 'cap': 'echoes:block/forge_cap', 'particle': 'echoes:block/' + tex},
+                   'elements': [body_el(faces)] + (caps_el if name != 'forge_heart_broken' else caps_el[:6])},
+                  open(mdl + name + '.json', 'w'))
+    faces = {'north': '#front', 'south': '#side', 'east': '#side', 'west': '#side', 'up': '#top', 'down': '#side'}
+    json.dump({'textures': {'front': 'echoes:block/forge_crucible_front', 'side': 'echoes:block/forge_crucible_side',
+                            'top': 'echoes:block/forge_crucible_top', 'cap': 'echoes:block/forge_cap',
+                            'particle': 'echoes:block/forge_crucible_side'},
+               'elements': [body_el(faces)] + caps_el}, open(mdl + 'forge_crucible.json', 'w'))
+    print('small blocks ok')
+
+
+if __name__ == '__main__' and '--apply' in sys.argv:
+    apply_small_blocks()

@@ -5,21 +5,7 @@ import gen_giant_forge as g
 
 R = g.R
 S = 48
-BOXES = [
-    (0, 48, 0, 16, 0, 48, 'plinth', 'steel_dark'),
-    (4, 44, 16, 36, 8, 44, 'plate', 'steel_dark'),
-    (4, 14, 16, 36, 2, 8, 'plate', 'steel_dark'),
-    (34, 44, 16, 36, 2, 8, 'plate', 'steel_dark'),
-    (14, 34, 16, 22, 2, 8, 'plate', 'steel_dark'),
-    (14, 34, 30, 36, 2, 8, 'gold', 'gold'),
-    (14, 34, 22, 30, 5, 7, 'fire', 'fire'),
-    (2, 46, 36, 42, 4, 46, 'steel_light', 'steel_dark'),
-    (12, 36, 42, 44, 12, 36, 'fire', 'fire'),
-    (0, 8, 16, 48, 0, 8, 'plate', 'gold'),
-    (40, 48, 16, 48, 0, 8, 'plate', 'gold'),
-    (0, 8, 16, 48, 40, 48, 'plate', 'gold'),
-    (40, 48, 16, 48, 40, 48, 'plate', 'gold'),
-]
+BOXES = g.fs.FURNACE_BOXES
 
 
 def cell(cx, cy, cz):
