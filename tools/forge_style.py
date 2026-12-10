@@ -1,198 +1,177 @@
-"""Единый стиль кузни (по референсам пользователя): тёмная сталь с красными жилами, золотые уголки, медные трубы,
-манометры, решётки с огнём. Плитки, боксы кузни/горна, текстуры сердца и горнила, превью.
-python3 tools/forge_style.py            - только превью в docs/
-python3 tools/forge_style.py --apply    - записать текстуры/модели в ресурсы (через gen_giant_forge, gen_summon_furnace)"""
-import math, os, random, sys
+"""Стиль кузни по рисункам пользователя: графитовая сталь с заклёпками, тёмно-красные инкрустации, объёмные золотые
+уголки-кубики, медные трубы и скобы, золотые щитки с пятнистой фактурой, манометр, табло, решётка, дверца с лавой.
+python3 tools/forge_style.py --out <папка>   - превью
+(применение к ресурсам добавляется отдельно после одобрения превью)"""
+import os, random, sys
 from PIL import Image, ImageDraw
 
-K = (16, 14, 20); S1 = (40, 42, 54); S2 = (66, 70, 86); S3 = (104, 110, 130); S4 = (150, 156, 176)
-R1 = (120, 24, 24); R2 = (200, 50, 30); O = (255, 140, 40); OH = (255, 205, 100)
-G = (220, 170, 60); GD = (150, 110, 40); GL = (245, 215, 120)
-C = (190, 104, 66); CD = (120, 58, 40); CL = (235, 150, 104)
-WH = (225, 225, 210)
+# палитра (снята с референсов и осветлена: на скринах ночь)
+K = (16, 15, 20); S0 = (30, 30, 36); S1 = (46, 46, 54); S2 = (68, 68, 78); S3 = (96, 96, 108); S4 = (140, 140, 152)
+RD0 = (70, 10, 16); RD1 = (122, 18, 24); RD2 = (178, 36, 32)
+GL = (255, 230, 150); G = (238, 190, 88); GM = (206, 152, 62); GD = (150, 102, 40); GK = (98, 64, 28)
+CU0 = (104, 54, 40); CU1 = (158, 86, 60); CU2 = (206, 126, 92); CU3 = (234, 164, 124)
+LV0 = (168, 48, 10); LV1 = (230, 100, 20); LV2 = (255, 166, 46); LV3 = (255, 226, 112)
+WH = (232, 228, 214)
 
-MATS = ['plinth', 'body', 'body_gold', 'door', 'gauge', 'display', 'vent', 'copper',
-        'top_grate', 'band', 'chimney', 'steel_light', 'anvil_top', 'ember', 'wood', 'fire']
+MATS = ['plinth', 'body', 'gold_plate', 'cap', 'gauge', 'display', 'vent', 'door',
+        'mesh', 'copper', 'chimney', 'steel_light', 'anvil_top', 'lava', 'wood', 'hot']
 
 
 class Cv:
-    def __init__(self, h=16):
-        self.im = Image.new('RGBA', (16, h))
-        self.p = self.im.putpixel
+    def __init__(self):
+        self.im = Image.new('RGBA', (16, 16))
 
     def dot(self, x, y, c):
-        if 0 <= x < 16 and 0 <= y < self.im.height:
-            self.p((x, y), tuple(c) + (255,))
+        if 0 <= x < 16 and 0 <= y < 16:
+            self.im.putpixel((x, y), tuple(c) + (255,))
 
     def rect(self, x0, y0, x1, y1, c):
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
                 self.dot(x, y, c)
 
-    def fill(self, c):
-        self.rect(0, 0, 15, self.im.height - 1, c)
+    def noise(self, x0, y0, x1, y1, cols, seed, weights=None):
+        r = random.Random(seed)
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.dot(x, y, r.choices(cols, weights)[0])
+
+    def frame(self, x0, y0, x1, y1, hi, lo):
+        self.rect(x0, y0, x1, y0, hi); self.rect(x0, y0, x0, y1, hi)
+        self.rect(x0, y1, x1, y1, lo); self.rect(x1, y0, x1, y1, lo)
 
 
-def body(cv, vein=True, ox=0, oy=0):
-    cv.rect(ox, oy, ox + 15, oy + 15, S1)
-    cv.rect(ox, oy, ox + 15, oy, K); cv.rect(ox, oy + 15, ox + 15, oy + 15, K)
-    cv.rect(ox, oy, ox, oy + 15, K); cv.rect(ox + 15, oy, ox + 15, oy + 15, K)
-    cv.rect(ox + 1, oy + 1, ox + 14, oy + 1, S2); cv.rect(ox + 1, oy + 1, ox + 1, oy + 14, S2)
-    cv.rect(ox + 2, oy + 14, ox + 14, oy + 14, K)
-    if vein:
-        cv.rect(ox + 4, oy + 7, ox + 11, oy + 7, R1)
-        cv.rect(ox + 5, oy + 8, ox + 10, oy + 8, R2)
-        cv.dot(ox + 3, oy + 7, R1); cv.dot(ox + 12, oy + 7, R1)
-    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
-        cv.dot(ox + x, oy + y, S3)
+def steel(cv, seed=1, rivets=True):
+    cv.noise(0, 0, 15, 15, [S0, S1, S1, S1, S2], seed)
+    cv.frame(0, 0, 15, 15, S2, K)
+    cv.rect(1, 1, 14, 1, S2)
+    if rivets:
+        for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+            cv.dot(x, y, S4); cv.dot(x + 1, y + 1, K)
 
 
-def brackets(cv, ox=0, oy=0, size=5):
-    """золотые уголки по четырём углам плитки"""
-    for sx in (0, 1):
-        for sy in (0, 1):
-            def pt(x, y):
-                return (ox + (15 - x if sx else x), oy + (15 - y if sy else y))
-            for i in range(size):
-                for t in range(2):
-                    cv.dot(*pt(i, t), G); cv.dot(*pt(t, i), G)
-            for i in range(size):
-                cv.dot(*pt(i, 2), GD); cv.dot(*pt(2, i), GD)
-            cv.dot(*pt(0, 0), GL); cv.dot(*pt(1, 1), GL)
-            cv.dot(*pt(2, 2), GL)
+def goldfill(cv, x0, y0, x1, y1, seed):
+    cv.noise(x0, y0, x1, y1, [G, G, GM, GM, GL, GD], seed)
+    cv.frame(x0, y0, x1, y1, GL, GD)
+
+
+def red_strip(cv, y, x0=1, x1=14):
+    cv.rect(x0, y, x1, y + 2, RD1)
+    cv.rect(x0, y, x1, y, RD2); cv.rect(x0, y + 2, x1, y + 2, RD0)
+    cv.rect(x0, y - 1, x1, y - 1, K); cv.rect(x0, y + 3, x1, y + 3, K)
+
+
+def lava(cv, x0, y0, x1, y1, seed):
+    cv.noise(x0, y0, x1, y1, [LV0, LV1, LV1, LV2, LV2, LV3], seed, [2, 4, 4, 4, 3, 1])
 
 
 def circle(cv, cx, cy, r, c):
     for y in range(16):
         for x in range(16):
-            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 1:
                 cv.dot(x, y, c)
 
 
-def gauge(cv, cx, cy, r):
-    circle(cv, cx, cy, r, CD); circle(cv, cx, cy, r - 1, C); circle(cv, cx, cy, r - 2, WH)
-    cv.dot(cx, cy, K)
-    cv.dot(cx + 1, cy - 1, R2); cv.dot(cx + 2, cy - 2, R2)
-    cv.dot(cx - r + 2, cy, S3); cv.dot(cx, cy - r + 2, S3)
-    cv.dot(cx - 1, cy - r + 1, CL)
+def paint_gauge(cv, cx, cy):
+    circle(cv, cx, cy, 4, GD); circle(cv, cx, cy, 3, G); circle(cv, cx, cy, 2, WH)
+    cv.dot(cx, cy, S1); cv.dot(cx + 1, cy - 1, RD2); cv.dot(cx + 2, cy - 2, RD2)
+    cv.dot(cx - 1, cy - 4, GL); cv.dot(cx - 2, cy + 1, S4)
 
 
-def grille(cv, x0, y0, x1, y1):
-    cv.rect(x0, y0, x1, y1, GD)
-    for y in range(y0 + 1, y1):
-        cv.rect(x0 + 1, y, x1 - 1, y, G if (y - y0) % 2 else K)
-    cv.rect(x0, y0, x1, y0, GL)
+def paint_display(cv, x0, y0, x1, y1):
+    cv.rect(x0, y0, x1, y1, (38, 10, 8)); cv.frame(x0 - 1, y0 - 1, x1 + 1, y1 + 1, GL, GD)
+    r = random.Random(5)
+    for x in range(x0 + 1, x1, 2):
+        for y in range(y0 + 1, y1):
+            if r.random() < 0.6:
+                cv.dot(x, y, RD2 if r.random() < 0.7 else (230, 70, 50))
+
+
+def paint_vent(cv, x0, y0, x1, y1):
+    cv.rect(x0, y0, x1, y1, CU1); cv.frame(x0, y0, x1, y1, CU3, CU0)
+    cv.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, G)
+    for x in range(x0 + 2, x1 - 1, 2):
+        cv.rect(x, y0 + 2, x, y1 - 2, RD0)
 
 
 def tile(name):
     cv = Cv()
     if name == 'body':
-        body(cv)
-    elif name == 'body_gold':
-        body(cv, vein=False); brackets(cv)
-        cv.rect(5, 7, 10, 7, R1); cv.rect(6, 8, 9, 8, R2)
+        steel(cv, 11)
+        cv.rect(7, 4, 7, 11, S0); cv.rect(8, 4, 8, 11, S2)
     elif name == 'plinth':
-        body(cv, vein=False)
-        cv.rect(2, 11, 13, 11, CD); cv.rect(2, 12, 13, 12, C); cv.rect(2, 13, 13, 13, CD)
-        cv.rect(3, 6, 12, 6, R1); cv.rect(3, 7, 12, 7, R2)
-        for x in (2, 13):
-            cv.dot(x, 3, GL); cv.dot(x, 4, GD)
-    elif name == 'door':
-        cv.fill(K)
-        cv.rect(0, 0, 15, 1, G); cv.rect(0, 14, 15, 15, GD); cv.rect(0, 0, 1, 15, G); cv.rect(14, 0, 15, 15, GD)
-        cv.rect(0, 0, 15, 0, GL)
-        rnd = random.Random(7)
-        for y in range(2, 14):
-            for x in range(2, 14):
-                t = (y - 2) / 11
-                c = R1 if t < 0.25 else R2 if t < 0.55 else O if t < 0.85 else OH
-                if rnd.random() < 0.18: c = O if t < 0.55 else OH
-                cv.dot(x, y, c)
-        for x in (4, 7, 10):
-            cv.rect(x, 2, x, 13, GD); cv.dot(x, 2, GL)
-        for x, y in ((0, 0), (15, 0), (0, 15), (15, 15)):
-            cv.dot(x, y, GL)
+        steel(cv, 12, rivets=False)
+        red_strip(cv, 6, 2, 13)
+        cv.rect(1, 11, 14, 12, S3); cv.rect(1, 13, 14, 13, K)
+        for x, y in ((2, 2), (13, 2)):
+            cv.dot(x, y, S4); cv.dot(x + 1, y + 1, K)
+    elif name == 'gold_plate':
+        goldfill(cv, 0, 0, 15, 15, 21)
+        for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+            cv.dot(x, y, GL); cv.dot(x + 1, y + 1, GK)
+        cv.rect(4, 7, 11, 8, GM); cv.rect(4, 7, 11, 7, GL)
+    elif name == 'cap':
+        goldfill(cv, 0, 0, 15, 15, 22)
+        cv.rect(1, 1, 14, 1, GL); cv.rect(1, 1, 1, 14, GL)
+        cv.rect(2, 14, 14, 14, GD); cv.rect(14, 2, 14, 14, GD)
+        cv.rect(5, 5, 10, 10, GM)
+        cv.rect(6, 6, 9, 9, CU1); cv.dot(6, 6, CU3); cv.dot(7, 6, CU2); cv.dot(6, 7, CU2)
+        cv.dot(9, 9, GK); cv.dot(8, 9, CU0); cv.dot(9, 8, CU0)
+        for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
+            cv.dot(x, y, WH)
     elif name == 'gauge':
-        body(cv, vein=False); brackets(cv); gauge(cv, 8, 8, 4)
+        steel(cv, 13); paint_gauge(cv, 8, 8)
     elif name == 'display':
-        body(cv, vein=False); brackets(cv)
-        cv.rect(3, 5, 12, 10, GD); cv.rect(4, 6, 11, 9, K)
-        for x, y in ((5, 7), (6, 7), (8, 6), (8, 8), (9, 7), (10, 8), (10, 6)):
-            cv.dot(x, y, R2)
-        cv.rect(4, 9, 11, 9, R1); cv.rect(3, 5, 12, 5, G)
+        steel(cv, 14); paint_display(cv, 3, 5, 12, 10)
     elif name == 'vent':
-        body(cv, vein=False); brackets(cv); grille(cv, 3, 4, 12, 11)
-        cv.dot(2, 13, R2); cv.dot(13, 13, OH)
+        steel(cv, 15); paint_vent(cv, 2, 3, 13, 12)
+    elif name == 'door':
+        steel(cv, 16, rivets=False)
+        cv.rect(0, 0, 15, 15, GD); goldfill(cv, 0, 0, 15, 15, 23)
+        cv.rect(2, 2, 13, 13, S0); cv.frame(2, 2, 13, 13, K, S2)
+        cv.rect(3, 3, 12, 12, K)
+        for x0 in (3, 6, 9):
+            lava(cv, x0, 3, x0 + 1, 12, x0)
+        lava(cv, 12, 3, 12, 12, 40)
+        for x in (5, 8, 11):
+            cv.rect(x, 3, x, 12, S1)
+        cv.dot(1, 1, GL); cv.dot(14, 14, GD)
+    elif name == 'mesh':
+        cv.rect(0, 0, 15, 15, S0)
+        for x in range(2, 14, 2):
+            for y in range(2, 14, 2):
+                cv.dot(x, y, K)
+                cv.dot(x + 1, y, S1) if x < 13 else None
+        cv.frame(0, 0, 15, 15, S2, K)
+        cv.dot(11, 3, LV2); cv.dot(13, 3, RD2); cv.dot(11, 5, LV3)
     elif name == 'copper':
-        cv.fill(C)
-        cv.rect(0, 0, 15, 1, CD); cv.rect(0, 2, 15, 3, CL); cv.rect(0, 12, 15, 15, CD)
-        cv.rect(0, 5, 15, 5, (210, 125, 84))
-        for y in range(16):
-            cv.dot(0, y, CD); cv.dot(7, y, CD) if y % 4 else None
-    elif name == 'top_grate':
-        cv.fill(K)
-        for i in range(0, 16, 4):
-            cv.rect(i, 0, i, 15, S2); cv.rect(0, i, 15, i, S2)
-        rnd = random.Random(3)
-        for cx in range(1, 16, 4):
-            for cy in range(1, 16, 4):
-                c = R2 if rnd.random() < 0.6 else O
-                cv.rect(cx, cy, cx + 2, cy + 2, c); cv.dot(cx + 1, cy + 1, OH)
-        cv.rect(0, 0, 15, 0, GD); cv.rect(0, 15, 15, 15, GD); cv.rect(0, 0, 0, 15, GD); cv.rect(15, 0, 15, 15, GD)
-    elif name == 'band':
-        cv.fill(G)
-        cv.rect(0, 0, 15, 0, GL); cv.rect(0, 1, 15, 1, GL); cv.rect(0, 14, 15, 15, GD)
-        cv.rect(0, 7, 15, 8, GD); cv.rect(0, 6, 15, 6, GL)
-        for x in (3, 11):
-            cv.dot(x, 3, GL); cv.dot(x + 1, 4, GD); cv.dot(x, 11, GL); cv.dot(x + 1, 12, GD)
-        cv.rect(0, 0, 0, 15, GD); cv.rect(15, 0, 15, 15, GD)
+        cv.noise(0, 0, 15, 15, [CU1, CU1, CU2, CU1], 31)
+        cv.rect(0, 0, 15, 1, CU2); cv.rect(0, 2, 15, 2, CU3)
+        cv.rect(0, 13, 15, 15, CU0); cv.rect(0, 12, 15, 12, CU1)
     elif name == 'chimney':
-        cv.fill(S1)
+        cv.noise(0, 0, 15, 15, [S0, S1, S1, S2], 41)
         for row in range(4):
             y = row * 4
             cv.rect(0, y, 15, y, K)
-            off = 4 if row % 2 else 0
-            for x in range(off, 16, 8):
+            for x in range(4 if row % 2 else 0, 16, 8):
                 cv.rect(x, y, x, y + 3, K)
-            cv.rect(0, y + 1, 15, y + 1, S2)
-        for x in range(0, 16, 3):
-            cv.dot(x, 14, (28, 26, 30))
     elif name == 'steel_light':
-        cv.fill(S3)
-        cv.rect(0, 0, 15, 0, S4); cv.rect(0, 8, 15, 8, S4)
-        cv.rect(0, 7, 15, 7, S2); cv.rect(0, 15, 15, 15, S2); cv.rect(7, 0, 7, 15, S2); cv.rect(15, 0, 15, 15, S2)
-        for x, y in ((2, 3), (11, 3), (2, 11), (11, 11)):
-            cv.dot(x, y, S4); cv.dot(x + 1, y, S2)
+        cv.noise(0, 0, 15, 15, [S3, S3, S2, S4], 51)
+        cv.frame(0, 0, 15, 15, S4, S1)
+        cv.rect(7, 1, 7, 14, S2)
+        for x, y in ((2, 2), (12, 2), (2, 12), (12, 12)):
+            cv.dot(x, y, S4)
     elif name == 'anvil_top':
-        cv.fill(S4)
-        cv.rect(0, 0, 15, 0, S3); cv.rect(0, 15, 15, 15, S3); cv.rect(0, 0, 0, 15, S3); cv.rect(15, 0, 15, 15, S3)
-        cv.rect(2, 7, 13, 8, R2); cv.rect(2, 6, 13, 6, R1); cv.rect(2, 9, 13, 9, R1)
-        for x in range(3, 13, 3):
-            cv.dot(x, 7, OH)
-    elif name == 'ember':
-        cv.fill(O)
-        for y in range(16):
-            for x in range(16):
-                if y % 4 == 0: cv.dot(x, y, R2)
-                elif (x + y * 3) % 7 == 0: cv.dot(x, y, OH)
+        cv.noise(0, 0, 15, 15, [S3, S3, S4, S2], 52)
+        cv.frame(0, 0, 15, 15, S4, S1)
+        red_strip(cv, 7, 2, 13)
+        cv.rect(2, 6, 13, 6, K); cv.rect(2, 10, 13, 10, K)
+    elif name == 'lava':
+        lava(cv, 0, 0, 15, 15, 61)
     elif name == 'wood':
-        cv.fill((92, 60, 36))
-        for y in range(16):
-            for x in range(16):
-                if y % 4 == 0: cv.dot(x, y, (60, 38, 22))
-                elif y % 4 == 1: cv.dot(x, y, (116, 78, 46))
-    elif name == 'fire':
-        cv.fill(K)
-        for y in range(16):
-            for x in range(16):
-                c = K
-                if y >= 5: c = R1
-                if y >= 8 and (x + y) % 5 != 0: c = R2
-                if y >= 11 and (x * 3 + y) % 4 != 0: c = O
-                if y >= 14: c = OH
-                cv.dot(x, y, c)
-        for x in (1, 5, 9, 13):
-            cv.rect(x, 0, x, 15, GD)
+        cv.noise(0, 0, 15, 15, [(92, 60, 36), (80, 52, 30), (104, 70, 42)], 71)
+    elif name == 'hot':
+        cv.noise(0, 0, 15, 15, [LV1, LV2, LV3, LV2], 81)
     return cv.im
 
 
@@ -203,56 +182,109 @@ def atlas():
     return a
 
 
-# ---------- боксы (вид «зритель спереди»: x слева направо, y вверх, z вглубь) ----------
-# (x0, x1, y0, y1, z0, z1, сторона, верх)
+# ---------- боксы кузни: (x0,x1,y0,y1,z0,z1, бок | (перед, лево), верх) ----------
+def caps(x0, x1, y0, y1, z0, z1, s=6, front_only=False):
+    out = []
+    for x in (x0, x1 - s):
+        for z in (z0, z1 - s):
+            if front_only and z != z0:
+                continue
+            out.append((x, x + s, y1 - s, y1, z, z + s, 'cap', 'cap'))
+    return out
+
+
+def lcorner(x, z, y, d):
+    """медная Г-образная скоба у нижнего угла: d = (+1/-1 по x, +1/-1 по z)"""
+    out = []
+    return out
+
+
 FORGE_BOXES = [
     (0, 80, 0, 16, 0, 48, 'plinth', 'body'),
-    (48, 80, 16, 48, 8, 48, 'body', 'body'),
-    (48, 64, 16, 32, 0, 8, 'door', 'body'),
-    (64, 80, 16, 32, 0, 8, 'gauge', 'body'),
-    (48, 64, 32, 48, 0, 8, 'display', 'body'),
-    (64, 80, 32, 48, 0, 8, 'vent', 'body'),
-    (46, 82, 48, 52, 6, 50, 'band', 'band'),
+    (48, 80, 16, 48, 6, 48, 'body', 'body'),
+    (48, 64, 16, 32, 0, 6, 'door', 'body'),
+    (64, 80, 16, 32, 0, 6, 'gauge', 'body'),
+    (48, 64, 32, 48, 0, 6, 'display', 'body'),
+    (64, 80, 32, 48, 0, 6, 'vent', 'body'),
+    (48, 80, 48, 52, 0, 48, 'gold_plate', 'gold_plate'),
     (54, 74, 52, 62, 16, 40, 'chimney', 'chimney'),
-    (52, 76, 62, 64, 14, 42, 'band', 'band'),
+    (52, 76, 62, 64, 14, 42, 'gold_plate', 'gold_plate'),
     (50, 54, 52, 58, 40, 44, 'copper', 'copper'),
     (50, 70, 58, 62, 40, 44, 'copper', 'copper'),
     (44, 48, 20, 25, 22, 27, 'copper', 'copper'),
-    (6, 44, 16, 32, 10, 38, 'body_gold', 'top_grate'),
-    (5, 45, 30, 32, 9, 39, 'band', 'band'),
+    (60, 64, 32, 37, -3, 0, 'copper', 'copper'),
+    (6, 44, 16, 32, 10, 38, 'body', 'mesh'),
+    (5, 45, 30, 32, 9, 39, 'gold_plate', 'gold_plate'),
     (14, 30, 32, 40, 16, 32, 'body', 'body'),
     (6, 44, 40, 46, 8, 40, 'steel_light', 'anvil_top'),
     (2, 6, 40, 46, 16, 32, 'steel_light', 'steel_light'),
-    (14, 32, 46, 48, 20, 28, 'ember', 'ember'),
-]
+    (14, 32, 46, 48, 20, 28, 'hot', 'hot'),
+] + caps(48, 80, 40, 52, 0, 48, 6)
+FORGE_BOXES = [b for b in FORGE_BOXES if b[4] >= 0]
 
-# горн призыва 3x3x3 (в ячейке (1,0,1) стоит Сердце кузни)
 FURNACE_BOXES = [
     (0, 48, 0, 16, 0, 48, 'plinth', 'body'),
     (4, 44, 16, 40, 8, 44, 'body', 'body'),
     (0, 16, 16, 32, 0, 8, 'gauge', 'body'),
     (16, 32, 16, 32, 0, 8, 'door', 'body'),
     (32, 48, 16, 32, 0, 8, 'vent', 'body'),
-    (0, 16, 32, 48, 0, 8, 'body_gold', 'body'),
-    (16, 32, 32, 48, 0, 8, 'display', 'body'),
-    (32, 48, 32, 48, 0, 8, 'body_gold', 'body'),
-    (2, 46, 40, 44, 4, 46, 'band', 'band'),
-    (18, 30, 44, 48, 18, 30, 'chimney', 'top_grate'),
-]
+    (0, 16, 32, 40, 0, 8, 'body', 'body'),
+    (16, 32, 32, 40, 0, 8, 'display', 'body'),
+    (32, 48, 32, 40, 0, 8, 'body', 'body'),
+    (0, 48, 40, 44, 0, 48, 'gold_plate', 'gold_plate'),
+    (16, 32, 44, 48, 16, 32, 'chimney', 'mesh'),
+] + caps(0, 48, 36, 44, 0, 48, 6)
+
+# маленькие блоки: горнило (перед, лево, верх) и сердце
+CRUCIBLE_BOXES = [
+    (0, 16, 0, 16, 0, 16, ('crucible_front', 'crucible_side'), 'mesh'),
+] + caps(0, 16, 0, 16, 0, 16, 4)
+HEART_BOXES = [
+    (0, 16, 0, 16, 0, 16, ('heart_dormant', 'heart_dormant'), 'heart_dormant'),
+] + caps(0, 16, 0, 16, 0, 16, 4)
+HEART_ACTIVE_BOXES = [
+    (0, 16, 0, 16, 0, 16, ('heart_active', 'heart_active'), 'heart_active'),
+] + caps(0, 16, 0, 16, 0, 16, 4)
+
+
+def extra_tile(name):
+    cv = Cv()
+    if name == 'crucible_front':
+        steel(cv, 91, rivets=False)
+        paint_gauge(cv, 4, 4)
+        paint_display(cv, 8, 3, 13, 6)
+        paint_vent(cv, 6, 9, 13, 14)
+        circle(cv, 3, 10, 1, G); cv.dot(3, 10, LV3)
+        circle(cv, 3, 13, 1, CU2)
+    elif name == 'crucible_side':
+        steel(cv, 92)
+        cv.rect(5, 5, 10, 10, CU1); cv.frame(5, 5, 10, 10, CU3, CU0); cv.rect(6, 6, 9, 9, S0)
+    elif name in ('heart_dormant', 'heart_active'):
+        steel(cv, 93, rivets=False)
+        cv.frame(3, 3, 12, 12, GL, GD)
+        cv.rect(4, 4, 11, 11, K)
+        if name == 'heart_dormant':
+            cv.rect(5, 5, 10, 10, RD0); cv.rect(6, 6, 9, 9, RD1); cv.dot(6, 6, RD2); cv.dot(7, 6, RD2)
+        else:
+            lava(cv, 5, 5, 10, 10, 94); cv.rect(7, 7, 8, 8, LV3)
+    return cv.im
 
 
 # ---------- превью ----------
-SHADE = {'front': 0.9, 'top': 1.0, 'side': 0.62}
+SHADE = {'front': 0.92, 'top': 1.0, 'side': 0.62}
 
 
 def shade(c, k):
     return tuple(int(v * k) for v in c)
 
 
-def render(boxes, S=6, sx=0.5, sy=0.32):
+def render(boxes, S=6, sx=0.0, sy=0.0):
     a = atlas().convert('RGB').load()
+    extras = {n: extra_tile(n).convert('RGB').load() for n in ('crucible_front', 'crucible_side', 'heart_dormant', 'heart_active')}
 
     def tex(mat, u, v):
+        if mat in extras:
+            return extras[mat][int(u) % 16, int(v) % 16]
         i = MATS.index(mat)
         return a[(i % 4) * 16 + int(u) % 16, (i // 4) * 16 + int(v) % 16]
     xmax = max(b[1] for b in boxes); ymax = max(b[3] for b in boxes); zmax = max(b[5] for b in boxes)
@@ -267,43 +299,41 @@ def render(boxes, S=6, sx=0.5, sy=0.32):
     def quad(p0, p1, p2, p3, c):
         d.polygon([proj(*p0), proj(*p1), proj(*p2), proj(*p3)], fill=c)
 
-    # дальние раньше; при равной глубине нижние раньше
     for b in sorted(boxes, key=lambda b: (b[2], -b[4], b[0])):
         x0, x1, y0, y1, z0, z1, side, top = b
-        # верх (y = y1)
+        fs, ls = side if isinstance(side, tuple) else (side, side)
         for x in range(x0, x1):
             for z in range(z0, z1):
                 quad((x, y1, z), (x + 1, y1, z), (x + 1, y1, z + 1), (x, y1, z + 1), shade(tex(top, x, z), SHADE['top']))
-        # левая сторона видна, если глубина уходит вправо-вверх (x = x0)? глубина уходит вправо => видна левая грань
-        for z in range(z0, z1):
-            for y in range(y0, y1):
-                quad((x0, y, z), (x0, y, z + 1), (x0, y + 1, z + 1), (x0, y + 1, z), shade(tex(side, z, 15 - y % 16), SHADE['side']))
-        # перед (z = z0)
+        if sx > 0:
+            for z in range(z0, z1):
+                for y in range(y0, y1):
+                    quad((x0, y, z), (x0, y, z + 1), (x0, y + 1, z + 1), (x0, y + 1, z), shade(tex(ls, z, 15 - y % 16), SHADE['side']))
         for x in range(x0, x1):
             for y in range(y0, y1):
-                quad((x, y, z0), (x + 1, y, z0), (x + 1, y + 1, z0), (x, y + 1, z0), shade(tex(side, x, 15 - y % 16), SHADE['front']))
+                quad((x, y, z0), (x + 1, y, z0), (x + 1, y + 1, z0), (x, y + 1, z0), shade(tex(fs, x, 15 - y % 16), SHADE['front']))
     return out
 
 
-def sheet():
-    a = atlas()
-    big = a.resize((a.width * 8, a.height * 8), Image.NEAREST)
-    return big
-
-
-def cubes():
-    """горнило/сердце: куб + три грани"""
-    return None
+def pair(boxes, S, sx=0.38, sy=0.26):
+    a = render(boxes, S, sx, sy)
+    b = render(boxes, S, 0, 0)
+    w = Image.new('RGB', (a.width + b.width, max(a.height, b.height)), (26, 22, 30))
+    w.paste(a, (0, 0)); w.paste(b, (a.width, 0))
+    return w
 
 
 if __name__ == '__main__':
-    os.makedirs('docs', exist_ok=True)
     out_dir = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else 'docs'
-    a = render(FORGE_BOXES, 7, 0.38, 0.26)
-    b = render(FORGE_BOXES, 7, 0, 0)
-    w = Image.new('RGB', (a.width + b.width, max(a.height, b.height)), (26, 22, 30))
-    w.paste(a, (0, 0)); w.paste(b, (a.width, 0))
-    w.save(out_dir + '/forge_v2_preview.png')
-    render(FURNACE_BOXES, 9).save(out_dir + '/furnace_v2_preview.png')
-    sheet().save(out_dir + '/forge_v2_tiles.png')
+    os.makedirs(out_dir, exist_ok=True)
+    pair(FORGE_BOXES, 7).save(out_dir + '/forge_v3_preview.png')
+    # блоки: горнило, сердце спящее, сердце активное, горн призыва
+    parts = [render(CRUCIBLE_BOXES, 14, 0.38, 0.26), render(HEART_BOXES, 14, 0.38, 0.26),
+             render(HEART_ACTIVE_BOXES, 14, 0.38, 0.26), render(FURNACE_BOXES, 6, 0.38, 0.26)]
+    W = sum(p.width for p in parts); H = max(p.height for p in parts)
+    sheet = Image.new('RGB', (W, H), (26, 22, 30)); x = 0
+    for p in parts:
+        sheet.paste(p, (x, 0)); x += p.width
+    sheet.save(out_dir + '/blocks_v3_preview.png')
+    a = atlas(); big = a.resize((512, 512), Image.NEAREST); big.save(out_dir + '/forge_v3_tiles.png')
     print('ok')
