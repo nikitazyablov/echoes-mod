@@ -66,6 +66,8 @@ public class EchoesClient {
         NeoForge.EVENT_BUS.addListener(QuestClient::tick);
         NeoForge.EVENT_BUS.addListener(CinematicCamera::tick);
         NeoForge.EVENT_BUS.addListener(ArchitectCamera::tick);
+        NeoForge.EVENT_BUS.addListener(ArchitectCinematic::tick);
+        NeoForge.EVENT_BUS.addListener(ArchitectCinematic::hideHand);
         NeoForge.EVENT_BUS.addListener(ArchitectCamera::camera);
         NeoForge.EVENT_BUS.addListener(BossBars::onBar);
         dev.echoes.AshenArchitectEntity.stepHook = ArchitectCamera::rumble;
