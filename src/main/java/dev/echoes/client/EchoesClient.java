@@ -29,11 +29,13 @@ public class EchoesClient {
                 event.registerLayerDefinition(ArchitectModel.LAYER, ArchitectModel::createLayer));
         bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions event) ->
                 event.registerLayerDefinition(NpcModel.LAYER, NpcModel::createLayer));
+        bus.addListener((EntityRenderersEvent.RegisterLayerDefinitions event) ->
+                event.registerLayerDefinition(ElderModel.LAYER, ElderModel::createLayer));
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerEntityRenderer(EchoesMod.ARCHITECT, ArchitectRenderer::new);
             event.registerEntityRenderer(EchoesMod.ORB, EchoOrbRenderer::new);
             event.registerEntityRenderer(EchoesMod.PLATFORM, EchoPlatformRenderer::new);
-            event.registerEntityRenderer(EchoesMod.ELDER, NpcRenderer::new);
+            event.registerEntityRenderer(EchoesMod.ELDER, ElderRenderer::new);
             event.registerEntityRenderer(EchoesMod.SENTINEL, NpcRenderer::new);
             event.registerEntityRenderer(EchoesMod.SMITH, NpcRenderer::new);
             event.registerEntityRenderer(EchoesMod.BUILDER, NpcRenderer::new);
