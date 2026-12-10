@@ -30,7 +30,7 @@ COL = {
     'terra': (178, 96, 66), 'terra_d': (150, 78, 56), 'slate_p': (96, 82, 128), 'slate_pd': (76, 64, 106),
     'roof_wd': (136, 94, 58), 'barrel': (118, 82, 48), 'moss': (64, 112, 52),
     'flower_r': (214, 60, 60), 'flower_y': (236, 206, 70), 'flower_b': (110, 130, 230), 'flower_w': (236, 236, 240),
-    'wool_t': (40, 150, 140), 'wool_o': (232, 132, 42), 'chimney': (150, 148, 150),
+    'sp_plank': (116, 86, 54), 'ok_plank': (172, 134, 82), 'wool_t': (40, 150, 140), 'wool_o': (232, 132, 42), 'chimney': (150, 148, 150),
 }
 COL.update({'ash': (92, 90, 92), 'char': (38, 32, 32), 'char_l': (62, 52, 48), 'smoke': (44, 42, 46), 'fire': (255, 110, 30), 'fire_y': (255, 190, 70)})
 EMIT = {'fire', 'fire_y', 'lantern', 'soul', 'forge', 'crystal', 'win'}
@@ -319,6 +319,52 @@ def build_world():
 
 
 # ---------------------------------------------------------------- рендер
+# --- составные блоки: ступени и плиты. Имя вида 'S:mat:facing:half' / 'L:mat:half'
+MATS = {
+    'spruce': (116, 86, 54), 'oak': (172, 134, 82), 'dark_oak': (70, 50, 32), 'birch': (200, 188, 140),
+    'stone_brick': (126, 126, 130), 'cobble': (112, 112, 116), 'moss_cobble': (86, 108, 84), 'brick': (150, 84, 68),
+    'deepslate_tile': (62, 62, 68), 'sandstone': (214, 200, 150), 'mud_brick': (140, 112, 88),
+}
+
+
+def stair(mat, facing, half='bottom'):
+    return 'S:%s:%s:%s' % (mat, facing, half)
+
+
+def slab(mat, half='bottom'):
+    return 'L:%s:%s' % (mat, half)
+
+
+def is_part(name):
+    return name[:2] in ('S:', 'L:')
+
+
+def color_of(name):
+    if is_part(name):
+        return MATS[name.split(':')[1]]
+    return COL[name]
+
+
+DIRV = {'north': (0, -1), 'south': (0, 1), 'east': (1, 0), 'west': (-1, 0)}
+
+
+def part_boxes(name, view=0):
+    t = name.split(':')
+    if t[0] == 'L':
+        return [(0, 1, 0.5, 1, 0, 1)] if t[2] == 'top' else [(0, 1, 0, 0.5, 0, 1)]
+    mat, f, half = t[1], t[2], t[3]
+    dx, dz = DIRV[f]
+    for _ in range(view):
+        dx, dz = dz, -dx
+    lo, hi = ((0, 0.5), (0.5, 1)) if half == 'bottom' else ((0.5, 1), (0, 0.5))
+    bx = [(0, 1, lo[0], lo[1], 0, 1)]
+    if dx == 1: bx.append((0.5, 1, hi[0], hi[1], 0, 1))
+    elif dx == -1: bx.append((0, 0.5, hi[0], hi[1], 0, 1))
+    elif dz == 1: bx.append((0, 1, hi[0], hi[1], 0.5, 1))
+    else: bx.append((0, 1, hi[0], hi[1], 0, 0.5))
+    return bx
+
+
 def shade(c, f, tint):
     return tuple(max(0, min(255, int(c[i] * f * tint[i]))) for i in range(3))
 
@@ -358,27 +404,32 @@ def render(view=0, oyf=0.2, S=13, tint=(0.80, 0.82, 1.0), ss=2, size=(1500, 1000
 
     hashr = random.Random(3)
     for _, y, x, z, name, ax, az in cells:
-        if name not in SHAPE and (x + 1, y, z) in solid and (x, y, z + 1) in solid and (x, y + 1, z) in solid:
+        if name not in SHAPE and not is_part(name) and (x + 1, y, z) in solid and (x, y, z + 1) in solid and (x, y + 1, z) in solid:
             continue
         ins, hh = SHAPE.get(name, (0.0, 1.0))
-        x0, x1, z0, z1 = x + ins, x + 1 - ins, z + ins, z + 1 - ins
-        y0, y1 = y, y + hh
-        c = COL[name]
+        c = color_of(name)
+        if is_part(name):
+            bxs = part_boxes(name, view)
+        else:
+            bxs = [(ins, 1 - ins, 0.0, hh, ins, 1 - ins)]
         j = 1.0 + (hashr.random() - 0.5) * 0.10
         emit = name in EMIT
+        for (bx0, bx1, by0, by1, bz0, bz1) in bxs:
+            x0, x1, z0, z1 = x + bx0, x + bx1, z + bz0, z + bz1
+            y0, y1 = y + by0, y + by1
+            if emit:
+                top = left = right = c
+            else:
+                top, left, right = shade(c, 1.12 * j, tint), shade(c, 0.86 * j, tint), shade(c, 0.64 * j, tint)
+            dr.polygon([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], fill=top)
+            dr.polygon([P(x0, y1, z1), P(x1, y1, z1), P(x1, y0, z1), P(x0, y0, z1)], fill=left)
+            dr.polygon([P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1), P(x1, y0, z0)], fill=right)
+            if not emit:
+                e = shade(c, 0.45, tint)
+                dr.line([P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0)], fill=shade(c, 1.3 * j, tint), width=1)
+                dr.line([P(x1, y0, z1), P(x1, y1, z1)], fill=e, width=1)
         if emit:
-            top = left = right = c
-        else:
-            top, left, right = shade(c, 1.12 * j, tint), shade(c, 0.86 * j, tint), shade(c, 0.64 * j, tint)
-        dr.polygon([P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1)], fill=top)
-        dr.polygon([P(x0, y1, z1), P(x1, y1, z1), P(x1, y0, z1), P(x0, y0, z1)], fill=left)
-        dr.polygon([P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1), P(x1, y0, z0)], fill=right)
-        if not emit:
-            e = shade(c, 0.45, tint)
-            dr.line([P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0)], fill=shade(c, 1.3 * j, tint), width=1)
-            dr.line([P(x1, y0, z1), P(x1, y1, z1)], fill=e, width=1)
-        else:
-            cx_, cy_ = P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+            cx_, cy_ = P(x + 0.5, y + 0.5, z + 0.5)
             r = k * (3.2 if name in ('crystal', 'forge') else (1.3 if name == 'win' else 2.4))
             gi = 0.22 if name == 'win' else 0.55
             gd.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=tuple(int(v * gi) for v in c))
