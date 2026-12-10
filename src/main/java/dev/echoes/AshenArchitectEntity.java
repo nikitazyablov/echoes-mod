@@ -1012,6 +1012,8 @@ public class AshenArchitectEntity extends Monster {
                 armorPending = true;
             }
             if (phase() >= 3) {
+                phaseThreeArena();
+                tellNearby("Архитектор: «Пол — это тоже заготовка.»");
                 for (int i = 0; i < 3; i++) {
                     MagmaCube cube = EntityType.MAGMA_CUBE.create(level);
                     if (cube == null) continue;
@@ -1324,6 +1326,66 @@ public class AshenArchitectEntity extends Monster {
         Vec3 v = flat.normalize().scale(Math.min(1.6, d * 0.5 + 0.35));
         setDeltaMovement(v.x, getDeltaMovement().y, v.z);
         if (t % 4 == 0) ((ServerLevel) level()).sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.3, getZ(), 6, 1.5, 0.1, 1.5, 0.02);
+    }
+
+    private int rescueCd;
+
+    /** «ещё не время»: упавшего в лаву игрока босс выбрасывает обратно на платформу */
+    private void notYetTick() {
+        if (home == null || phase() == 0 || tickCount % 4 != 0) return;
+        if (rescueCd > 0) {
+            rescueCd -= 4;
+            return;
+        }
+        double floor = home.getY() - 3;
+        double cx = home.getX() + 0.5, cz = home.getZ() + 0.5;
+        for (Player player : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(60))) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive()) continue;
+            double dx = player.getX() - cx, dz = player.getZ() - cz;
+            if (dx * dx + dz * dz > 34 * 34) continue;
+            if (player.getY() > floor && !(player.isInLava() && player.getY() < home.getY() - 0.5)) continue;
+            double len = Math.max(0.1, Math.sqrt(dx * dx + dz * dz));
+            double tx = cx + dx / len * 21, tz = cz + dz / len * 21;
+            double ty = floor + 3.2;
+            if (player instanceof ServerPlayer sp) {
+                sp.teleportTo((ServerLevel) level(), tx, ty, tz, sp.getYRot(), sp.getXRot());
+                sp.setDeltaMovement(-dx / len * 0.3, 0.5, -dz / len * 0.3);
+                sp.hurtMarked = true;
+            }
+            player.clearFire();
+            player.fallDistance = 0;
+            player.hurt(damageSources().magic(), 4);
+            tellNearby("Архитектор: «Ещё не время.»");
+            playSound(SoundEvents.ANVIL_LAND, 4.0f, 0.5f);
+            ((ServerLevel) level()).sendParticles(ParticleTypes.FLAME, tx, ty, tz, 30, 0.5, 0.8, 0.5, 0.05);
+            rescueCd = 60;
+            break;
+        }
+    }
+
+    /** фаза 3: кольцо платформы проваливается в лаву, остаются камни-островки */
+    private void phaseThreeArena() {
+        if (home == null) return;
+        ServerLevel lvl = (ServerLevel) level();
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int dx = -16; dx <= 16; dx++) {
+            for (int dz = -16; dz <= 16; dz++) {
+                double r = Math.sqrt(dx * dx + dz * dz);
+                if (r < 9 || r > 15.5) continue;
+                if (dx <= -4 && Math.abs(dz) <= 4 || random.nextInt(4) == 0) continue;
+                for (int y = home.getY() + 3; y >= home.getY() - 4; y--) {
+                    pos.set(home.getX() + dx, y, home.getZ() + dz);
+                    net.minecraft.world.level.block.state.BlockState st = lvl.getBlockState(pos);
+                    if (st.isAir() || !st.getFluidState().isEmpty()) continue;
+                    if (!st.isSolidRender(lvl, pos) && st.getCollisionShape(lvl, pos).isEmpty()) continue;
+                    for (int k = 0; k < 3; k++) {
+                        lvl.setBlock(pos.below(k), net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState(), 2);
+                    }
+                    break;
+                }
+            }
+        }
+        lvl.sendParticles(ParticleTypes.LAVA, home.getX() + 0.5, home.getY() + 1, home.getZ() + 0.5, 80, 12, 0.5, 12, 0);
     }
 
     private void tellNearby(String text) {
@@ -1729,6 +1791,7 @@ public class AshenArchitectEntity extends Monster {
         super.customServerAiStep();
         bossBar.setProgress(getHealth() / getMaxHealth());
         scheduleAttacks();
+        notYetTick();
         if (phase() <= 2 && getTarget() != null && --loadCd <= 0
                 && level().getEntitiesOfClass(HangingLoad.class, getBoundingBox().inflate(60)).isEmpty()) {
             loadCd = 20 * 30;
