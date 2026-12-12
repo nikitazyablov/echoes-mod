@@ -114,15 +114,15 @@ tile = fs.tile
 
 
 def atlas():
-    a = Image.new('RGBA', (64, 64))
+    a = Image.new('RGBA', (fs.ATLAS, fs.ATLAS))
     for i, m in enumerate(MATS):
-        a.paste(tile(m), ((i % 4) * 16, (i // 4) * 16))
+        a.paste(tile(m), ((i % 8) * 16, (i // 8) * 16))
     a.save(R + 'textures/block/giant_forge.png')
 
 
 def tile_origin(m):
     i = MATS.index(m)
-    return (i % 4) * 16, (i // 4) * 16
+    return (i % 8) * 16, (i // 8) * 16
 
 
 # ---------- модель: боксы в системе «зритель спереди»: vx слева направо, y вверх, z вглубь ----------
@@ -147,7 +147,8 @@ def face_uv(face, lo, hi, mat):
         v0, v1 = b0 - bb, b1 - bb
     else:
         v0, v1 = 16 - (b1 - bb), 16 - (b0 - bb)
-    return [(tu + u0) / 4, (tv + v0) / 4, (tu + u1) / 4, (tv + v1) / 4]
+    k = fs.ATLAS / 16
+    return [(tu + u0) / k, (tv + v0) / k, (tu + u1) / k, (tv + v1) / k]
 
 
 def cell_elements(cx, cy, cz):
