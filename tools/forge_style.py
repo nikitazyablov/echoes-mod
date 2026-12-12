@@ -184,8 +184,9 @@ def make(name):
         for x, y in ((5, 7), (6, 7), (8, 6), (8, 8), (9, 7), (10, 8)):
             cv.dot(x, y, RD2)
     elif name == 'hearth':
-        graphite(cv)
-        cv.rect(6, 7, 7, 8, PD); cv.dot(6, 7, K); cv.rivet(3, 3); cv.rivet(11, 11)
+        graphite(cv, base=PS, hi=PH, lo=PL)
+        cv.rect(7, 2, 7, 13, PL)
+        cv.rect(6, 7, 8, 8, PD); cv.dot(6, 7, K); cv.rivet(3, 3); cv.rivet(11, 11)
     elif name == 'hearth_front':
         graphite(cv)
         cv.rect(2, 3, 13, 12, CU1); cv.bevel(2, 3, 13, 12, CU3, CU0)
@@ -210,14 +211,14 @@ def make(name):
         for x in range(2, 14, 3):
             cv.rect(x, 2, x, 13, G0); cv.rect(x + 1, 2, x + 1, 13, G2)
     elif name == 'slab':
-        cv.rect(0, 0, 15, 15, PL)
+        cv.rect(0, 0, 15, 15, PS)
         cv.rect(0, 0, 15, 0, K); cv.rect(0, 0, 0, 15, K); cv.rect(15, 0, 15, 15, K)
-        cv.rect(1, 1, 14, 1, PS); cv.rect(1, 1, 1, 14, PS)
-        cv.rect(6, 3, 7, 4, PD); cv.dot(6, 3, K); cv.dot(10, 2, RV); cv.dot(11, 2, PD)
-        cv.rect(14, 1, 14, 14, P)
+        cv.rect(1, 1, 14, 1, PH); cv.rect(1, 1, 1, 14, PH)
+        cv.rect(6, 3, 8, 4, PD); cv.dot(6, 3, K); cv.dot(11, 2, RV); cv.dot(12, 2, PD)
+        cv.rect(14, 1, 14, 14, PL)
     elif name == 'slab_top':
-        cv.rect(0, 0, 15, 15, PL); cv.bevel(0, 0, 15, 15, PS, PD)
-        cv.rect(7, 1, 7, 14, P); cv.rect(8, 1, 8, 14, PS)
+        cv.rect(0, 0, 15, 15, PS); cv.bevel(0, 0, 15, 15, PH, PL)
+        cv.rect(7, 1, 7, 14, PL); cv.rect(8, 1, 8, 14, PH)
     elif name == 'hot':
         cv.rect(0, 0, 15, 15, LV2)
         cv.rect(0, 0, 15, 5, LV3); cv.rect(0, 11, 15, 15, LV1)
@@ -237,6 +238,10 @@ def make(name):
         cv.rect(0, 0, 15, 0, CU3)
     elif name == 'chimney_black':
         cv.rect(0, 0, 15, 15, (30, 30, 36)); cv.bevel(0, 0, 15, 15, P, K)
+    elif name == 'pillar':
+        cv.rect(0, 0, 15, 15, PL); cv.rect(0, 0, 0, 15, K); cv.rect(15, 0, 15, 15, K)
+        cv.rect(1, 0, 1, 15, PH); cv.rect(14, 0, 14, 15, P)
+        cv.rivet(6, 2); cv.rivet(6, 12); cv.rect(0, 7, 15, 8, PD)
     elif name == 'pipe_steel':
         steel_pipe_v(cv, 0, 15, 0, 15)
     elif name == 'mesh':
@@ -322,7 +327,7 @@ def tile(name):
 
 MATS = ['plinth', 'plinth_vent', 'plate_top', 'bronze', 'body', 'cu_window', 'door1', 'st_vent', 'panel1',
         'hearth', 'hearth_front', 'hearth_top', 'basket', 'basket_top', 'slab', 'slab_top', 'hot',
-        'copper_stub', 'copper_cap', 'copper_rib', 'chimney_black', 'pipe_steel', 'mesh', 'lava',
+        'copper_stub', 'copper_cap', 'copper_rib', 'chimney_black', 'pipe_steel', 'mesh', 'lava', 'pillar',
         'rs_bt', 'rs_bb', 'rs_ft', 'rs_fb', 'bk_lt', 'bk_lb', 'bk_rt', 'bk_rb',
         'door_l', 'door_r', 'panel_l', 'panel_r']
 ATLAS = 128   # 8x8 плиток
@@ -343,14 +348,15 @@ FORGE_BOXES = [
     (0, 80, 0, 16, 1, 48, 'plinth', 'plate_top'),
     (32, 48, 0, 16, 0, 1, 'plinth_vent', 'plinth_vent'),
 ] + corners(0, 80, 0, 16, 0, 48, 5)[:0] + [
-    (0, 5, 0, 5, 0, 5, 'bronze', 'bronze'), (75, 80, 0, 5, 0, 5, 'bronze', 'bronze'),
-    (0, 5, 11, 16, 0, 5, 'bronze', 'bronze'), (75, 80, 11, 16, 0, 5, 'bronze', 'bronze'),
-    (0, 5, 0, 5, 43, 48, 'bronze', 'bronze'), (75, 80, 0, 5, 43, 48, 'bronze', 'bronze'),
-    (0, 5, 11, 16, 43, 48, 'bronze', 'bronze'), (75, 80, 11, 16, 43, 48, 'bronze', 'bronze'),
+    (0, 6, 0, 6, 0, 6, 'bronze', 'bronze'), (74, 80, 0, 6, 0, 6, 'bronze', 'bronze'),
+    (0, 6, 10, 16, 0, 6, 'bronze', 'bronze'), (74, 80, 10, 16, 0, 6, 'bronze', 'bronze'),
+    (0, 6, 0, 6, 42, 48, 'bronze', 'bronze'), (74, 80, 0, 6, 42, 48, 'bronze', 'bronze'),
+    (0, 6, 10, 16, 42, 48, 'bronze', 'bronze'), (74, 80, 10, 16, 42, 48, 'bronze', 'bronze'),
     # --- печь ---
     (48, 79, 16, 48, 14, 47, 'body', 'plate_top'),
     (48, 64, 16, 32, 12, 14, 'door_l', 'plate_top'), (64, 80, 16, 32, 12, 14, 'door_r', 'plate_top'),
     (48, 64, 32, 48, 12, 14, 'panel_l', 'plate_top'), (64, 80, 32, 48, 12, 14, 'panel_r', 'plate_top'),
+    (48, 51, 16, 48, 11, 14, 'pillar', 'pillar'), (77, 80, 16, 48, 11, 14, 'pillar', 'pillar'),
     # правая стенка: z 16..32 (перёд) / 32..48 (зад)
     (79, 80, 16, 32, 14, 32, 'rs_bb', 'plate_top'), (79, 80, 32, 48, 14, 32, 'rs_bt', 'plate_top'),
     (79, 80, 16, 32, 32, 48, 'rs_fb', 'plate_top'), (79, 80, 32, 48, 32, 48, 'rs_ft', 'plate_top'),
