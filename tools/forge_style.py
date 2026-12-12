@@ -224,9 +224,9 @@ def make(name):
         cv.rect(0, 0, 15, 5, LV3); cv.rect(0, 11, 15, 15, LV1)
     elif name == 'copper_stub':
         cv.rect(0, 0, 15, 15, CU1)
-        cv.rect(0, 0, 15, 2, CU3); cv.rect(0, 3, 15, 4, CU2)
-        cv.rect(0, 6, 15, 9, G2); cv.rect(0, 7, 15, 8, G3)
-        cv.rect(0, 12, 15, 15, CU0)
+        cv.rect(0, 0, 15, 2, CU3); cv.rect(0, 3, 15, 5, CU2)
+        cv.rect(0, 7, 15, 8, G2); cv.rect(0, 7, 15, 7, G3)
+        cv.rect(0, 10, 15, 12, CU1); cv.rect(0, 13, 15, 15, CU0)
     elif name == 'copper_cap':
         cv.rect(0, 0, 15, 15, CU2); cv.bevel(0, 0, 15, 15, CU3, CU0)
         cv.rect(3, 3, 12, 12, CU1); cv.bevel(3, 3, 12, 12, CU0, CU3)
@@ -289,31 +289,38 @@ def make(name):
     # ----- 2 клетки двери и панели: рисуем на 32x16 -----
     elif name in ('door_l', 'door_r', 'panel_l', 'panel_r'):
         wide = Cv(32, 16)
+        for i in (0, 1):
+            tmp = Cv(); maroon(tmp); wide.im.paste(tmp.im, (i * 16, 0))
         if name.startswith('door'):
-            for i in (0, 1):
-                tmp = Cv(); maroon(tmp); wide.im.paste(tmp.im, (i * 16, 0))
-            wide.rect(3, 1, 28, 14, PS); wide.rect(4, 3, 27, 13, K)
-            wide.rect(3, 1, 28, 2, PL); wide.rect(3, 1, 28, 1, PH)
-            for x0 in (5, 10, 15, 20, 25):
-                lava_slot(wide, x0, x0 + 2, 4, 13)
-            for x in (8, 9, 13, 14, 18, 19, 23, 24):
-                wide.rect(x, 3, x, 13, PD if x % 5 in (3, 4) else P)
-            plate_gold(wide, 0, 10, 5, 15); plate_gold(wide, 26, 10, 31, 15)
+            # стальной короб двери: тёмная рама, козырёк, узкие лавовые щели между чёрными прутьями
+            wide.rect(6, 1, 25, 15, PS); wide.bevel(6, 1, 25, 15, PH, PL)
+            wide.rect(7, 2, 24, 3, PL); wide.rect(7, 2, 24, 2, PH)
+            wide.rect(8, 4, 23, 14, K)
+            for x0 in (9, 13, 17, 21):
+                lava_slot(wide, x0, x0 + 1, 5, 14)
+            for x in (11, 12, 15, 16, 19, 20):
+                wide.rect(x, 4, x, 14, PD if x % 4 in (3, 0) else P)
+            wide.rect(8, 4, 23, 4, PD)
+            # ручки
+            wide.rect(3, 7, 5, 8, PS); wide.rect(26, 7, 28, 8, PS)
+            plate_gold(wide, 1, 11, 6, 15); plate_gold(wide, 25, 11, 30, 15)
+            plate_gold(wide, 4, 0, 9, 3); plate_gold(wide, 22, 0, 27, 3)
         else:
-            for i in (0, 1):
-                tmp = Cv(); maroon(tmp); wide.im.paste(tmp.im, (i * 16, 0))
-            wide.rect(2, 1, 29, 14, CU1); wide.bevel(2, 1, 29, 14, CU3, CU0)
-            wide.rect(3, 2, 28, 13, G1); wide.bevel(3, 2, 28, 13, G3, G0)
+            wide.rect(2, 1, 29, 15, BR1); wide.bevel(2, 1, 29, 15, BR2, BR0)
+            wide.rect(3, 2, 28, 14, G1); wide.bevel(3, 2, 28, 14, G2, G0)
+            # верх: циферблат слева, шашечки, окошки
             wide.circle(8, 5, 2, G0); wide.circle(8, 5, 1, WH); wide.dot(9, 4, RD2)
-            for x in range(14, 27):
+            for x in range(13, 21):
                 for y in (3, 4):
-                    wide.dot(x, y, G3 if (x + y) % 2 == 0 else G2)
-            wide.rect(4, 8, 27, 12, RD1)
-            for (a, b) in ((5, 12), (19, 26)):
-                wide.rect(a, 8, b, 12, G2); wide.rect(a + 1, 9, b - 1, 11, RD0)
-                wide.rect(a + 2, 10, b - 2, 10, G1)
-            wide.rect(14, 9, 17, 11, G1); wide.dot(15, 10, G3)
-            plate_gold(wide, 0, 0, 4, 3); plate_gold(wide, 27, 0, 31, 3)
+                    wide.dot(x, y, G2 if (x + y) % 2 == 0 else G0)
+            wide.rect(22, 3, 25, 6, G0); wide.rect(23, 4, 24, 5, WH)
+            # низ: бордовая вставка с золотым узором
+            wide.rect(4, 8, 27, 13, RD1); wide.bevel(4, 8, 27, 13, RD2, RD0)
+            for (a, b) in ((5, 11), (20, 26)):
+                wide.rect(a, 9, b, 12, G2); wide.rect(a + 1, 10, b - 1, 11, RD0)
+            wide.rect(13, 9, 18, 9, G1); wide.rect(12, 11, 19, 11, G1); wide.rect(14, 10, 17, 10, G2)
+            wide.rect(13, 12, 14, 12, G1); wide.rect(17, 12, 18, 12, G1)
+            plate_gold(wide, 0, 0, 5, 4); plate_gold(wide, 26, 0, 31, 4)
         return wide.slice(1 if name.endswith('_r') else 0)
     else:
         raise KeyError(name)
@@ -345,13 +352,17 @@ def corners(x0, x1, y0, y1, z0, z1, s=5):
 
 FORGE_BOXES = [
     # --- основание: стальной пояс, бордовая плита, решётка спереди, бронзовые уголки ---
-    (0, 80, 0, 16, 1, 48, 'plinth', 'plate_top'),
+    (52, 80, 0, 16, 1, 48, 'plinth', 'plate_top'),
+    (0, 52, 0, 16, 1, 44, 'plinth', 'plate_top'),
     (32, 48, 0, 16, 0, 1, 'plinth_vent', 'plinth_vent'),
-] + corners(0, 80, 0, 16, 0, 48, 5)[:0] + [
+    # длинная медная труба вдоль задней стенки основания
+    (20, 44, 5, 11, 44, 48, 'copper_stub', 'copper_stub'),
+    (14, 20, 3, 13, 44, 48, 'copper_cap', 'copper_cap'), (44, 50, 3, 13, 44, 48, 'copper_cap', 'copper_cap'),
+] + [
     (0, 6, 0, 6, 0, 6, 'bronze', 'bronze'), (74, 80, 0, 6, 0, 6, 'bronze', 'bronze'),
     (0, 6, 10, 16, 0, 6, 'bronze', 'bronze'), (74, 80, 10, 16, 0, 6, 'bronze', 'bronze'),
-    (0, 6, 0, 6, 42, 48, 'bronze', 'bronze'), (74, 80, 0, 6, 42, 48, 'bronze', 'bronze'),
-    (0, 6, 10, 16, 42, 48, 'bronze', 'bronze'), (74, 80, 10, 16, 42, 48, 'bronze', 'bronze'),
+    (0, 6, 0, 6, 38, 44, 'bronze', 'bronze'), (74, 80, 0, 6, 42, 48, 'bronze', 'bronze'),
+    (0, 6, 10, 16, 38, 44, 'bronze', 'bronze'), (74, 80, 10, 16, 42, 48, 'bronze', 'bronze'),
     # --- печь ---
     (48, 79, 16, 48, 14, 47, 'body', 'plate_top'),
     (48, 64, 16, 32, 12, 14, 'door_l', 'plate_top'), (64, 80, 16, 32, 12, 14, 'door_r', 'plate_top'),
