@@ -5,23 +5,11 @@ import gen_giant_forge as g
 
 R = g.R
 S = 48
-BOXES = g.fs.FURNACE_BOXES
+BOXES = g.FURNACE_BOXES
 
 
 def cell(cx, cy, cz):
-    els = []
-    o = (cx * 16, cy * 16, cz * 16)
-    for b in BOXES:
-        lo = [max(b[0], o[0]), max(b[2], o[1]), max(b[4], o[2])]
-        hi = [min(b[1], o[0] + 16), min(b[3], o[1] + 16), min(b[5], o[2] + 16)]
-        if any(hi[i] <= lo[i] for i in range(3)):
-            continue
-        faces = {}
-        for f in ('north', 'south', 'east', 'west', 'up', 'down'):
-            mat = b[7] if f == 'up' else b[6]
-            faces[f] = {'uv': [round(v, 4) for v in g.face_uv(f, lo, hi, mat)], 'texture': '#t'}
-        els.append({'from': [lo[i] - o[i] for i in range(3)], 'to': [hi[i] - o[i] for i in range(3)], 'faces': faces})
-    return els
+    return g.cell_elements(BOXES, (3, 3, 3), cx, cy, cz)
 
 
 parts = []

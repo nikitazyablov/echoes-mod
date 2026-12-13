@@ -1,179 +1,190 @@
-"""Огромная кузница великана 5x4x3 блока: модель из боксов режется на ячейки (по одной модели на блок).
+"""Кузница великана 5x4x3 по концепту пользователя. Атлас - его собственный (tools/atlas/forge_atlas_1024.png,
+8x8 плиток 16x16, увеличенный в 8 раз). Модель из боксов режется на ячейки (по одной модели на блок).
 Запуск из корня репо: python3 tools/gen_giant_forge.py"""
 import json, math, os
-from PIL import Image, ImageDraw
+from PIL import Image
 
 R = 'src/main/resources/assets/echoes/'
-os.makedirs(R + 'models/block', exist_ok=True)
-os.makedirs(R + 'textures/block', exist_ok=True)
-os.makedirs(R + 'textures/item', exist_ok=True)
+for d in ('models/block', 'textures/block', 'textures/item'):
+    os.makedirs(R + d, exist_ok=True)
 
-K = (16, 14, 20); S1 = (40, 42, 54); S2 = (66, 70, 86); S3 = (104, 110, 130); S4 = (150, 156, 176)
-R1 = (120, 24, 24); R2 = (200, 50, 30); O = (255, 140, 40); OH = (255, 205, 100)
-G = (220, 170, 60); GD = (150, 110, 40); GL = (245, 215, 120)
-import forge_style as fs
 W, H, D = 5, 4, 3
-SX, SY, SZ = W * 16, H * 16, D * 16
-
-# ---------- плитки 16x16, атлас 64x64 ----------
-MATS = fs.MATS
+ATLAS = 128
+K = ATLAS / 16
 
 
-def tile_old(name):
-    t = Image.new('RGBA', (16, 16))
-    p = t.putpixel
-
-    def fill(c):
-        for y in range(16):
-            for x in range(16):
-                p((x, y), c + (255,))
-
-    def rect(x0, y0, x1, y1, c):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                p((x, y), c + (255,))
-
-    if name == 'plinth':
-        fill(S1)
-        rect(0, 0, 15, 0, S2); rect(0, 15, 15, 15, K); rect(0, 0, 0, 15, K); rect(15, 0, 15, 15, K)
-        rect(1, 2, 14, 2, GD); rect(1, 13, 14, 13, GD)
-        rect(2, 7, 13, 7, R2); rect(2, 8, 13, 8, R1)
-        for (x, y) in ((2, 4), (13, 4), (2, 11), (13, 11)):
-            p((x, y), S3 + (255,))
-    elif name == 'steel_dark':
-        fill(S1)
-        for o in (0, 8):
-            rect(0, o, 15, o, S2)
-            rect(7, 0, 7, 15, K) if o == 0 else None
-        rect(0, 7, 15, 7, K); rect(0, 15, 15, 15, K); rect(15, 0, 15, 15, K)
-        for (x, y) in ((1, 2), (5, 2), (9, 2), (13, 2), (1, 10), (5, 10), (9, 10), (13, 10)):
-            p((x, y), S3 + (255,))
-    elif name == 'steel_light':
-        fill(S3)
-        rect(0, 0, 15, 0, S4); rect(0, 8, 15, 8, S4)
-        rect(0, 7, 15, 7, S2); rect(0, 15, 15, 15, S2); rect(7, 0, 7, 15, S2); rect(15, 0, 15, 15, S2)
-        for (x, y) in ((2, 3), (11, 3), (2, 11), (11, 11)):
-            p((x, y), S4 + (255,)); p((x + 1, y), S2 + (255,))
-    elif name == 'plate':
-        fill(S2)
-        rect(0, 0, 15, 0, K); rect(0, 15, 15, 15, K); rect(0, 0, 0, 15, K); rect(15, 0, 15, 15, K)
-        rect(1, 1, 14, 1, S3); rect(1, 1, 1, 14, S3); rect(1, 14, 14, 14, S1); rect(14, 1, 14, 14, S1)
-        rect(4, 7, 11, 7, R1); rect(4, 8, 11, 8, R2)
-        for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
-            p((x, y), S4 + (255,))
-    elif name == 'gold':
-        fill(G)
-        for y in range(16):
-            for x in range(16):
-                if y % 4 == 0: p((x, y), GD + (255,))
-                elif y % 4 == 1: p((x, y), GL + (255,))
-        rect(0, 0, 0, 15, GD); rect(15, 0, 15, 15, GD)
-    elif name == 'fire':
-        fill(K)
-        for y in range(16):
-            for x in range(16):
-                c = K
-                if y >= 5: c = R1
-                if y >= 8 and (x + y) % 5 != 0: c = R2
-                if y >= 11 and (x * 3 + y) % 4 != 0: c = O
-                if y >= 14: c = OH
-                p((x, y), c + (255,))
-        for x in (1, 5, 9, 13):
-            rect(x, 0, x, 15, GD)
-    elif name == 'anvil_top':
-        fill(S4)
-        rect(0, 0, 15, 0, S3); rect(0, 15, 15, 15, S3); rect(0, 0, 0, 15, S3); rect(15, 0, 15, 15, S3)
-        rect(2, 7, 13, 8, R2); rect(2, 6, 13, 6, R1); rect(2, 9, 13, 9, R1)
-        for x in range(3, 13, 3):
-            p((x, 7), OH + (255,))
-    elif name == 'ember':
-        fill(O)
-        for y in range(16):
-            for x in range(16):
-                if y % 4 == 0: p((x, y), R2 + (255,))
-                elif (x + y * 3) % 7 == 0: p((x, y), OH + (255,))
-    elif name == 'wood':
-        fill((92, 60, 36))
-        for y in range(16):
-            for x in range(16):
-                if y % 4 == 0: p((x, y), (60, 38, 22, 255))
-                elif y % 4 == 1: p((x, y), (116, 78, 46, 255))
-    elif name == 'chimney':
-        fill(S1)
-        for row in range(4):
-            y = row * 4
-            rect(0, y, 15, y, K)
-            off = 4 if row % 2 else 0
-            for x in range(off, 16, 8):
-                rect(x, y, x, y + 3, K)
-            rect(0, y + 1, 15, y + 1, S2)
-    return t
+def T(tile):                      # плитка повторяется по сетке 16 пикселей
+    return (tile, 'r', None)
 
 
-tile = fs.tile
+def F(tile, sub=None):            # плитка (или её кусок) растягивается на всю грань бокса
+    return (tile, 'f', sub)
 
 
-def atlas():
-    a = Image.new('RGBA', (fs.ATLAS, fs.ATLAS))
-    for i, m in enumerate(MATS):
-        a.paste(tile(m), ((i % 8) * 16, (i // 8) * 16))
-    a.save(R + 'textures/block/giant_forge.png')
+def B(x0, x1, y0, y1, z0, z1, side=None, top=None, front=None, back=None, left=None, right=None, bottom=None):
+    s = {'front': front or side, 'back': back or side, 'left': left or side, 'right': right or side,
+         'top': top or side, 'bottom': bottom or top or side}
+    return (x0, x1, y0, y1, z0, z1, s)
 
 
-def tile_origin(m):
-    i = MATS.index(m)
-    return (i % 8) * 16, (i // 8) * 16
+def atlas_image():
+    im = Image.open('tools/atlas/forge_atlas_1024.png').convert('RGBA')
+    return im.resize((ATLAS, ATLAS), Image.NEAREST)
 
 
-# ---------- модель: боксы в системе «зритель спереди»: vx слева направо, y вверх, z вглубь ----------
-BOXES = fs.FORGE_BOXES
-# модель смотрит на север (перед на -z), зритель с севера видит +x слева: зеркалим vx
-BOX = [(SX - b[1], SX - b[0], b[2], b[3], b[4], b[5], b[6], b[7]) for b in BOXES]
-# после зеркала перед остаётся z=0 (север)
+def origin(tile):
+    return (tile % 8) * 16, (tile // 8) * 16
 
 
-def face_uv(face, lo, hi, mat):
-    """лоскут плитки под грань; фаза плитки совпадает с сеткой 16 пикселей"""
-    tu, tv = tile_origin(mat)
+# зритель-вид -> грань модели (после зеркала по x)
+FACE = {'front': 'north', 'back': 'south', 'right': 'west', 'left': 'east', 'top': 'up', 'bottom': 'down'}
+
+
+def face_uv(face, lo, hi, box, spec):
+    tile, mode, sub = spec
+    tu, tv = origin(tile)
+    su0, sv0, su1, sv1 = sub or (0, 0, 16, 16)
     if face in ('up', 'down'):
-        a0, a1, b0, b1 = lo[0], hi[0], lo[2], hi[2]
+        a0, a1, b0, b1 = lo[0], hi[0], lo[2], hi[2]; A0, A1, B0, B1 = box[0], box[1], box[4], box[5]
     elif face in ('north', 'south'):
-        a0, a1, b0, b1 = lo[0], hi[0], lo[1], hi[1]
+        a0, a1, b0, b1 = lo[0], hi[0], lo[1], hi[1]; A0, A1, B0, B1 = box[0], box[1], box[2], box[3]
     else:
-        a0, a1, b0, b1 = lo[2], hi[2], lo[1], hi[1]
-    ba, bb = 16 * math.floor(a0 / 16 + 1e-6), 16 * math.floor(b0 / 16 + 1e-6)
-    u0, u1 = a0 - ba, a1 - ba
-    if face in ('up', 'down'):
-        v0, v1 = b0 - bb, b1 - bb
+        a0, a1, b0, b1 = lo[2], hi[2], lo[1], hi[1]; A0, A1, B0, B1 = box[4], box[5], box[2], box[3]
+    if mode == 'r':
+        ba, bb = 16 * math.floor(a0 / 16 + 1e-6), 16 * math.floor(b0 / 16 + 1e-6)
+        u0, u1 = a0 - ba, a1 - ba
+        if face in ('up', 'down'):
+            v0, v1 = b0 - bb, b1 - bb
+        else:
+            v0, v1 = 16 - (b1 - bb), 16 - (b0 - bb)
+        u0, u1, v0, v1 = tu + u0, tu + u1, tv + v0, tv + v1
     else:
-        v0, v1 = 16 - (b1 - bb), 16 - (b0 - bb)
-    k = fs.ATLAS / 16
-    return [(tu + u0) / k, (tv + v0) / k, (tu + u1) / k, (tv + v1) / k]
+        if face in ('north', 'east'):     # у этих граней левый край (по u) - это большая координата
+            fu0, fu1 = (A1 - a1) / (A1 - A0), (A1 - a0) / (A1 - A0)
+        else:
+            fu0, fu1 = (a0 - A0) / (A1 - A0), (a1 - A0) / (A1 - A0)
+        if face in ('up', 'down'):
+            fv0, fv1 = (b0 - B0) / (B1 - B0), (b1 - B0) / (B1 - B0)
+        else:
+            fv0, fv1 = (B1 - b1) / (B1 - B0), (B1 - b0) / (B1 - B0)
+        u0, u1 = tu + su0 + fu0 * (su1 - su0), tu + su0 + fu1 * (su1 - su0)
+        v0, v1 = tv + sv0 + fv0 * (sv1 - sv0), tv + sv0 + fv1 * (sv1 - sv0)
+    return [round(u0 / K, 4), round(v0 / K, 4), round(u1 / K, 4), round(v1 / K, 4)]
 
 
-def cell_elements(cx, cy, cz):
+def cell_elements(boxes, size, cx, cy, cz):
+    SX = size[0] * 16
     els = []
     o = (cx * 16, cy * 16, cz * 16)
-    for b in BOX:
-        lo = [max(b[0], o[0]), max(b[2], o[1]), max(b[4], o[2])]
-        hi = [min(b[1], o[0] + 16), min(b[3], o[1] + 16), min(b[5], o[2] + 16)]
+    for b in boxes:
+        # зеркало по x: модель смотрит на север, зритель видит +x слева
+        m = (SX - b[1], SX - b[0], b[2], b[3], b[4], b[5])
+        lo = [max(m[0], o[0]), max(m[2], o[1]), max(m[4], o[2])]
+        hi = [min(m[1], o[0] + 16), min(m[3], o[1] + 16), min(m[5], o[2] + 16)]
         if any(hi[i] <= lo[i] for i in range(3)):
             continue
         faces = {}
-        for f in ('north', 'south', 'east', 'west', 'up', 'down'):
-            mat = b[7] if f == 'up' else b[6]
-            faces[f] = {'uv': [round(v, 4) for v in face_uv(f, lo, hi, mat)], 'texture': '#t'}
+        for vf, mf in FACE.items():
+            spec = b[6][vf]
+            if spec is None:
+                continue
+            faces[mf] = {'uv': face_uv(mf, lo, hi, m, spec), 'texture': '#t'}
         els.append({'from': [lo[i] - o[i] for i in range(3)], 'to': [hi[i] - o[i] for i in range(3)], 'faces': faces})
     return els
 
 
+# ---------- плитки атласа пользователя ----------
+PLATE0, BRACKET, VENT_GLOW, VENT, HATCH, GOLD_A, GOLD_B, PLATE7 = range(8)
+DOOR, PANEL, LAVA_GRILLE, PIPE_CROSS = 8, 9, 10, 11
+SEAM_A, PLATE_RIV, SEAM_H, SEAM_V = 12, 13, 14, 15
+MESH_A, MESH_B = 16, 17
+DARK_A, DARK_B = 18, 19
+SEAM_C, MACHINE, TEE_A, TEE_B = 20, 21, 22, 23
+GRID_A, GRID_B = 32, 33
+PIPE_H, PIPE_ELBOW, MESH_WIN, PIPE_V2 = 36, 37, 38, 39
+GRID_C = 40
+BAR_FRAME, VENT_FRAME, PIPES_L = 44, 45, 46
+WINDOW, GOLD_BARS, VALVE = 29, 30, 31
+
+LAVA_SUB = (4, 9, 12, 14)          # кусок плитки двери: языки пламени (для раскалённой заготовки)
+
+
+def corner(x, y, z, sx, sy, sz, left, bottom):
+    """бронзовая угловая накладка 6x6x6 на куске плитки-кронштейна"""
+    u = (0, 6) if left else (6, 0)
+    v = (10, 16) if bottom else (0, 6)
+    spec = F(BRACKET, (u[0], v[0], u[1], v[1]))
+    return B(x, x + 6, y, y + 6, z, z + 6, side=spec, top=spec)
+
+
+FORGE_BOXES = [
+    # --- основание ---
+    B(52, 80, 0, 16, 1, 48, side=T(PLATE0), top=T(GRID_A)),
+    B(0, 52, 0, 16, 1, 44, side=T(PLATE0), top=T(GRID_A)),
+    B(32, 48, 0, 16, 0, 1, front=T(VENT), side=T(PLATE0), top=T(PLATE0)),
+    corner(0, 0, 0, 0, 0, 0, True, True), corner(74, 0, 0, 0, 0, 0, False, True),
+    corner(0, 10, 0, 0, 0, 0, True, False), corner(74, 10, 0, 0, 0, 0, False, False),
+    # медная труба вдоль задней стенки основания
+    B(20, 44, 5, 11, 44, 48, side=F(PIPE_H, (0, 5, 16, 11)), top=F(PIPE_H, (0, 5, 16, 11))),
+    B(14, 20, 3, 13, 44, 48, side=F(PIPE_H, (1, 5, 4, 11)), top=F(PIPE_H, (1, 5, 4, 11))),
+    B(44, 50, 3, 13, 44, 48, side=F(PIPE_H, (12, 5, 15, 11)), top=F(PIPE_H, (12, 5, 15, 11))),
+    # --- печь ---
+    B(48, 79, 16, 48, 14, 47, side=T(GRID_C), top=T(DARK_A)),
+    B(48, 52, 16, 48, 11, 14, side=T(SEAM_V), top=T(SEAM_V)),
+    B(76, 80, 16, 48, 11, 14, side=T(SEAM_V), top=T(SEAM_V)),
+    B(52, 56, 16, 32, 12, 14, front=T(PLATE_RIV), side=T(DARK_A), top=T(DARK_A)),
+    B(72, 76, 16, 32, 12, 14, front=T(PLATE_RIV), side=T(DARK_A), top=T(DARK_A)),
+    B(56, 72, 16, 32, 12, 14, front=F(DOOR), side=T(DARK_A), top=T(DARK_A)),
+    B(52, 76, 32, 48, 12, 14, front=F(PANEL), side=T(DARK_A), top=T(DARK_A)),
+    # правая стенка: перёд (z 16..32) и зад (z 32..48)
+    B(79, 80, 32, 48, 16, 32, side=F(PIPE_ELBOW), top=T(DARK_A)),
+    B(79, 80, 16, 32, 16, 32, side=F(PIPES_L), top=T(DARK_A)),
+    B(79, 80, 32, 48, 32, 48, side=F(BAR_FRAME), top=T(DARK_A)),
+    B(79, 80, 16, 32, 32, 48, side=F(LAVA_GRILLE), top=T(DARK_A)),
+    # задняя стенка
+    B(64, 80, 32, 48, 47, 48, side=F(TEE_A), top=T(DARK_A)), B(64, 80, 16, 32, 47, 48, side=F(TEE_B), top=T(DARK_A)),
+    B(48, 64, 32, 48, 47, 48, side=F(GOLD_BARS), top=T(DARK_A)), B(48, 64, 16, 32, 47, 48, side=F(VENT_FRAME), top=T(DARK_A)),
+    # верх: золотой пояс, ребристое кольцо, труба
+    B(48, 80, 48, 52, 6, 48, side=T(GOLD_A), top=T(DARK_B)),
+    B(52, 76, 52, 55, 22, 46, side=T(GOLD_B), top=T(DARK_B)),
+    B(56, 72, 55, 64, 26, 42, side=T(DARK_A), top=T(MESH_A)),
+    # --- горн и наковальня ---
+    B(10, 38, 16, 32, 10, 38, side=T(SEAM_C), top=F(MESH_WIN)),
+    B(16, 32, 16, 32, 9, 10, front=F(LAVA_GRILLE), side=T(DARK_A), top=T(DARK_A)),
+    B(14, 34, 32, 36, 14, 34, side=T(GOLD_BARS), top=F(HATCH)),
+    B(16, 18, 36, 40, 16, 18, side=T(DARK_A), top=T(DARK_A)), B(30, 32, 36, 40, 16, 18, side=T(DARK_A), top=T(DARK_A)),
+    B(16, 18, 36, 40, 30, 32, side=T(DARK_A), top=T(DARK_A)), B(30, 32, 36, 40, 30, 32, side=T(DARK_A), top=T(DARK_A)),
+    B(6, 44, 40, 48, 12, 36, side=T(DARK_B), top=T(PLATE7)),
+    B(14, 36, 48, 50, 18, 30, side=F(DOOR, LAVA_SUB), top=F(DOOR, LAVA_SUB)),
+    B(44, 48, 43, 48, 20, 25, side=F(PIPE_H, (0, 5, 16, 11)), top=F(PIPE_H, (0, 5, 16, 11))),
+    B(38, 48, 20, 25, 24, 29, side=F(PIPE_H, (0, 5, 16, 11)), top=F(PIPE_H, (0, 5, 16, 11))),
+]
+
+# горн призыва 3x3x3 (в ячейке (1,0,1) стоит Сердце кузни)
+FURNACE_BOXES = [
+    B(0, 48, 0, 16, 1, 48, side=T(PLATE0), top=T(GRID_A)),
+    B(16, 32, 0, 16, 0, 1, front=T(VENT), side=T(PLATE0), top=T(PLATE0)),
+    B(2, 46, 16, 44, 6, 46, side=T(GRID_C), top=T(DARK_A)),
+    B(0, 16, 16, 32, 4, 6, front=F(BAR_FRAME), side=T(DARK_A), top=T(DARK_A)),
+    B(16, 32, 16, 32, 4, 6, front=F(DOOR), side=T(DARK_A), top=T(DARK_A)),
+    B(32, 48, 16, 32, 4, 6, front=F(VENT_FRAME), side=T(DARK_A), top=T(DARK_A)),
+    B(0, 16, 32, 44, 4, 6, front=T(PLATE_RIV), side=T(DARK_A), top=T(DARK_A)),
+    B(16, 32, 32, 48, 4, 6, front=F(PANEL), side=T(DARK_A), top=T(DARK_A)),
+    B(32, 48, 32, 44, 4, 6, front=T(PLATE_RIV), side=T(DARK_A), top=T(DARK_A)),
+    B(0, 48, 44, 48, 6, 48, side=T(GOLD_A), top=T(DARK_B)),
+]
+
+
 def build():
-    atlas()
+    atlas_image().save(R + 'textures/block/giant_forge.png')
+    for f in os.listdir(R + 'models/block'):
+        if f.startswith('forge_part_'):
+            os.remove(R + 'models/block/' + f)
     parts = {}
     for cz in range(D):
         for cy in range(H):
             for cx in range(W):
-                els = cell_elements(cx, cy, cz)
+                els = cell_elements(FORGE_BOXES, (W, H, D), cx, cy, cz)
                 if not els:
                     continue
                 idx = cx + W * (cy + H * cz)
@@ -188,45 +199,18 @@ def build():
                 v['y'] = 90 * i
             variants['facing=%s,part=%d' % (face, idx)] = v
     json.dump({'variants': variants}, open(R + 'blockstates/architect_forge.json', 'w'))
-    for old in (R + 'models/block/architect_forge.json', R + 'textures/block/forge_anvil.png'):
-        if os.path.exists(old):
-            os.remove(old)
     json.dump(sorted(parts), open('tools/giant_forge_parts.json', 'w'))
     return parts
 
 
 def icon():
-    im = Image.new('RGBA', (16, 16))
-    d = ImageDraw.Draw(im)
-    d.rectangle([2, 12, 13, 13], fill=S1 + (255,)); d.rectangle([3, 9, 12, 11], fill=S2 + (255,))
-    d.rectangle([5, 7, 10, 9], fill=S1 + (255,)); d.rectangle([1, 4, 12, 6], fill=S4 + (255,))
-    d.polygon([(0, 4), (1, 4), (1, 6)], fill=S3 + (255,)); d.rectangle([2, 4, 11, 4], fill=GL + (255,))
-    d.rectangle([4, 5, 9, 5], fill=R2 + (255,)); d.rectangle([2, 13, 13, 13], fill=GD + (255,))
-    d.rectangle([9, 1, 13, 3], fill=O + (255,)); d.rectangle([10, 2, 12, 3], fill=OH + (255,))
-    im.save(R + 'textures/item/architect_forge.png')
+    tu, tv = origin(DOOR)
+    atlas_image().crop((tu, tv, tu + 16, tv + 16)).save(R + 'textures/item/architect_forge.png')
     json.dump({'parent': 'minecraft:item/generated', 'textures': {'layer0': 'echoes:item/architect_forge'}},
               open(R + 'models/item/architect_forge.json', 'w'))
-
-
-def preview(parts):
-    a = Image.open(R + 'textures/block/giant_forge.png').convert('RGB')
-    S = 6
-    out = Image.new('RGB', (SX * S + 40, SY * S + 40), (22, 18, 26))
-    px = out.load(); ap = a.load()
-    # вид спереди: от дальних к ближним по z0
-    for b in sorted(BOXES, key=lambda b: -b[4]):
-        # (в preview используем координаты зрителя напрямую)
-        for x in range(b[0] * S, b[1] * S):
-            for y in range(b[2] * S, b[3] * S):
-                tu, tv = tile_origin(b[6])
-                u = int(x / S) % 16
-                v = 15 - int(y / S) % 16
-                px[20 + x, 20 + SY * S - 1 - y] = ap[tu + u, tv + v]
-    out.save('docs/giant_forge_preview.png')
 
 
 if __name__ == '__main__':
     p = build()
     icon()
-    preview(p)
     print('parts', len(p))
