@@ -1,1 +1,1 @@
-{"parent": "echoes:block/forge_heart_dormant"}
+{"parent": "minecraft:item/generated", "textures": {"layer0": "echoes:item/forge_heart"}}
