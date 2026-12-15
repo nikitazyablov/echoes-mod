@@ -6,10 +6,10 @@ H = lambda s: tuple(int(s[i:i+2], 16) for i in (1, 3, 5))
 OUT, BASE, LIT, DK, DEEP = H('#1B1A1E'), H('#2D2C33'), H('#43424B'), H('#242329'), H('#141317')
 STEEL = H('#575661')
 RED, REDL = H('#5E2323'), H('#7D322E')
-GOLD_D, GOLD, GOLD_L, GOLD_R = H('#8A6428'), H('#C9A04A'), H('#E8C878'), H('#5A3C18')
+GOLD_D, GOLD, GOLD_L, GOLD_R = H('#6E4C1E'), H('#B58A3C'), H('#DDB863'), H('#3E2810')
 BR_D, BR, BR_L, BR_R = H('#4A2E1B'), H('#8C5A32'), H('#B87D4B'), H('#2E1B0E')
 LAVA = [H(c) for c in ('#9E3A14', '#C4501A', '#E0701E', '#F08A24', '#F5A02C', '#F8B838', '#FAD050', '#FFE680')]
-EMB = [H(c) for c in ('#2A1212', '#3A1616', '#4A1A18', '#5E2323', '#7D322E', '#5E2323', '#4A1A18', '#3A1616')]
+EMB = [H(c) for c in ('#1B1A1E', '#1B1A1E', '#201618', '#2A1414', '#3A1616', '#5E2323', '#7D322E', '#9E471E')]
 D = 'src/main/resources/assets/echoes/'
 
 
@@ -78,7 +78,7 @@ def top(state):
             bar = (x - 2) % 3 == 0
             if bar: p((x, y), STEEL if y < 8 else LIT)
             elif state == 'active': p((x, y), LAVA[3 + (y % 3)])
-            elif state == 'dormant': p((x, y), EMB[y % 8])
+            elif state == 'dormant': p((x, y), EMB[7] if (x + y) % 5 == 0 else EMB[1])
             else: p((x, y), DEEP)
     return im
 
@@ -110,7 +110,7 @@ def main():
     corner(False, BR_D, BR, BR_L, BR_R).save(TB + 'forge_core_corner_bronze.png')
 
     def faces(tex):
-        return {s: {"uv": [0, 0, 4, 4], "texture": tex} for s in ("north", "east", "south", "west", "up", "down")}
+        return {s: {"uv": [0, 0, 16, 16], "texture": tex} for s in ("north", "east", "south", "west", "up", "down")}
     for st in ('dormant', 'active', 'broken'):
         tx = {"front": f"echoes:block/forge_heart_front_{st}", "side": f"echoes:block/forge_heart_side_{st}",
               "top": f"echoes:block/forge_heart_top_{st}", "gold": "echoes:block/forge_core_corner_gold",
